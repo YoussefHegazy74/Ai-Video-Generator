@@ -83,11 +83,31 @@ def select_pages(
     )
 
 
+def infer_section_title(text: str) -> str | None:
+    """Conservatively infer a heading from the first line of extracted text.
+
+    Only short, sentence-like lines are accepted. The text is returned unchanged;
+    this is a display/provenance label, never a rewritten heading.
+    """
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    if len(lines) < 2:
+        return None
+    candidate = lines[0]
+    if len(candidate) > 80 or len(candidate.split()) > 12:
+        return None
+    if candidate.endswith((".", ";", ":", ",")):
+        return None
+    if candidate.startswith(("-", "*", "•", ">", "#")):
+        return None
+    return candidate
+
+
 def excerpts_from_pages(
     pages: tuple[SelectedPdfPage, ...] | list[SelectedPdfPage],
     *,
     document_id: str,
     max_chars_per_page: int = 4_000,
+    infer_headings: bool = True,
 ) -> tuple[SourceExcerpt, ...]:
     """Create planning-compatible excerpts with stable source IDs and pages."""
     if not document_id.strip():
@@ -111,6 +131,9 @@ def excerpts_from_pages(
                 reference=SourceReference(
                     document_id=document_id,
                     page_number=page.page_number,
+                    section_title=(
+                        infer_section_title(page.text) if infer_headings else None
+                    ),
                 ),
                 text=text,
             )
@@ -126,6 +149,7 @@ __all__ = [
     "PageSelectionError",
     "SelectedPdfPage",
     "excerpts_from_pages",
+    "infer_section_title",
     "parse_page_ranges",
     "select_pages",
 ]

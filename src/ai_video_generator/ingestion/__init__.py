@@ -6,6 +6,7 @@ from .page_extractor import (
     PageSelectionError,
     SelectedPdfPage,
     excerpts_from_pages,
+    infer_section_title,
     parse_page_ranges,
     select_pages,
 )
@@ -18,6 +19,7 @@ __all__ = [
     "PdfParseError",
     "SelectedPdfPage",
     "excerpts_from_pages",
+    "infer_section_title",
     "load_pdf_document",
     "normalize_source_text",
     "parse_page_ranges",

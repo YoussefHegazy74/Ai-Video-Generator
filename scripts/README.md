@@ -1,6 +1,6 @@
 # Scripts
 
-Four source-checkout entry points are implemented. All insert `src/` on
+Seven source-checkout entry points are implemented. All insert `src/` on
 `sys.path` and work without installing the package. `_shared.py` holds the common
 CLI override and JSON-summary helpers.
 
@@ -68,6 +68,23 @@ failures print the sanitized provider message, status/reason, and invalid field
 when reported. Exit code `0` on a valid response, `1` on configuration, provider,
 or format failure. This command is never part of the automated test suite.
 
+## `run_pdf_to_video.py`
+
+Runs the complete PDF→LessonPlan→MP4 workflow: extraction, source excerpts,
+structured lesson planning, existing scene planning, rendering, narration,
+assembly, and a deterministic quality report. Supports offline dry-run,
+planning-only, and verified planning reuse.
+
+```bash
+python scripts/run_pdf_to_video.py --pdf examples/mini_lesson.pdf --pages 1-2 --dry-run
+python scripts/run_pdf_to_video.py --pdf examples/mini_lesson.pdf --pages 1-2 \
+  --duration 30 --max-scenes 2 --planning-only
+python scripts/run_pdf_to_video.py --pdf examples/mini_lesson.pdf --pages 1-2 \
+  --duration 30 --max-scenes 2 --job-id pdf-demo
+python scripts/run_pdf_to_video.py --pdf examples/mini_lesson.pdf --pages 1-2 \
+  --duration 30 --max-scenes 2 --job-id pdf-demo-r2 --reuse-planning
+```
+
 ## `inspect_pdf.py`
 
 Extracts text from a text-based PDF, selects pages, and optionally emits
@@ -82,7 +99,9 @@ python scripts/inspect_pdf.py examples/mini_lesson.pdf --pages 1-2 --excerpts --
 ## `evaluate_job.py`
 
 Evaluates a persisted job for completion, scene validation, final video,
-assembly verification, and drawing/text/highlight coverage.
+assembly verification, and drawing/text/highlight coverage. Add
+`--workflow-dir` to include PDF ingestion, LessonPlan, planning-artifact, and
+source-provenance checks.
 
 ```bash
 python scripts/evaluate_job.py --job-dir artifacts/jobs/<job_id> --json

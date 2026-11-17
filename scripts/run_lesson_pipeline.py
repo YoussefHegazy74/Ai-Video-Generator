@@ -58,11 +58,9 @@ from ai_video_generator.core.logging import configure_logging, get_logger  # noq
 from ai_video_generator.core.settings import load_settings  # noqa: E402
 from ai_video_generator.models.generation_job import GenerationJob  # noqa: E402
 from ai_video_generator.models.lesson_plan import LessonPlan  # noqa: E402
-from ai_video_generator.models.scene_planning import (  # noqa: E402
-    ScenePlanningResult,
-)
-from ai_video_generator.models.visual_planning import (  # noqa: E402
-    VisualPlanningResult,
+from ai_video_generator.services.planning_artifacts import (  # noqa: E402
+    load_planning_artifacts,
+    write_planning_artifacts,
 )
 from ai_video_generator.services.pipeline_factory import (  # noqa: E402
     build_planning_pipeline,
@@ -139,34 +137,6 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def _write_planning_artifacts(
-    packages: list[Any],
-    lesson_plan: LessonPlan,
-    directory: Path,
-) -> None:
-    """Persist validated live planning output in the artifact CLI format."""
-    directory.mkdir(parents=True, exist_ok=True)
-    for package, brief in zip(packages, lesson_plan.scenes):
-        planning_result = ScenePlanningResult(
-            lesson_id=lesson_plan.lesson_id,
-            scene=brief,
-            script=package.script,
-            whiteboard=package.whiteboard,
-        )
-        visual_result = VisualPlanningResult(
-            scene_id=package.scene_id,
-            plan=package.visual,
-        )
-        (directory / f"{package.scene_id}.scene_planning.json").write_text(
-            json.dumps(planning_result.to_dict(), indent=2) + "\n",
-            encoding="utf-8",
-        )
-        (directory / f"{package.scene_id}.visual_planning.json").write_text(
-            json.dumps(visual_result.to_dict(), indent=2) + "\n",
-            encoding="utf-8",
-        )
-
-
 def _read_json(path: Path) -> Any:
     if not path.is_file():
         raise FileNotFoundError(f"Planning artifact not found: {path}")
@@ -175,29 +145,6 @@ def _read_json(path: Path) -> Any:
 
 def _load_lesson_plan(path: Path) -> LessonPlan:
     return LessonPlan.from_dict(_read_json(path))
-
-
-def _load_planning_artifacts(
-    planning_dir: Path, lesson_plan: LessonPlan
-) -> list[tuple[ScenePlanningResult, VisualPlanningResult]]:
-    artifacts: list[tuple[ScenePlanningResult, VisualPlanningResult]] = []
-    for brief in lesson_plan.scenes:
-        scene_path = planning_dir / f"{brief.scene_id}.scene_planning.json"
-        visual_path = planning_dir / f"{brief.scene_id}.visual_planning.json"
-        planning_result = ScenePlanningResult.from_dict(_read_json(scene_path))
-        visual_result = VisualPlanningResult.from_dict(_read_json(visual_path))
-        if planning_result.scene.scene_id != brief.scene_id:
-            raise ValueError(
-                f"{scene_path} describes scene "
-                f"{planning_result.scene.scene_id!r}, expected {brief.scene_id!r}"
-            )
-        if visual_result.scene_id != brief.scene_id:
-            raise ValueError(
-                f"{visual_path} describes scene {visual_result.scene_id!r}, "
-                f"expected {brief.scene_id!r}"
-            )
-        artifacts.append((planning_result, visual_result))
-    return artifacts
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -213,7 +160,7 @@ def main(argv: list[str] | None = None) -> int:
         lesson_plan = _load_lesson_plan(resolve_input_path(args.lesson_plan))
 
         if args.planning_dir:
-            artifacts = _load_planning_artifacts(
+            artifacts = load_planning_artifacts(
                 resolve_input_path(args.planning_dir), lesson_plan
             )
             duration_limits = DurationLimits(
@@ -239,7 +186,7 @@ def main(argv: list[str] | None = None) -> int:
                 planning_components.planning.plan_lesson(lesson_plan)
             )
             if args.save_planning_dir:
-                _write_planning_artifacts(
+                write_planning_artifacts(
                     packages,
                     lesson_plan,
                     resolve_input_path(args.save_planning_dir),

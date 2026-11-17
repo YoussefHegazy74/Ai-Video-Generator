@@ -22,8 +22,10 @@ exist in this repository.
 - [x] **Narration pacing calibration and quality evaluation.** Word-count pacing
   calibration for the local narrator, deterministic geometry/semantic warnings,
   persisted-job quality reports, and bounded retries for malformed LLM output.
-- [x] **Text PDF ingestion.** pypdf extraction, page selection, source excerpts,
-  and an inspection CLI. Scanned OCR and PDF-to-lesson planning remain open.
+- [x] **PDF-to-video workflow.** pypdf extraction, page selection, source
+  excerpts, a structured LessonPlan planner, planning cache/reuse, a full CLI,
+  provenance-preserving quality reports, and a live PDF→MP4 run. Scanned OCR and
+  figure extraction remain open.
 - [x] **Production LLM adapters.** Groq structured output (default) and Gemini
   behind the existing `LLMClient`, JSON Schema validation, bounded retries,
   credential redaction, configuration, factory selection, a live smoke command,
@@ -59,8 +61,9 @@ pipeline. The planning agents and packaging are implemented but need a live LLM
 adapter and a real lesson planner to run from a document.
 
 1. **Ingestion and normalization (text PDFs complete).** Extracted text, page
-   ranges, provenance, and empty-page/OCR warnings are implemented. Figures,
-   scanned OCR, and automatic lesson planning remain open.
+   ranges, provenance, and empty-page/OCR warnings are implemented, together with
+   a deterministic PDF→LessonPlan planner and planning-cache reuse. Figures,
+   scanned OCR, and automatic personalization remain open.
 2. **Lesson planning.** Derive objectives, prerequisites, and an ordered lesson
    outline grounded in the normalized source. Exit criterion: reviewable plan
    with citations and explicit uncertainty.
@@ -110,7 +113,7 @@ adapter and a real lesson planner to run from a document.
 
 ## Verification baseline
 
-- `python -m pytest -q` from the repository root: 386 tests, no network or paid
+- `python -m pytest -q` from the repository root: 414 tests, no network or paid
   calls (FFmpeg-dependent tests skip when the tools are absent).
 - `python scripts/check_environment.py --json`: local media/TTS capability report
   without a paid Gemini call.

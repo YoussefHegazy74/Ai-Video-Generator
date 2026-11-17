@@ -15,7 +15,7 @@ validation, and the downstream Scene Packager.
 
 from __future__ import annotations
 
-from ...models.base import ContractError, require_number
+from ...models.base import ContractError, require_int, require_number
 from ...models.scene import ScenePlanningInput, SceneScript
 from ...whiteboard.plan import WhiteboardDirectionInput, WhiteboardPlan
 from ..scene_planning.errors import (
@@ -44,7 +44,13 @@ class WhiteboardDirectorAgent:
     agent_name = "whiteboard_director_agent"
     prompt_version = WHITEBOARD_PROMPT_VERSION
 
-    def __init__(self, llm_client: LLMClient, *, temperature: float = 0.2) -> None:
+    def __init__(
+        self,
+        llm_client: LLMClient,
+        *,
+        temperature: float = 0.2,
+        max_attempts: int = 1,
+    ) -> None:
         if not hasattr(llm_client, "generate"):
             raise TypeError("llm_client must implement generate(request) -> LLMResponse")
         self._llm_client = llm_client
@@ -53,6 +59,15 @@ class WhiteboardDirectorAgent:
             "whiteboard_director_agent.temperature",
             min_value=0.0,
             max_value=2.0,
+        )
+        # Semantic validation failures are correctable model mistakes, not
+        # provider failures. Retries are bounded and include the exact validator
+        # findings so the next sample can fix the geometry instead of guessing.
+        self._max_attempts = require_int(
+            max_attempts,
+            "whiteboard_director_agent.max_attempts",
+            min_value=1,
+            max_value=5,
         )
 
     def generate(self, direction_input: WhiteboardDirectionInput) -> WhiteboardPlan:
@@ -93,71 +108,97 @@ class WhiteboardDirectorAgent:
             script,
             direction_input.previous_plan,
         )
-        request = LLMRequest(
-            system_prompt=prompt.system_prompt,
-            user_prompt=prompt.user_prompt,
-            response_schema_name="WhiteboardPlan",
-            response_schema=WHITEBOARD_PLAN_OUTPUT_SCHEMA,
-            temperature=self._temperature,
-            metadata={
-                "agent": self.agent_name,
-                "prompt_version": self.prompt_version,
-                "lesson_id": planning_input.lesson_id,
-                "scene_id": planning_input.scene.scene_id,
-            },
-        )
-
-        try:
-            response = self._llm_client.generate(request)
-        except ScenePlanningError:
-            raise
-        except Exception as exc:  # provider adapters should raise typed errors
-            raise LLMProviderError(
-                f"whiteboard provider call failed for scene "
-                f"'{planning_input.scene.scene_id}'"
-            ) from exc
-
-        if not isinstance(response, LLMResponse):
-            raise AgentOutputError(
-                self.agent_name,
-                "provider returned an unsupported response type",
+        feedback: tuple[str, ...] = ()
+        for attempt in range(1, self._max_attempts + 1):
+            user_prompt = prompt.user_prompt
+            if feedback:
+                user_prompt = (
+                    user_prompt
+                    + "\n\nYour previous response was rejected by deterministic "
+                    "validation. Return a corrected, complete whiteboard plan. "
+                    "Fix every issue listed below and keep all action points "
+                    "inside their declared regions:\n- "
+                    + "\n- ".join(feedback)
+                )
+            request = LLMRequest(
+                system_prompt=prompt.system_prompt,
+                user_prompt=user_prompt,
+                response_schema_name="WhiteboardPlan",
+                response_schema=WHITEBOARD_PLAN_OUTPUT_SCHEMA,
+                temperature=self._temperature,
+                metadata={
+                    "agent": self.agent_name,
+                    "prompt_version": self.prompt_version,
+                    "lesson_id": planning_input.lesson_id,
+                    "scene_id": planning_input.scene.scene_id,
+                    "attempt": str(attempt),
+                },
             )
 
-        try:
-            payload = parse_json_object(response.content)
-        except LLMResponseFormatError as exc:
-            raise AgentOutputError(
-                self.agent_name,
-                str(exc),
-                raw_output=response.content,
-            ) from exc
+            try:
+                response = self._llm_client.generate(request)
+            except ScenePlanningError:
+                raise
+            except Exception as exc:  # provider adapters should raise typed errors
+                raise LLMProviderError(
+                    f"whiteboard provider call failed for scene "
+                    f"'{planning_input.scene.scene_id}'"
+                ) from exc
 
-        try:
-            plan = WhiteboardPlan.from_dict(payload)
-        except ContractError as exc:
-            raise AgentOutputError(
-                self.agent_name,
-                f"whiteboard contract validation failed: {exc}",
-                raw_output=response.content,
-            ) from exc
+            if not isinstance(response, LLMResponse):
+                raise AgentOutputError(
+                    self.agent_name,
+                    "provider returned an unsupported response type",
+                )
 
-        output_report = validate_whiteboard(
-            plan,
-            script,
-            planning_input,
-            direction_input.previous_plan,
-        )
-        if not output_report.is_valid:
-            raise AgentOutputError(
-                self.agent_name,
-                "whiteboard plan failed semantic validation",
-                details=tuple(
+            try:
+                payload = parse_json_object(response.content)
+            except LLMResponseFormatError as exc:
+                raise AgentOutputError(
+                    self.agent_name,
+                    str(exc),
+                    raw_output=response.content,
+                ) from exc
+
+            try:
+                plan = WhiteboardPlan.from_dict(payload)
+            except ContractError as exc:
+                error: AgentOutputError = AgentOutputError(
+                    self.agent_name,
+                    f"whiteboard contract validation failed: {exc}",
+                    raw_output=response.content,
+                )
+                if attempt < self._max_attempts:
+                    feedback = (f"contract validation: {exc}",)
+                    continue
+                raise error from exc
+
+            output_report = validate_whiteboard(
+                plan,
+                script,
+                planning_input,
+                direction_input.previous_plan,
+            )
+            if not output_report.is_valid:
+                details = tuple(
                     f"{issue.code}: {issue.message}"
                     for issue in output_report.errors
-                ),
-                raw_output=response.content,
-            )
-        return plan
+                )
+                if attempt < self._max_attempts:
+                    feedback = details
+                    continue
+                raise AgentOutputError(
+                    self.agent_name,
+                    "whiteboard plan failed semantic validation",
+                    details=details,
+                    raw_output=response.content,
+                )
+            return plan
+
+        raise AgentOutputError(
+            self.agent_name,
+            "whiteboard plan failed semantic validation after bounded retries",
+        )
 
     # Convenience wrapper for callers that already hold the two upstream objects.
     def generate_for_scene(

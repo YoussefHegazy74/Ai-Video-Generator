@@ -1,11 +1,11 @@
 # AI Educational Video Generator
 
-> **Status:** the scene-planning stack and the local media pipeline are
-> integrated end to end. A lesson plan plus either live planning or validated
-> planning artifacts can be packaged, adapted, generated, validated, and
-> assembled into a verified MP4 with synchronized local narration. Document
-> ingestion, lesson planning, personalization, the HTTP API, and worker
-> infrastructure remain unimplemented or placeholders.
+> **Status:** text-PDF pages can now become an LLM-generated, validated
+> `LessonPlan` and then a verified narrated MP4 through the existing scene
+> planning and local media pipeline. Both the PDF workflow and the authored
+> `LessonPlan` JSON workflow are implemented. OCR for scanned pages,
+> personalization, the HTTP API, and worker infrastructure remain incomplete or
+> placeholders.
 >
 > The default renderer is a **local deterministic whiteboard renderer**, not an
 > AI video model. Groq (`openai/gpt-oss-120b`) is the default structured-output
@@ -21,10 +21,10 @@ voice explains the material while handwriting, diagrams, equations, code,
 highlights, and pointer motion appear progressively. No instructor face or body
 is shown.
 
-The intended inputs are a document and page range, audience level, language,
-target duration, and a predefined or custom teaching style. Only the downstream
-planning-package and media stages are implemented today; see
-[Current limitations](#current-limitations).
+The primary workflow accepts a text-based PDF, a page range, audience level,
+language, target duration, and teaching style, then generates the lesson plan,
+script, whiteboard direction, visual plan, narration, and final video. Scanned
+pages are reported as requiring OCR; OCR is not included.
 
 ## What is implemented
 
@@ -46,8 +46,10 @@ planning-package and media stages are implemented today; see
 | Final assembly | Implemented: normalization, title cards, overlays, cuts/fades, FFprobe verification | `video/assembly.py` |
 | Storage | Implemented: atomic local storage, artifact registry, locks, job temp dirs | `storage/`, `services/storage_service.py` |
 | Configuration | Implemented: YAML + `AIVG_*` overrides, typed settings | `core/settings.py`, `config/` |
-| PDF ingestion (text-based) | Implemented: pypdf extraction, page ranges, source excerpts, empty-page/OCR warnings | `ingestion/` |
-| Lesson planning / personalization agents | Not implemented (placeholders) | `agents/planning/`, `agents/personalization/` |
+| PDF ingestion (text-based) | Implemented: pypdf extraction, page ranges, source excerpts, headings, empty-page/OCR warnings | `ingestion/` |
+| PDF → LessonPlan planner | Implemented: source-grounded structured LLM output, deterministic source/reference/duration validation | `agents/planning/` |
+| PDF → MP4 workflow | Implemented: ingestion, planning cache/reuse, existing pipeline, quality report | `services/pdf_workflow.py`, `scripts/run_pdf_to_video.py` |
+| Personalization agents | Not implemented (placeholders) | `agents/personalization/` |
 | Live LLM provider adapters | Groq live-verified; Gemini implemented but not live-verified here | `integrations/groq_llm_client.py`, `integrations/gemini_llm_client.py` |
 | HTTP API | Not implemented (placeholder routes/schemas) | `api/` |
 | Distributed workers / database | Not implemented | — |
@@ -55,7 +57,13 @@ planning-package and media stages are implemented today; see
 ## Integrated pipeline
 
 ```text
-LessonPlan + SourceExcerpts                       [planning input, authored or future planner]
+PDF + page range                                  authored LessonPlan JSON
+        |                                                   |
+        v                                                   |
+PDF ingestion -> SourceExcerpts                             |
+        |                                                   |
+        v                                                   |
+LessonPlannerAgent -> validated LessonPlan -----------------+
         |
         v
 ScriptAgent -> SceneScript
@@ -148,15 +156,31 @@ a runtime switch.
 
 ## Running
 
-### Inspect a text PDF and build source excerpts
+### PDF → LessonPlan → MP4
 
 ```bash
-python scripts/inspect_pdf.py examples/mini_lesson.pdf --pages 1-2 --excerpts --json
+# Inspect extraction and source provenance without any LLM call
+python scripts/run_pdf_to_video.py --pdf examples/mini_lesson.pdf --pages 1-2 --dry-run
+
+# Generate and validate the LessonPlan and scene-planning artifacts only
+python scripts/run_pdf_to_video.py --pdf examples/mini_lesson.pdf --pages 1-2 \
+  --duration 30 --max-scenes 2 --planning-only
+
+# Full live run
+python scripts/run_pdf_to_video.py --pdf examples/mini_lesson.pdf --pages 1-2 \
+  --duration 30 --max-scenes 2 --job-id pdf-demo
+
+# Reuse a matching cached LessonPlan and planning artifacts (no LLM calls)
+python scripts/run_pdf_to_video.py --pdf examples/mini_lesson.pdf --pages 1-2 \
+  --duration 30 --max-scenes 2 --job-id pdf-demo-r2 --reuse-planning
 ```
 
-This extracts page text, preserves one-based page numbers, reports scanned/empty
-pages as requiring OCR, and can emit planning-compatible `SourceExcerpt` JSON.
-Automatic lesson planning from the PDF is still not implemented.
+`--output-dir` controls the workflow cache (`ingestion.json`, `lesson_plan.json`,
+`planning/`, `quality_report.json`). Media jobs still go to
+`artifacts/jobs/<job_id>/`. The quality report records selected pages, source
+excerpt usage, plan validation, planning artifacts, final media, and provenance.
+Stale or tampered caches are not reused. The lower-level
+`scripts/inspect_pdf.py` remains available for extraction-only inspection.
 
 ### Full lesson pipeline with live planning
 
@@ -281,14 +305,18 @@ synthetic clips, and a full lesson-pipeline run through real FFmpeg assembly.
 
 ## Current limitations
 
-- Text-PDF ingestion is implemented, but automatic lesson planning and
-  personalization are still missing; the integrated video pipeline starts from an
-  authored `LessonPlan`. Scanned/image-only PDFs require OCR (not included).
-- Groq live verification covers the smoke request, Script/Whiteboard planning,
-  and a one-scene 15 s lesson-to-MP4 run. A multi-scene live run was blocked by
-  the free-tier 8,000 TPM limit, and normal 8-12 s scene targets fail validation
-  because the Script Agent's pacing estimate (~3.7 words/s) is faster than the
-  local flite narrator (~2.7 words/s).
+- OCR for scanned/image-only PDFs is not implemented. Those pages are kept with
+  explicit warnings; text-based PDFs are supported.
+- PDF figure/diagram extraction is not implemented. Rendered visuals are planned
+  from text, not mapped from source figures.
+- Automatic personalization is not implemented.
+- PDF-to-video live verification used a one-scene, two-page lesson because Groq's
+  free tier enforces 8,000 TPM. Multi-scene runs may require a higher completion
+  budget/backoff or a paid tier. `AIVG_LLM_MAX_OUTPUT_TOKENS`,
+  `AIVG_LLM_MAX_ATTEMPTS`, and the backoff settings are the relevant controls.
+- Lesson-plan and scene-planning caches are verified by input/model/prompt
+  fingerprints. Media generation is not cross-run resumable; rerunning a job
+  regenerates its clips.
 - Groq Structured Outputs are used in best-effort (`strict: false`) mode because
   strict mode requires every field to be required and `additionalProperties:
   false`, which the existing contracts intentionally do not do. Local Draft
@@ -301,8 +329,9 @@ synthetic clips, and a full lesson-pipeline run through real FFmpeg assembly.
   apply as documented above.
 - Provider-specific model IDs and schema subsets may need updating as Groq and
   Gemini APIs evolve; both are configurable.
-- LLM retries are per-call only. Cross-scene planning is not resumable, and no
-  cost budget or token accounting is implemented.
+- LLM provider retries are per-call only. Completed lesson-plan and scene-planning
+  artifacts can be reused across runs, but a failed scene-planning run does not
+  persist earlier scenes incrementally. No token/cost budget is implemented.
 - The planning-to-runtime adapter intentionally flattens narration into one
   runtime string. Per-segment audio timing (`segment_id` anchors) is not carried
   into provider generation, so progressive whiteboard cues cannot yet be
@@ -323,10 +352,13 @@ synthetic clips, and a full lesson-pipeline run through real FFmpeg assembly.
 - No API, database, worker queue, authentication, or human-review workflow.
 - Runtime scene IDs are stricter than planning IDs (64 chars, no `:`); the
   adapter rejects incompatible IDs with a clear error.
-- Planning runs are not cached or resumable. Both CLIs start from pending scenes, so
-  re-running a job regenerates its media. A persisted `scene_set.json` can be fed
-  back to `scripts/run_pipeline.py`, but resume behavior is not covered by tests or
-  a documented workflow.
+- Media runs are not incrementally resumable. Planning artifacts can be reused
+  safely, but completed scene media is regenerated when a new job starts. A
+  persisted `scene_set.json` can be fed back to `scripts/run_pipeline.py`.
+- Scene titles, equations, diagrams, and labels now share a deterministic layout
+  contract: titles fit above geometry, geometry is shifted below same-region text,
+  and labels avoid occupied boxes. Dense plans can still lose redundant labels by
+  design rather than overlap them.
 
 ## Repository layout
 
@@ -334,7 +366,7 @@ synthetic clips, and a full lesson-pipeline run through real FFmpeg assembly.
 config/                 Runtime YAML defaults (no secrets)
 docs/                   Contracts, architecture, workflow, handoff, integration report
 examples/               Sample scene set, deterministic demo lesson, planning example
-scripts/                Environment check, media CLI, full lesson CLI
+scripts/                Environment check, media CLI, lesson CLI, PDF workflow CLI
 src/ai_video_generator/
   agents/               Planning agents, packaging, validation, assembly, orchestration
   api/                  HTTP interface placeholders
@@ -358,7 +390,8 @@ data/                   Reserved runtime data directories
 - `docs/groq_provider.md` - Groq model choice, structured-output mode, switching, and live verification.
 - `docs/live_pipeline_run_report.md` - full pipeline audit, first live Groq run, MP4 validation, and blockers.
 - `docs/whiteboard_renderer_upgrade.md` - geometry/action matrix, performance, and live geometry verification.
-- `docs/autonomous_engineering_mission_report.md` - this milestone's audit, changes, tests, live runs, and remaining work.
+- `docs/autonomous_engineering_mission_report.md` - earlier geometry/pacing/ingestion milestone.
+- `docs/pdf_to_video_milestone_report.md` - PDF→LessonPlan→MP4 architecture, validation, live run, frames, and remaining work.
 - `docs/llm_adapter_integration_report.md` - Gemini adapter decisions, tests, and limits.
 - `docs/full_team_integration_report.md` - what was integrated, tested, and left open.
 - `docs/system_architecture.md` - layers, dependency direction, storage, configuration.

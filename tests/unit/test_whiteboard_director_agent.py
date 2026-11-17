@@ -243,3 +243,43 @@ def test_whiteboard_agent_rejects_malformed_json(
 
     with pytest.raises(AgentOutputError, match="not valid JSON"):
         agent.generate_for_scene(planning_input, script)
+
+
+def test_whiteboard_agent_retries_correctable_geometry_with_feedback(
+    planning_input, script_payload, whiteboard_payload, fake_llm_factory
+):
+    invalid = copy.deepcopy(whiteboard_payload)
+    invalid["drawing"]["actions"][2]["points"] = [
+        {"x": 0.2, "y": 0.4},
+        {"x": 0.95, "y": 0.98},
+    ]
+    script = SceneScript.from_dict(script_payload)
+    llm = fake_llm_factory(
+        json.dumps(invalid),
+        json.dumps(whiteboard_payload),
+    )
+    agent = WhiteboardDirectorAgent(llm, max_attempts=2)
+
+    plan = agent.generate_for_scene(planning_input, script)
+
+    assert plan.scene_id == "scene-001"
+    assert len(llm.requests) == 2
+    assert "rejected by deterministic validation" in llm.requests[1].user_prompt
+    assert "outside its region" in llm.requests[1].user_prompt
+
+
+def test_whiteboard_agent_semantic_retries_are_bounded(
+    planning_input, script_payload, whiteboard_payload, fake_llm_factory
+):
+    invalid = copy.deepcopy(whiteboard_payload)
+    invalid["drawing"]["actions"][2]["points"] = [
+        {"x": 0.2, "y": 0.4},
+        {"x": 0.95, "y": 0.98},
+    ]
+    script = SceneScript.from_dict(script_payload)
+    llm = fake_llm_factory(json.dumps(invalid), json.dumps(invalid))
+    agent = WhiteboardDirectorAgent(llm, max_attempts=2)
+
+    with pytest.raises(AgentOutputError, match="contract validation failed"):
+        agent.generate_for_scene(planning_input, script)
+    assert len(llm.requests) == 2

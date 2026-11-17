@@ -1,0 +1,917 @@
+"""End-to-end PDF -> LessonPlan -> existing video pipeline workflow.
+
+Responsibility: coordinate PDF ingestion, source-grounded lesson planning,
+verified planning-artifact reuse, the existing scene-planning agents, and the
+existing media orchestrator without duplicating any pipeline stage.
+Workflow: PDF validation -> page selection -> excerpts -> LLM LessonPlan ->
+deterministic validation -> ``LessonPlanningPipeline`` -> ``SceneRuntimeAdapter``
+-> ``WorkflowOrchestrator`` -> quality report.
+Inputs: a ``PDFWorkflowRequest``, validated ``AppSettings``, and optional
+injected LLM client/progress/cancellation hooks.
+Outputs: persisted ingestion/planning artifacts and a ``PDFWorkflowResult``.
+Interacts with: ``ingestion``, ``agents.planning``, ``pipeline_factory``,
+``planning_artifacts``, runtime adapter, and the deterministic quality report.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import time
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable
+
+from ..agents.planning.contracts import LessonPlannerRequest, LessonPlanningResult
+from ..agents.planning.lesson_planner_agent import LessonPlannerAgent
+from ..agents.planning.prompts import LESSON_PLANNER_PROMPT_VERSION
+from ..agents.planning.validation import (
+    validate_lesson_plan,
+)
+from ..agents.orchestration.runtime_adapter import (
+    RuntimeSceneOptions,
+    SceneRuntimeAdapter,
+)
+from ..agents.scene_packaging.scene_packager_agent import ScenePackager
+from ..agents.scene_planning.llm import LLMClient
+from ..agents.scene_planning.prompts import (
+    SCRIPT_PROMPT_VERSION,
+    WHITEBOARD_PROMPT_VERSION,
+)
+from ..agents.visual_design.prompts import VISUAL_PROMPT_VERSION
+from ..core.logging import get_logger
+from ..core.settings import AppSettings
+from ..ingestion.page_extractor import select_pages
+from ..ingestion.pdf_parser import PdfDocument
+from ..models.lesson_plan import AudienceLevel, LessonPlan
+from ..models.source import PageRange, SourceExcerpt
+from ..services.document_service import ingest_pdf_document
+from ..services.planning_artifacts import (
+    build_planning_fingerprint,
+    lesson_plan_sha256,
+    load_planning_artifacts,
+    write_planning_artifacts,
+)
+from ..services.pipeline_factory import (
+    build_llm_client,
+    build_planning_pipeline,
+    build_runtime_pipeline,
+)
+from ..video.generation_contract import SceneSet
+from ..video.scene_timing import DurationLimits
+
+PDF_WORKFLOW_SCHEMA_VERSION = "1.0"
+INGESTION_MANIFEST_NAME = "ingestion.json"
+LESSON_PLAN_NAME = "lesson_plan.json"
+LESSON_PLAN_META_NAME = "lesson_plan.meta.json"
+PLANNING_DIR_NAME = "planning"
+QUALITY_REPORT_NAME = "quality_report.json"
+_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
+_JOB_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+logger = get_logger(__name__)
+
+
+class PDFWorkflowError(ValueError):
+    """Base class for PDF workflow failures."""
+
+
+class PDFWorkflowStageError(PDFWorkflowError):
+    """A workflow stage failed; the original exception is chained as the cause."""
+
+    def __init__(self, stage: str, cause: Exception) -> None:
+        super().__init__(
+            f"PDF workflow stage '{stage}' failed: "
+            f"{type(cause).__name__}: {cause}"
+        )
+        self.stage = stage
+        self.cause = cause
+
+
+class WorkflowCacheError(PDFWorkflowError):
+    """Requested cache reuse is missing, stale, or inconsistent."""
+
+
+@dataclass(frozen=True, slots=True)
+class PDFWorkflowRequest:
+    """User-facing input for the PDF-to-video workflow."""
+
+    pdf_path: Path
+    page_ranges: tuple[PageRange, ...] | None = None
+    document_id: str | None = None
+    document_title: str | None = None
+    lesson_id: str | None = None
+    lesson_title: str | None = None
+    language: str = "en"
+    audience_level: AudienceLevel = AudienceLevel.BEGINNER
+    requested_duration_seconds: float = 60.0
+    teaching_style: str = "clear step-by-step explanation"
+    style_guidance: str = ""
+    learning_objectives: tuple[str, ...] = ()
+    min_scene_duration_seconds: float | None = None
+    max_scene_duration_seconds: float | None = None
+    max_scenes: int = 5
+    max_chars_per_page: int = 4_000
+
+    def __post_init__(self) -> None:
+        path = Path(self.pdf_path)
+        if not path.name:
+            raise PDFWorkflowError("pdf_path must name a PDF file")
+        object.__setattr__(self, "pdf_path", path)
+        if self.page_ranges is not None:
+            ranges = tuple(self.page_ranges)
+            if not ranges or not all(isinstance(item, PageRange) for item in ranges):
+                raise PDFWorkflowError(
+                    "page_ranges must contain at least one PageRange"
+                )
+            object.__setattr__(self, "page_ranges", ranges)
+        if not 5.0 <= float(self.requested_duration_seconds) <= 3_600.0:
+            raise PDFWorkflowError(
+                "requested_duration_seconds must be between 5 and 3600"
+            )
+        if not self.language.strip():
+            raise PDFWorkflowError("language must not be empty")
+        if not isinstance(self.audience_level, AudienceLevel):
+            raise PDFWorkflowError("audience_level must be an AudienceLevel")
+        if self.max_scenes < 1 or self.max_scenes > 8:
+            raise PDFWorkflowError("max_scenes must be between 1 and 8")
+        if self.max_chars_per_page < 1:
+            raise PDFWorkflowError("max_chars_per_page must be positive")
+        if (
+            self.min_scene_duration_seconds is not None
+            and self.max_scene_duration_seconds is not None
+            and self.max_scene_duration_seconds < self.min_scene_duration_seconds
+        ):
+            raise PDFWorkflowError(
+                "max_scene_duration_seconds must be >= min_scene_duration_seconds"
+            )
+
+
+@dataclass(frozen=True, slots=True)
+class IngestedPDF:
+    """Normalized ingestion result retained inside the workflow."""
+
+    document: PdfDocument
+    selected_ranges: tuple[PageRange, ...]
+    excerpts: tuple[SourceExcerpt, ...]
+    source_sha256: str
+    document_id: str
+    document_title: str
+    manifest_path: Path
+
+
+@dataclass(frozen=True, slots=True)
+class PDFWorkflowResult:
+    """Machine-readable outcome of one workflow invocation."""
+
+    status: str
+    workflow_dir: Path
+    lesson_id: str
+    job_id: str | None = None
+    lesson_plan_path: Path | None = None
+    planning_dir: Path | None = None
+    final_video: Path | None = None
+    quality_report_path: Path | None = None
+    warnings: tuple[str, ...] = ()
+    scenes: tuple[dict[str, Any], ...] = ()
+    provenance: dict[str, Any] | None = None
+    reused_lesson_plan: bool = False
+    reused_planning: bool = False
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "status": self.status,
+            "workflow_dir": str(self.workflow_dir),
+            "lesson_id": self.lesson_id,
+            "job_id": self.job_id,
+            "lesson_plan": str(self.lesson_plan_path) if self.lesson_plan_path else None,
+            "planning_dir": str(self.planning_dir) if self.planning_dir else None,
+            "final_video": str(self.final_video) if self.final_video else None,
+            "quality_report": (
+                str(self.quality_report_path)
+                if self.quality_report_path
+                else None
+            ),
+            "warnings": list(self.warnings),
+            "scenes": list(self.scenes),
+            "provenance": self.provenance or {},
+            "reused_lesson_plan": self.reused_lesson_plan,
+            "reused_planning": self.reused_planning,
+        }
+
+
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _write_json(path: Path, payload: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps(payload, indent=2, ensure_ascii=False, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+
+
+def _read_json(path: Path) -> Any:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise WorkflowCacheError(f"Cached artifact is not readable JSON: {path}") from exc
+
+
+def _safe_identifier(value: str, *, fallback: str) -> str:
+    candidate = re.sub(r"[^A-Za-z0-9._:-]+", "-", value.strip())
+    candidate = candidate.strip("-._:")
+    candidate = candidate[:64].strip("-._:")
+    if not candidate or not candidate[0].isalnum():
+        candidate = fallback
+    return candidate
+
+
+def _humanize_stem(stem: str) -> str:
+    text = re.sub(r"[_-]+", " ", stem).strip()
+    return text[:500] or "Selected Document"
+
+
+def _merge_page_ranges(
+    ranges: tuple[PageRange, ...] | None,
+    *,
+    page_count: int,
+) -> tuple[PageRange, ...]:
+    if ranges is None:
+        return (PageRange(1, page_count),)
+    ordered = sorted(ranges, key=lambda item: (item.start_page, item.end_page))
+    merged: list[PageRange] = []
+    for page_range in ordered:
+        if page_range.end_page > page_count:
+            raise PDFWorkflowError(
+                f"page range {page_range.label} exceeds PDF page count {page_count}"
+            )
+        if merged and page_range.start_page <= merged[-1].end_page + 1:
+            previous = merged[-1]
+            merged[-1] = PageRange(
+                previous.start_page, max(previous.end_page, page_range.end_page)
+            )
+        else:
+            merged.append(page_range)
+    return tuple(merged)
+
+
+class PDFWorkflow:
+    """Coordinate the implemented stages for one PDF-to-video run."""
+
+    def __init__(
+        self,
+        request: PDFWorkflowRequest,
+        settings: AppSettings,
+        output_dir: Path | str,
+        *,
+        llm_client: LLMClient | None = None,
+        progress_callback: Callable[..., None] | None = None,
+        cancellation_check: Callable[[], bool] | None = None,
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> None:
+        self.request = request
+        self.settings = settings
+        self.output_dir = Path(output_dir).expanduser().resolve()
+        self.output_dir.mkdir(parents=True, exist_ok=True)
+        self.planning_dir = self.output_dir / PLANNING_DIR_NAME
+        self._llm_client = llm_client
+        self._planner_agent: LessonPlannerAgent | None = None
+        self._progress_callback = progress_callback
+        self._cancellation_check = cancellation_check
+        self._sleep = sleep
+        self._ingested: IngestedPDF | None = None
+        self._planner_request: LessonPlannerRequest | None = None
+        self._lesson_result: LessonPlanningResult | None = None
+        self._reused_lesson_plan = False
+        self._reused_planning = False
+        self.cache_warnings: list[str] = []
+
+    # --------------------------------------------------------------- ingestion
+    def prepare(self) -> IngestedPDF:
+        """Validate/extract the PDF and persist the ingestion manifest."""
+        if self._ingested is not None:
+            return self._ingested
+        request = self.request
+        if not request.pdf_path.is_file():
+            raise PDFWorkflowError(f"PDF file does not exist: {request.pdf_path}")
+        raw_stem = request.pdf_path.stem
+        document_id = (
+            request.document_id
+            if request.document_id is not None
+            else _safe_identifier(raw_stem, fallback="document")
+        )
+        if not _ID_PATTERN.fullmatch(document_id):
+            raise PDFWorkflowError(
+                "document_id must start with a letter or digit and use only "
+                "letters, digits, '.', '_', ':', or '-'"
+            )
+        try:
+            ingestion = ingest_pdf_document(
+                request.pdf_path,
+                request.page_ranges,
+                document_id=document_id,
+                max_chars_per_page=request.max_chars_per_page,
+            )
+        except Exception as exc:
+            raise PDFWorkflowStageError("pdf_ingestion", exc) from exc
+
+        selected_ranges = _merge_page_ranges(
+            request.page_ranges,
+            page_count=ingestion.document.page_count,
+        )
+        # Re-run page selection with canonical merged ranges so the lesson plan
+        # records the exact selection that was extracted.
+        canonical_pages = select_pages(ingestion.document, selected_ranges)
+        if [page.page_number for page in canonical_pages] != [
+            page.page_number for page in ingestion.selected_pages
+        ]:
+            raise PDFWorkflowError(
+                "canonical page selection does not match extracted pages"
+            )
+        metadata_title = (
+            ingestion.document.metadata.get("title", "").strip()
+            if ingestion.document.metadata
+            else ""
+        )
+        if metadata_title.casefold() in {
+            "",
+            "untitled",
+            "unknown",
+            "document",
+            "microsoft word",
+        }:
+            metadata_title = ""
+        document_title = (
+            (request.document_title or "").strip()
+            or metadata_title
+            or _humanize_stem(raw_stem)
+        )[:500]
+        source_sha256 = _sha256_file(request.pdf_path)
+        manifest = {
+            "schema_version": PDF_WORKFLOW_SCHEMA_VERSION,
+            "status": "ok",
+            "source": {
+                "path": str(request.pdf_path.resolve()),
+                "sha256": source_sha256,
+                "size_bytes": request.pdf_path.stat().st_size,
+            },
+            "document": {
+                "document_id": document_id,
+                "title": document_title,
+                "page_count": ingestion.document.page_count,
+                "metadata": ingestion.document.metadata,
+                "warnings": list(ingestion.document.warnings),
+            },
+            "selection": {
+                "requested": (
+                    [item.label for item in request.page_ranges]
+                    if request.page_ranges is not None
+                    else None
+                ),
+                "ranges": [item.label for item in selected_ranges],
+                "pages": [page.page_number for page in canonical_pages],
+                "page_char_counts": {
+                    str(page.page_number): len(page.text)
+                    for page in canonical_pages
+                },
+            },
+            "excerpts": [excerpt.to_dict() for excerpt in ingestion.excerpts],
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+        manifest_path = self.output_dir / INGESTION_MANIFEST_NAME
+        _write_json(manifest_path, manifest)
+        self._ingested = IngestedPDF(
+            document=ingestion.document,
+            selected_ranges=selected_ranges,
+            excerpts=ingestion.excerpts,
+            source_sha256=source_sha256,
+            document_id=document_id,
+            document_title=document_title,
+            manifest_path=manifest_path,
+        )
+        return self._ingested
+
+    # ------------------------------------------------------------ lesson plan
+    def _resolve_min_scene_duration(self) -> float:
+        if self.request.min_scene_duration_seconds is not None:
+            return float(self.request.min_scene_duration_seconds)
+        return float(self.settings.planning.min_scene_duration_seconds)
+
+    def _resolve_max_scene_duration(self) -> float:
+        if self.request.max_scene_duration_seconds is not None:
+            return float(self.request.max_scene_duration_seconds)
+        return float(self.settings.planning.max_scene_duration_seconds)
+
+    def _build_planner_request(self, ingested: IngestedPDF) -> LessonPlannerRequest:
+        lesson_id = self.request.lesson_id or _safe_identifier(
+            f"lesson-{ingested.document_id}", fallback="lesson-document"
+        )
+        if not _ID_PATTERN.fullmatch(lesson_id):
+            raise PDFWorkflowError(
+                "lesson_id must start with a letter or digit and use only "
+                "letters, digits, '.', '_', ':', or '-'"
+            )
+        minimum = self._resolve_min_scene_duration()
+        maximum = self._resolve_max_scene_duration()
+        if minimum > maximum:
+            raise PDFWorkflowError(
+                "configured min_scene_duration_seconds exceeds "
+                "max_scene_duration_seconds"
+            )
+        return LessonPlannerRequest(
+            lesson_id=lesson_id,
+            document_id=ingested.document_id,
+            document_title=ingested.document_title,
+            selected_pages=ingested.selected_ranges,
+            source_excerpts=ingested.excerpts,
+            language=self.request.language,
+            audience_level=self.request.audience_level,
+            requested_duration_seconds=float(self.request.requested_duration_seconds),
+            teaching_style=self.request.teaching_style,
+            style_guidance=self.request.style_guidance,
+            lesson_title=self.request.lesson_title,
+            learning_objectives=self.request.learning_objectives,
+            min_scene_duration_seconds=minimum,
+            max_scene_duration_seconds=maximum,
+            max_scenes=self.request.max_scenes,
+        )
+
+    def planner_request(self) -> LessonPlannerRequest:
+        if self._planner_request is None:
+            self._planner_request = self._build_planner_request(self.prepare())
+        return self._planner_request
+
+    def _get_llm_client(self) -> LLMClient:
+        if self._llm_client is None:
+            configured = build_llm_client(self.settings)
+            configured.check_ready()
+            self._llm_client = configured
+        return self._llm_client
+
+    def _planner_fingerprint(
+        self,
+        request: LessonPlannerRequest,
+        ingested: IngestedPDF,
+    ) -> str:
+        payload = {
+            "schema_version": PDF_WORKFLOW_SCHEMA_VERSION,
+            "prompt_version": LESSON_PLANNER_PROMPT_VERSION,
+            "provider": self.settings.llm.provider,
+            "model": self.settings.llm.selected_model,
+            "temperature": self.settings.llm.temperature,
+            "source_sha256": ingested.source_sha256,
+            "request": request.to_dict(),
+        }
+        return hashlib.sha256(
+            json.dumps(
+                payload,
+                ensure_ascii=False,
+                sort_keys=True,
+                separators=(",", ":"),
+            ).encode("utf-8")
+        ).hexdigest()
+
+    def _lesson_plan_meta(
+        self,
+        request: LessonPlannerRequest,
+        result: LessonPlanningResult,
+        fingerprint: str,
+    ) -> dict[str, Any]:
+        return {
+            "schema_version": PDF_WORKFLOW_SCHEMA_VERSION,
+            "fingerprint": fingerprint,
+            "lesson_plan_sha256": lesson_plan_sha256(result.lesson_plan),
+            "lesson_id": result.lesson_plan.lesson_id,
+            "prompt_version": result.prompt_version,
+            "provider": result.provider or self.settings.llm.provider,
+            "model": result.model or self.settings.llm.selected_model,
+            "request": request.to_dict(),
+            "warnings": list(result.warnings),
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+
+    def plan_lesson(self, *, reuse: bool = False) -> LessonPlanningResult:
+        """Generate or safely reuse the LLM lesson plan."""
+        if self._lesson_result is not None:
+            return self._lesson_result
+        ingested = self.prepare()
+        request = self.planner_request()
+        fingerprint = self._planner_fingerprint(request, ingested)
+        plan_path = self.output_dir / LESSON_PLAN_NAME
+        meta_path = self.output_dir / LESSON_PLAN_META_NAME
+        if reuse:
+            if not plan_path.is_file() or not meta_path.is_file():
+                raise WorkflowCacheError(
+                    "No cached lesson plan found; run without --reuse-planning first"
+                )
+            meta = _read_json(meta_path)
+            if meta.get("fingerprint") != fingerprint:
+                raise WorkflowCacheError(
+                    "Cached lesson plan is stale for the current PDF, page "
+                    "selection, duration, language, level, or model; rerun without "
+                    "--reuse-planning"
+                )
+            try:
+                plan = LessonPlan.from_dict(_read_json(plan_path))
+            except Exception as exc:
+                raise WorkflowCacheError(
+                    "Cached lesson_plan.json failed validation; rerun planning"
+                ) from exc
+            report = validate_lesson_plan(plan, request)
+            if not report.is_valid:
+                raise WorkflowCacheError(
+                    "Cached lesson plan no longer satisfies planner validation: "
+                    + report.summary
+                )
+            result = LessonPlanningResult(
+                lesson_plan=plan,
+                request=request,
+                prompt_version=str(meta.get("prompt_version", LESSON_PLANNER_PROMPT_VERSION)),
+                provider=meta.get("provider"),
+                model=meta.get("model"),
+                warnings=tuple(meta.get("warnings", [])),
+            )
+            self._reused_lesson_plan = True
+        else:
+            try:
+                if self._planner_agent is None:
+                    self._planner_agent = LessonPlannerAgent(
+                        self._get_llm_client(),
+                        temperature=self.settings.llm.temperature,
+                    )
+                result = self._planner_agent.plan(request)
+            except Exception as exc:
+                raise PDFWorkflowStageError("lesson_planning", exc) from exc
+            _write_json(plan_path, result.lesson_plan.to_dict())
+            _write_json(
+                meta_path,
+                self._lesson_plan_meta(request, result, fingerprint),
+            )
+        self._lesson_result = result
+        return result
+
+    # ------------------------------------------------------------- scene plan
+    def _planning_fingerprint(self, lesson_plan: LessonPlan) -> str:
+        return build_planning_fingerprint(
+            lesson_plan,
+            llm_provider=self.settings.llm.provider,
+            llm_model=self.settings.llm.selected_model,
+            temperature=self.settings.llm.temperature,
+            prompt_versions={
+                "lesson_planner": LESSON_PLANNER_PROMPT_VERSION,
+                "script": SCRIPT_PROMPT_VERSION,
+                "whiteboard": WHITEBOARD_PROMPT_VERSION,
+                "visual": VISUAL_PROMPT_VERSION,
+            },
+            speech_words_per_second=(
+                self.settings.planning.speech_words_per_second
+                if self.settings.planning.calibrate_script_durations
+                else None
+            ),
+        )
+
+    def _duration_limits(self) -> DurationLimits:
+        return DurationLimits(
+            minimum_seconds=self.settings.planning.min_scene_duration_seconds,
+            maximum_seconds=self.settings.planning.max_scene_duration_seconds,
+            tolerance_seconds=self.settings.planning.duration_tolerance_seconds,
+        )
+
+    def run_scene_planning(
+        self,
+        lesson_plan: LessonPlan,
+        *,
+        reuse: bool = False,
+    ) -> tuple[list[Any], Path]:
+        """Run or reuse the existing Script/Whiteboard/Visual planning stage."""
+        fingerprint = self._planning_fingerprint(lesson_plan)
+        if reuse:
+            try:
+                artifacts = load_planning_artifacts(
+                    self.planning_dir,
+                    lesson_plan,
+                    require_manifest=True,
+                    expected_fingerprint=fingerprint,
+                )
+            except Exception as exc:
+                # The lesson plan is still the authoritative input. Missing,
+                # stale, or corrupt scene artifacts are never reused; only the
+                # expensive scene-planning stage is regenerated.
+                self.cache_warnings.append(
+                    "Scene-planning cache was not reused: " + str(exc)
+                )
+            else:
+                packager = ScenePackager()
+                limits = self._duration_limits()
+                packages = [
+                    packager.package(planning_result, visual_result, limits)
+                    for planning_result, visual_result in artifacts
+                ]
+                self._reused_planning = True
+                return packages, self.planning_dir
+
+        try:
+            components = build_planning_pipeline(
+                self.settings, self._get_llm_client()
+            )
+            packages = list(components.planning.plan_lesson(lesson_plan))
+        except Exception as exc:
+            raise PDFWorkflowStageError("scene_planning", exc) from exc
+        write_planning_artifacts(
+            packages,
+            lesson_plan,
+            self.planning_dir,
+            fingerprint=fingerprint,
+            metadata={
+                "lesson_id": lesson_plan.lesson_id,
+                "provider": self.settings.llm.provider,
+                "model": self.settings.llm.selected_model,
+                "prompt_versions": {
+                    "lesson_planner": LESSON_PLANNER_PROMPT_VERSION,
+                    "script": SCRIPT_PROMPT_VERSION,
+                    "whiteboard": WHITEBOARD_PROMPT_VERSION,
+                    "visual": VISUAL_PROMPT_VERSION,
+                },
+                "speech_words_per_second": (
+                    self.settings.planning.speech_words_per_second
+                    if self.settings.planning.calibrate_script_durations
+                    else None
+                ),
+            },
+        )
+        return packages, self.planning_dir
+
+    # ---------------------------------------------------------------- runtime
+    def _runtime_options(self) -> RuntimeSceneOptions:
+        return RuntimeSceneOptions(
+            whiteboard_style=self.settings.planning.whiteboard_style,
+            background_color=self.settings.planning.background_color,
+            accent_color=self.settings.planning.accent_color,
+            show_scene_title=self.settings.planning.show_scene_title,
+        )
+
+    def _adapt(self, packages: list[Any], lesson_plan: LessonPlan) -> SceneSet:
+        try:
+            return SceneRuntimeAdapter().adapt_lesson(
+                packages,
+                lesson_plan,
+                options=self._runtime_options(),
+            )
+        except Exception as exc:
+            raise PDFWorkflowStageError("runtime_adaptation", exc) from exc
+
+    def _quality_report(
+        self,
+        *,
+        job_dir: Path | None,
+        job_id: str | None,
+        lesson_id: str,
+        warnings: tuple[str, ...],
+        scenes: tuple[dict[str, Any], ...],
+        provenance: dict[str, Any],
+    ) -> PDFWorkflowResult:
+        from ..video.quality_report import evaluate_pdf_workflow
+
+        report = evaluate_pdf_workflow(job_dir=job_dir, workflow_dir=self.output_dir)
+        report_path = self.output_dir / QUALITY_REPORT_NAME
+        _write_json(report_path, report.to_dict())
+        return PDFWorkflowResult(
+            status=report.status,
+            workflow_dir=self.output_dir,
+            lesson_id=lesson_id,
+            job_id=job_id,
+            lesson_plan_path=self.output_dir / LESSON_PLAN_NAME,
+            planning_dir=self.planning_dir,
+            final_video=(
+                job_dir / "final" / "final.mp4" if job_dir is not None else None
+            ),
+            quality_report_path=report_path,
+            warnings=warnings,
+            scenes=scenes,
+            provenance=provenance,
+            reused_lesson_plan=self._reused_lesson_plan,
+            reused_planning=self._reused_planning,
+        )
+
+    def _provenance(self, lesson_plan: LessonPlan, result: LessonPlanningResult) -> dict[str, Any]:
+        used_ids = {
+            source_id
+            for scene in lesson_plan.scenes
+            for source_id in scene.source_ids
+        }
+        pages = sorted(
+            {
+                excerpt.page_number
+                for scene in lesson_plan.scenes
+                for excerpt in scene.source_excerpts
+            }
+        )
+        return {
+            "document_id": result.request.document_id,
+            "source_ids_used": sorted(used_ids),
+            "source_ids_unused": list(result.source_ids_unused),
+            "pages_used": pages,
+            "selected_pages": [
+                item.label for item in result.request.selected_pages
+            ],
+        }
+
+    # ------------------------------------------------------------------- run
+    def run(
+        self,
+        *,
+        dry_run: bool = False,
+        planning_only: bool = False,
+        reuse_planning: bool = False,
+        job_id: str | None = None,
+    ) -> PDFWorkflowResult:
+        """Execute the requested workflow mode."""
+        if reuse_planning and (dry_run or planning_only):
+            # Planning-only reuse is meaningful; dry-run must never touch caches.
+            if dry_run:
+                raise PDFWorkflowError(
+                    "--reuse-planning cannot be combined with --dry-run"
+                )
+        ingested = self.prepare()
+        request = self.planner_request()
+        if dry_run:
+            warnings = tuple(ingested.document.warnings)
+            return PDFWorkflowResult(
+                status="dry_run",
+                workflow_dir=self.output_dir,
+                lesson_id=request.lesson_id,
+                warnings=warnings,
+                provenance={
+                    "document_id": ingested.document_id,
+                    "selected_pages": [item.label for item in ingested.selected_ranges],
+                    "excerpt_ids": [item.source_id for item in ingested.excerpts],
+                },
+            )
+
+        if job_id is not None and not _JOB_ID_PATTERN.fullmatch(job_id):
+            raise PDFWorkflowError(
+                "job_id must start with a letter or digit and use at most 64 "
+                "letters, digits, '.', '_', or '-'"
+            )
+        if job_id is None:
+            stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+            base = re.sub(
+                r"[^A-Za-z0-9._-]+",
+                "-",
+                f"pdf-{ingested.document_id}-{stamp}",
+            ).strip("-._")
+            job_id = (base or "pdf-lesson")[:64]
+
+        result = self.plan_lesson(reuse=reuse_planning)
+        lesson_plan = result.lesson_plan
+        packages, planning_dir = self.run_scene_planning(
+            lesson_plan, reuse=reuse_planning
+        )
+        scene_set = self._adapt(packages, lesson_plan)
+        warnings = tuple(
+            dict.fromkeys(
+                (
+                    *ingested.document.warnings,
+                    *result.warnings,
+                    *self.cache_warnings,
+                )
+            )
+        )
+        provenance = self._provenance(lesson_plan, result)
+        scene_summaries = tuple(
+            {
+                "scene_id": package.scene_id,
+                "title": brief.title,
+                "source_ids": [
+                    excerpt.source_id for excerpt in package.source_excerpts
+                ],
+                "planned_duration_seconds": package.timeline.total_duration_seconds,
+            }
+            for package, brief in zip(packages, lesson_plan.scenes)
+        )
+        if planning_only:
+            quality = self._quality_report(
+                job_dir=None,
+                job_id=None,
+                lesson_id=lesson_plan.lesson_id,
+                warnings=warnings,
+                scenes=scene_summaries,
+                provenance=provenance,
+            )
+            return PDFWorkflowResult(
+                status="planned",
+                workflow_dir=quality.workflow_dir,
+                lesson_id=lesson_plan.lesson_id,
+                job_id=None,
+                lesson_plan_path=quality.lesson_plan_path,
+                planning_dir=planning_dir,
+                final_video=None,
+                quality_report_path=quality.quality_report_path,
+                warnings=warnings,
+                scenes=scene_summaries,
+                provenance=provenance,
+                reused_lesson_plan=self._reused_lesson_plan,
+                reused_planning=self._reused_planning,
+            )
+
+        try:
+            components = build_runtime_pipeline(
+                self.settings,
+                progress_callback=self._progress_callback,
+                cancellation_check=self._cancellation_check,
+                sleep=self._sleep,
+            )
+            components.media_tools.ensure_available()
+            job = components.orchestrator.run(scene_set, job_id=job_id)
+        except Exception as exc:
+            # Preserve evidence from a partially completed job.
+            job_dir = self.settings.storage_root / "jobs" / job_id
+            try:
+                self._quality_report(
+                    job_dir=job_dir if job_dir.is_dir() else None,
+                    job_id=job_id,
+                    lesson_id=lesson_plan.lesson_id,
+                    warnings=warnings,
+                    scenes=scene_summaries,
+                    provenance=provenance,
+                )
+            except Exception as report_exc:
+                logger.warning(
+                    "Failed to preserve a quality report for a failed job",
+                    extra={
+                        "job_id": job_id,
+                        "error": f"{type(report_exc).__name__}: {report_exc}",
+                    },
+                )
+            raise PDFWorkflowStageError("media_pipeline", exc) from exc
+
+        job_dir = self.settings.storage_root / "jobs" / job.job_id
+        scened = tuple(
+            {
+                "scene_id": scene.scene_id,
+                "status": scene.status.value,
+                "measured_duration_seconds": (
+                    scene.media.video.duration_seconds
+                    if scene.media.video is not None
+                    else None
+                ),
+                "blocking_validation_failures": (
+                    scene.validation.blocking_failure_count
+                    if scene.validation is not None
+                    else None
+                ),
+            }
+            for scene in scene_set.ordered_scenes
+        )
+        final_video = (
+            components.storage.absolute_path(job.final_video_key)
+            if job.final_video_key
+            else None
+        )
+        quality = self._quality_report(
+            job_dir=job_dir,
+            job_id=job.job_id,
+            lesson_id=lesson_plan.lesson_id,
+            warnings=warnings,
+            scenes=scened,
+            provenance=provenance,
+        )
+        return PDFWorkflowResult(
+            status=quality.status,
+            workflow_dir=quality.workflow_dir,
+            lesson_id=lesson_plan.lesson_id,
+            job_id=job.job_id,
+            lesson_plan_path=quality.lesson_plan_path,
+            planning_dir=planning_dir,
+            final_video=final_video,
+            quality_report_path=quality.quality_report_path,
+            warnings=warnings,
+            scenes=scened,
+            provenance=provenance,
+            reused_lesson_plan=self._reused_lesson_plan,
+            reused_planning=self._reused_planning,
+        )
+
+
+__all__ = [
+    "INGESTION_MANIFEST_NAME",
+    "LESSON_PLAN_META_NAME",
+    "LESSON_PLAN_NAME",
+    "PDF_WORKFLOW_SCHEMA_VERSION",
+    "PLANNING_DIR_NAME",
+    "QUALITY_REPORT_NAME",
+    "IngestedPDF",
+    "PDFWorkflow",
+    "PDFWorkflowError",
+    "PDFWorkflowRequest",
+    "PDFWorkflowResult",
+    "PDFWorkflowStageError",
+    "WorkflowCacheError",
+]

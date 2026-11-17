@@ -124,7 +124,11 @@ def build_planning_pipeline(
         client = llm_client
     temperature = settings.llm.temperature
     script_agent = ScriptAgent(client, temperature=temperature)
-    whiteboard_agent = WhiteboardDirectorAgent(client, temperature=temperature)
+    whiteboard_agent = WhiteboardDirectorAgent(
+        client,
+        temperature=temperature,
+        max_attempts=min(settings.llm.max_attempts, 2),
+    )
     visual_agent = VisualDesignAgent(client, temperature=temperature)
     packager = ScenePackager()
     duration_limits = DurationLimits(

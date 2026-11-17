@@ -361,3 +361,45 @@ def test_axis_aligned_circle_uses_center_radius_semantics():
     image = provider._render_frame(_scene([circle]), 1.0)
     # Radius ~0.1 of a 640x360 canvas: the right edge is near x=384.
     assert _count_red(image, (300, 100, 400, 200)) > 0
+
+
+def test_long_scene_title_does_not_overlap_geometry():
+    long_title = (
+        "What Is a Fraction and How to Add Fractions with the Same Denominator"
+    )
+    region = DrawingRegion(
+        region_id="diagram",
+        kind="diagram",
+        x=0.5,
+        y=0.15,
+        width=0.5,
+        height=0.85,
+        label="Diagram",
+    )
+    action = _action(
+        "rect-1",
+        "draw_rectangle",
+        [(0.55, 0.2), (0.95, 0.6)],
+        region=region,
+    )
+    scene = _scene([action], show_title=True).model_copy(update={"title": long_title})
+
+    image = _provider()._render_frame(scene, 1.0).convert("RGB")
+
+    # The long title must remain above the rectangle; otherwise dark title
+    # glyphs would appear inside the otherwise empty rectangle interior.
+    interior_dark = 0
+    for y in range(80, 210):
+        for x in range(360, 600):
+            red, green, blue = image.getpixel((x, y))
+            if red + green + blue < 180:
+                interior_dark += 1
+    assert interior_dark == 0
+
+    title_dark = 0
+    for y in range(0, 70):
+        for x in range(0, 640):
+            red, green, blue = image.getpixel((x, y))
+            if red + green + blue < 180:
+                title_dark += 1
+    assert title_dark > 0

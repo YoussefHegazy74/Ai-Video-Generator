@@ -329,29 +329,79 @@ class DeterministicWhiteboardProvider:
         label_font = load_font(label_size, "regular")
 
         margin = int(72 * scale)
-        y = int(48 * scale)
+        title_y = int(28 * scale)
+        y = title_y
         if scene.visual.show_scene_title:
-            draw.rectangle(
-                [(margin, y + 6), (margin + int(8 * scale), y + int(62 * scale))],
-                fill=accent,
+            # Reserve a title band that cannot overlap renderable geometry. Text
+            # slots are clamped to the final title bottom below; geometry points
+            # are absolute, so the title must fit above the topmost geometry.
+            geometry_tops = [
+                int(point.y * render_height)
+                for action in scene.visual.drawing_actions
+                if action.action_type
+                not in {"write_text", "write_equation"}
+                for point in action.points
+            ]
+            content_tops = [
+                int(action.region.y * render_height)
+                for action in scene.visual.drawing_actions
+                if action.region is not None
+            ]
+            title_band_bottom = (
+                min(geometry_tops)
+                if geometry_tops
+                else (
+                    min(content_tops)
+                    if content_tops
+                    else int(0.2 * render_height)
+                )
             )
-            title_bottom = draw_wrapped(
+            title_band_bottom = max(
+                title_y + int(28 * scale), title_band_bottom
+            )
+            title_font, title_lines, title_line_height = self._fit_text(
                 draw,
                 scene.title,
-                (margin + int(26 * scale), y),
-                title_font,
-                render_width - 2 * margin - int(26 * scale),
-                text_color,
-                line_spacing=max(4, int(8 * scale)),
-                max_lines=2,
+                base_size=title_size,
+                weight="bold",
+                max_width=render_width - 2 * margin - int(26 * scale),
+                max_height=max(
+                    int(24 * scale),
+                    title_band_bottom - title_y - int(4 * scale),
+                ),
+                scale=scale,
             )
-            y = max(y + int(76 * scale), title_bottom + int(8 * scale))
+            title_height = title_line_height * len(title_lines)
+            draw.rectangle(
+                [
+                    (margin, title_y + int(4 * scale)),
+                    (
+                        margin + int(8 * scale),
+                        title_y + max(int(24 * scale), title_height),
+                    ),
+                ],
+                fill=accent,
+            )
+            text_y = title_y
+            for line in title_lines:
+                draw.text(
+                    (margin + int(26 * scale), text_y),
+                    line,
+                    font=title_font,
+                    fill=text_color,
+                )
+                text_y += title_line_height
+            title_bottom = text_y
+            y = max(
+                int(content_tops[0]) if content_tops else title_bottom,
+                title_bottom + int(4 * scale),
+            )
             draw.line(
                 [(margin, y), (render_width - margin, y)],
                 fill=accent,
                 width=max(2, int(3 * scale)),
             )
-            y += int(34 * scale)
+            y += int(22 * scale)
         else:
             y = int(70 * scale)
 
@@ -845,8 +895,14 @@ class DeterministicWhiteboardProvider:
         scale: float,
         accent: tuple[int, int, int],
         background: tuple[int, int, int],
+        y_offset: float = 0.0,
     ) -> tuple[float, float, float, float] | None:
         points = self._scaled_points(action, render_width, render_height)
+        if y_offset:
+            points = [
+                (x, max(0.0, min(float(render_height), y + y_offset)))
+                for x, y in points
+            ]
         if not points:
             return None
         color = parse_color(action.color, "#2563EB") if action.color else accent
@@ -985,6 +1041,7 @@ class DeterministicWhiteboardProvider:
         safe_bottom: int,
     ) -> tuple[int, dict[str, tuple[float, float, float, float]]]:
         bboxes: dict[str, tuple[float, float, float, float]] = {}
+        label_obstacles: list[tuple[float, float, float, float]] = []
         actions = sorted(
             scene.visual.drawing_actions, key=lambda item: item.order
         )
@@ -1004,7 +1061,10 @@ class DeterministicWhiteboardProvider:
                 bottom = safe_bottom
             else:
                 region = group[0].region
-                top = int(region.y * render_height) + max(4, int(8 * scale))
+                top = max(
+                    start_y,
+                    int(region.y * render_height) + max(4, int(8 * scale)),
+                )
                 bottom = min(
                     safe_bottom,
                     int((region.y + region.height) * render_height)
@@ -1024,6 +1084,85 @@ class DeterministicWhiteboardProvider:
                     top + index * slot_height,
                     top + (index + 1) * slot_height,
                 )
+
+        # Geometry in the same region must start below any preceding text (for
+        # example an equation above a fraction bar model). Shift the whole
+        # geometry group by one common offset so relationships are preserved.
+        region_text_bottom: dict[str, int] = {}
+        for key, group in text_groups.items():
+            if key == "__default__":
+                continue
+            region = group[0].region
+            if region is None:
+                continue
+            right = int((region.x + region.width) * render_width) - max(
+                4, int(10 * scale)
+            )
+            left = int(region.x * render_width) + max(4, int(10 * scale))
+            text_bottom = 0
+            for action in group:
+                slot = slots.get(action.action_id)
+                if slot is None:
+                    continue
+                slot_top, slot_bottom = slot
+                base = (
+                    code_size
+                    if action.action_type == "write_equation"
+                    else body_size
+                )
+                _, lines, line_height = self._fit_text(
+                    draw,
+                    action.text or "",
+                    base_size=base,
+                    weight=(
+                        "mono" if action.action_type == "write_equation" else "regular"
+                    ),
+                    max_width=max(20, right - left),
+                    max_height=max(20, slot_bottom - slot_top),
+                    scale=scale,
+                )
+                padding = (
+                    2 * max(4, int(10 * scale))
+                    if action.action_type == "write_equation"
+                    else 0
+                )
+                text_bottom = max(
+                    text_bottom,
+                    slot_top + line_height * len(lines) + padding,
+                )
+            region_text_bottom[key] = text_bottom
+
+        geometry_offsets: dict[str, int] = {}
+        for key, bottom in region_text_bottom.items():
+            geometry = [
+                action
+                for action in actions
+                if action.region is not None
+                and action.region.region_id == key
+                and action.action_type not in {"write_text", "write_equation"}
+                and action.points
+            ]
+            if not geometry:
+                continue
+            min_y = min(
+                point.y * render_height
+                for action in geometry
+                for point in action.points
+            )
+            max_y = max(
+                point.y * render_height
+                for action in geometry
+                for point in action.points
+            )
+            gap = max(4, int(8 * scale))
+            if min_y >= bottom + gap:
+                continue
+            offset = int(math.ceil(bottom + gap - min_y))
+            if max_y + offset > safe_bottom:
+                offset = max(0, int(safe_bottom - max_y))
+            if offset:
+                geometry_offsets[key] = offset
+
         flow_y = start_y
         for action in actions:
             local = self._window_progress(
@@ -1061,18 +1200,24 @@ class DeterministicWhiteboardProvider:
                     scale=scale,
                     accent=accent,
                     background=background,
+                    y_offset=(
+                        geometry_offsets.get(action.region.region_id, 0)
+                        if action.region is not None
+                        else 0
+                    ),
                 )
                 if bbox is not None:
                     flow_y = max(flow_y, int(bbox[3]) + int(10 * scale))
             if bbox is not None:
                 bboxes[action.action_id] = bbox
+                label_obstacles.append(bbox)
                 if (
                     action.label
                     and local >= 1.0
                     and action.action_type
                     not in {"write_text", "write_equation"}
                 ):
-                    self._draw_label(
+                    label_rect = self._draw_label(
                         draw,
                         action.label,
                         bbox,
@@ -1084,7 +1229,12 @@ class DeterministicWhiteboardProvider:
                         accent=accent,
                         background=background,
                         text_color=text_color,
+                        min_y=start_y,
+                        max_y=safe_bottom,
+                        obstacles=label_obstacles,
                     )
+                    if label_rect is not None:
+                        label_obstacles.append(label_rect)
         return flow_y, bboxes
 
     def _draw_label(
@@ -1101,7 +1251,10 @@ class DeterministicWhiteboardProvider:
         accent: tuple[int, int, int],
         background: tuple[int, int, int],
         text_color: tuple[int, int, int],
-    ) -> None:
+        min_y: int | None = None,
+        max_y: int | None = None,
+        obstacles: list[tuple[float, float, float, float]] | None = None,
+    ) -> tuple[int, int, int, int] | None:
         lines = wrap_text(
             draw, label, font, max(40, min(int(320 * scale), render_width - 2 * margin))
         )
@@ -1110,25 +1263,61 @@ class DeterministicWhiteboardProvider:
         pad = max(3, int(5 * scale))
         label_width = int(text_width) + 2 * pad
         label_height = line_height * len(lines) + 2 * pad
-        x = max(margin, min(int(bbox[0]), render_width - margin - label_width))
-        y = int(bbox[1]) - label_height - pad
-        if y < margin:
-            y = min(render_height - margin - label_height, int(bbox[3]) + pad)
-        y = max(margin, y)
-        draw.rounded_rectangle(
-            [(x, y), (x + label_width, y + label_height)],
-            radius=max(2, int(4 * scale)),
-            fill=tuple(
-                int(background[channel] * 0.92 + accent[channel] * 0.08)
-                for channel in range(3)
-            ),
-            outline=accent,
-            width=max(1, int(1 * scale)),
+        floor = margin if min_y is None else max(margin, min_y)
+        ceiling = (
+            render_height - margin
+            if max_y is None
+            else min(render_height - margin, max_y)
         )
-        text_y = y + pad
-        for line in lines:
-            draw.text((x + pad, text_y), line, font=font, fill=text_color)
-            text_y += line_height
+        if label_width > render_width - 2 * margin:
+            return None
+
+        candidates = [
+            (int(bbox[0]), int(bbox[1]) - label_height - pad),
+            (int(bbox[0]), int(bbox[3]) + pad),
+            (
+                int(bbox[2]) + pad,
+                int((bbox[1] + bbox[3] - label_height) / 2),
+            ),
+            (
+                int(bbox[0]) - label_width - pad,
+                int((bbox[1] + bbox[3] - label_height) / 2),
+            ),
+        ]
+        occupied = list(obstacles or ())
+        for raw_x, raw_y in candidates:
+            x = max(margin, min(raw_x, render_width - margin - label_width))
+            y = max(raw_y, floor)
+            rect = (x, y, x + label_width, y + label_height)
+            if y + label_height > ceiling:
+                continue
+            if any(
+                rect[0] < other[2]
+                and rect[2] > other[0]
+                and rect[1] < other[3]
+                and rect[3] > other[1]
+                for other in occupied
+            ):
+                continue
+            draw.rounded_rectangle(
+                [(x, y), (x + label_width, y + label_height)],
+                radius=max(2, int(4 * scale)),
+                fill=tuple(
+                    int(background[channel] * 0.92 + accent[channel] * 0.08)
+                    for channel in range(3)
+                ),
+                outline=accent,
+                width=max(1, int(2 * scale)),
+            )
+            for index, line in enumerate(lines):
+                draw.text(
+                    (x + pad, y + pad + index * line_height),
+                    line,
+                    font=font,
+                    fill=text_color,
+                )
+            return rect
+        return None
 
     def _draw_highlights(
         self,

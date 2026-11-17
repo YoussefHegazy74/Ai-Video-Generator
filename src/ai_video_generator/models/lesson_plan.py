@@ -213,10 +213,33 @@ class LessonPlan(ContractModel):
     selected_pages: tuple[PageRange, ...]
     preferences: PersonalizationBrief
     scenes: tuple[SceneBrief, ...]
+    description: str = ""
+    learning_objectives: tuple[str, ...] = ()
+    prerequisites: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         require_id(self.lesson_id, "lesson.lesson_id")
         require_text(self.title, "lesson.title", max_length=500)
+        require_text(
+            self.description,
+            "lesson.description",
+            max_length=4_000,
+            allow_empty=True,
+        )
+        objectives = require_text_tuple(
+            self.learning_objectives,
+            "lesson.learning_objectives",
+            max_items=30,
+            max_length=1_000,
+        )
+        prerequisites = require_text_tuple(
+            self.prerequisites,
+            "lesson.prerequisites",
+            max_items=30,
+            max_length=1_000,
+        )
+        object.__setattr__(self, "learning_objectives", objectives)
+        object.__setattr__(self, "prerequisites", prerequisites)
         if not isinstance(self.preferences, PersonalizationBrief):
             raise ContractError("lesson.preferences must be a PersonalizationBrief")
         pages = ensure_sequence(self.selected_pages, "lesson.selected_pages")
@@ -261,7 +284,16 @@ class LessonPlan(ContractModel):
     def from_dict(cls, data: Any) -> "LessonPlan":
         mapping = require_keys(
             data,
-            allowed={"lesson_id", "title", "selected_pages", "preferences", "scenes"},
+            allowed={
+                "lesson_id",
+                "title",
+                "selected_pages",
+                "preferences",
+                "scenes",
+                "description",
+                "learning_objectives",
+                "prerequisites",
+            },
             required={"lesson_id", "title", "selected_pages", "preferences", "scenes"},
             field="lesson",
         )
@@ -273,6 +305,24 @@ class LessonPlan(ContractModel):
             selected_pages=tuple(PageRange.from_dict(item) for item in pages_data),
             preferences=PersonalizationBrief.from_dict(mapping["preferences"]),
             scenes=tuple(SceneBrief.from_dict(item) for item in scenes_data),
+            description=require_text(
+                mapping.get("description", ""),
+                "lesson.description",
+                max_length=4_000,
+                allow_empty=True,
+            ),
+            learning_objectives=require_text_tuple(
+                mapping.get("learning_objectives", []),
+                "lesson.learning_objectives",
+                max_items=30,
+                max_length=1_000,
+            ),
+            prerequisites=require_text_tuple(
+                mapping.get("prerequisites", []),
+                "lesson.prerequisites",
+                max_items=30,
+                max_length=1_000,
+            ),
         )
 
 

@@ -13,19 +13,43 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from ai_video_generator.video.quality_report import evaluate_job  # noqa: E402
+from ai_video_generator.video.quality_report import (  # noqa: E402
+    evaluate_job,
+    evaluate_pdf_workflow,
+)
 
 
 def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--job-dir", required=True, help="artifacts/jobs/<job_id>")
+    parser.add_argument("--job-dir", default=None, help="artifacts/jobs/<job_id>")
+    parser.add_argument(
+        "--workflow-dir",
+        default=None,
+        help=(
+            "PDF workflow directory containing ingestion.json, lesson_plan.json, "
+            "and planning/ (enables source and provenance checks)"
+        ),
+    )
     parser.add_argument("--json", action="store_true", help="Print JSON")
     return parser.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
     args = _parse_args(argv)
-    report = evaluate_job(Path(args.job_dir).expanduser())
+    if args.workflow_dir:
+        report = evaluate_pdf_workflow(
+            workflow_dir=Path(args.workflow_dir).expanduser(),
+            job_dir=(
+                Path(args.job_dir).expanduser()
+                if args.job_dir
+                else None
+            ),
+        )
+    elif args.job_dir:
+        report = evaluate_job(Path(args.job_dir).expanduser())
+    else:
+        print("error: --job-dir or --workflow-dir is required")
+        return 2
     payload = report.to_dict()
     if args.json:
         print(json.dumps(payload, indent=2, ensure_ascii=False))
