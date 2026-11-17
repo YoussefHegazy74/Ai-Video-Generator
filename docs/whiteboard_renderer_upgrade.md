@@ -81,7 +81,7 @@ and deterministic.
 ## 4. Tests
 
 ```text
-python -m pytest -q                 360 passed
+python -m pytest -q                 386 passed
 python -m compileall -q ...         passed
 import walk                         passed (113 modules)
 git diff --check                    passed
@@ -125,12 +125,12 @@ renderer and made **0 additional LLM calls**:
 python scripts/run_lesson_pipeline.py \
   --lesson-plan artifacts/live-groq-e2e-1/lesson_plan.15s.json \
   --planning-dir artifacts/live-groq-geometry/planning \
-  --job-id live-groq-geometry-2 \
+  --job-id live-groq-geometry-3 \
   --width 640 --height 360 --fps 12
 ```
 
 Final MP4:
-`artifacts/jobs/live-groq-geometry-2/final/final.mp4`
+`artifacts/jobs/live-groq-geometry-3/final/final.mp4`
 
 | Property | Value |
 | --- | --- |

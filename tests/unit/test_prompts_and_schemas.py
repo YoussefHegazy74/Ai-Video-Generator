@@ -58,7 +58,7 @@ from ai_video_generator.whiteboard.visual_continuity import (
 def test_script_prompt_preserves_pages_sources_and_preferences(planning_input):
     prompt = build_script_prompt(planning_input)
 
-    assert SCRIPT_PROMPT_VERSION == "1.0.0"
+    assert SCRIPT_PROMPT_VERSION == "1.1.0"
     assert "Script Agent" in prompt.system_prompt
     assert "Do not describe an on-screen" in prompt.system_prompt
     assert "instructor" in prompt.system_prompt
@@ -77,7 +77,7 @@ def test_whiteboard_prompt_preserves_script_anchors(planning_input, script_paylo
     script = SceneScript.from_dict(script_payload)
     prompt = build_whiteboard_prompt(planning_input, script)
 
-    assert WHITEBOARD_PROMPT_VERSION == "1.0.0"
+    assert WHITEBOARD_PROMPT_VERSION == "1.1.0"
     assert "Whiteboard Director Agent" in prompt.system_prompt
     assert "Never include an instructor" in prompt.system_prompt
     assert "fresh_board" in prompt.system_prompt
@@ -265,3 +265,13 @@ def test_schemas_reject_values_rejected_by_runtime(
     ]
     with pytest.raises(jsonschema.ValidationError):
         jsonschema.validate(arrow_with_one_point, WHITEBOARD_PLAN_OUTPUT_SCHEMA)
+
+
+def test_whiteboard_prompt_requires_geometric_completeness():
+    from ai_video_generator.agents.scene_planning.prompts import WHITEBOARD_SYSTEM_PROMPT
+
+    lowered = " ".join(WHITEBOARD_SYSTEM_PROMPT.lower().split())
+    assert "geometric completeness" in lowered
+    assert "fraction circle" in lowered
+    assert "end on the circle boundary" in lowered
+    assert "internal boundary" in lowered

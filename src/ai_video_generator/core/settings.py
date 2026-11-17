@@ -218,6 +218,8 @@ class PlanningSettings(BaseModel):
     show_scene_title: bool = True
     background_color: str = "#F8FAFC"
     accent_color: str = "#2563EB"
+    calibrate_script_durations: bool = True
+    speech_words_per_second: float = Field(default=2.8, gt=0.1, le=10.0)
 
     @field_validator("max_scene_duration_seconds")
     @classmethod
@@ -442,6 +444,16 @@ def _apply_env_overrides(
         ),
         ("AIVG_PLANNING_WHITEBOARD_STYLE", ("planning", "whiteboard_style"), "str"),
         ("AIVG_PLANNING_SHOW_SCENE_TITLE", ("planning", "show_scene_title"), "bool"),
+        (
+            "AIVG_PLANNING_CALIBRATE_SCRIPT_DURATIONS",
+            ("planning", "calibrate_script_durations"),
+            "bool",
+        ),
+        (
+            "AIVG_PLANNING_SPEECH_WORDS_PER_SECOND",
+            ("planning", "speech_words_per_second"),
+            "float",
+        ),
         ("AIVG_PLANNING_BACKGROUND_COLOR", ("planning", "background_color"), "str"),
         ("AIVG_PLANNING_ACCENT_COLOR", ("planning", "accent_color"), "str"),
         ("AIVG_LLM_PROVIDER", ("llm", "provider"), "str"),

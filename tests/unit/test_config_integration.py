@@ -50,6 +50,8 @@ def test_project_configuration_resolves_planning_and_validation_policy():
     assert settings.planning.max_scene_duration_seconds == 120.0
     assert settings.planning.whiteboard_style == "clean_whiteboard"
     assert settings.planning.background_color == "#F8FAFC"
+    assert settings.planning.calibrate_script_durations is True
+    assert settings.planning.speech_words_per_second == 2.8
     assert settings.validation.min_scene_duration_seconds == 5.0
     assert settings.validation.max_scene_duration_seconds == 120.0
     assert settings.validation.require_audio is True
@@ -168,6 +170,7 @@ def test_planning_factory_uses_the_configured_duration_policy(fake_llm_factory):
     assert components.duration_limits.maximum_seconds == 120.0
     assert components.runtime_options.whiteboard_style == "clean_whiteboard"
     assert components.planning.duration_limits is components.duration_limits
+    assert components.planning.speech_words_per_second == 2.8
 
 
 def test_missing_gemini_credentials_fail_with_a_clear_typed_error(tmp_path):

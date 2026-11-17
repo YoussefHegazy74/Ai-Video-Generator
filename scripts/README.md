@@ -68,6 +68,26 @@ failures print the sanitized provider message, status/reason, and invalid field
 when reported. Exit code `0` on a valid response, `1` on configuration, provider,
 or format failure. This command is never part of the automated test suite.
 
+## `inspect_pdf.py`
+
+Extracts text from a text-based PDF, selects pages, and optionally emits
+planning-compatible source excerpts. Scanned/image-only pages are reported as
+requiring OCR.
+
+```bash
+python scripts/inspect_pdf.py examples/mini_lesson.pdf --pages 1-2 --json
+python scripts/inspect_pdf.py examples/mini_lesson.pdf --pages 1-2 --excerpts --json
+```
+
+## `evaluate_job.py`
+
+Evaluates a persisted job for completion, scene validation, final video,
+assembly verification, and drawing/text/highlight coverage.
+
+```bash
+python scripts/evaluate_job.py --job-dir artifacts/jobs/<job_id> --json
+```
+
 ## `run_pipeline.py`
 
 Runs the implemented generate -> validate -> assemble pipeline over a canonical

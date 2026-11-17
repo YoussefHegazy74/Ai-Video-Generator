@@ -28,6 +28,7 @@ from ...models.lesson_plan import LessonPlan
 from ...models.scene import ScenePlanningInput
 from ...models.scene_planning import ScenePlanningResult
 from ...models.visual_planning import VisualPlanningInput
+from ..scene_planning.pacing import calibrate_script_durations
 from ...video.generation_contract import SceneSet
 from ...video.scene_contract import ScenePackage
 from ...video.scene_timing import DurationLimits
@@ -79,14 +80,22 @@ class LessonPlanningPipeline:
         visual_agent: VisualDesignAgent,
         packager: ScenePackager,
         duration_limits: DurationLimits,
+        *,
+        speech_words_per_second: float | None = None,
     ) -> None:
         if not isinstance(duration_limits, DurationLimits):
             raise TypeError("duration_limits must be a DurationLimits")
+        if speech_words_per_second is not None and (
+            isinstance(speech_words_per_second, bool)
+            or speech_words_per_second <= 0
+        ):
+            raise ValueError("speech_words_per_second must be positive")
         self.script_agent = script_agent
         self.whiteboard_agent = whiteboard_agent
         self.visual_agent = visual_agent
         self.packager = packager
         self.duration_limits = duration_limits
+        self.speech_words_per_second = speech_words_per_second
 
     def plan_lesson(self, lesson_plan: LessonPlan) -> tuple[ScenePackage, ...]:
         """Plan and package every scene in lesson order.
@@ -104,6 +113,11 @@ class LessonPlanningPipeline:
                 lesson_plan, brief.scene_id
             )
             script = self.script_agent.generate(planning_input)
+            if self.speech_words_per_second is not None:
+                script = calibrate_script_durations(
+                    script,
+                    words_per_second=self.speech_words_per_second,
+                )
             whiteboard = self.whiteboard_agent.generate_for_scene(
                 planning_input,
                 script,

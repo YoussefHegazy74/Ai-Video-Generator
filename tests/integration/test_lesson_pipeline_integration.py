@@ -158,6 +158,7 @@ def test_integrated_lesson_pipeline_generates_a_verified_video(
                 update={
                     "min_scene_duration_seconds": 0.5,
                     "max_scene_duration_seconds": 30.0,
+                    "calibrate_script_durations": False,
                 }
             ),
             "validation": validation_policy,

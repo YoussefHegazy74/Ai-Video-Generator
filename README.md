@@ -46,7 +46,7 @@ planning-package and media stages are implemented today; see
 | Final assembly | Implemented: normalization, title cards, overlays, cuts/fades, FFprobe verification | `video/assembly.py` |
 | Storage | Implemented: atomic local storage, artifact registry, locks, job temp dirs | `storage/`, `services/storage_service.py` |
 | Configuration | Implemented: YAML + `AIVG_*` overrides, typed settings | `core/settings.py`, `config/` |
-| Document ingestion | Not implemented (placeholder modules) | `ingestion/` |
+| PDF ingestion (text-based) | Implemented: pypdf extraction, page ranges, source excerpts, empty-page/OCR warnings | `ingestion/` |
 | Lesson planning / personalization agents | Not implemented (placeholders) | `agents/planning/`, `agents/personalization/` |
 | Live LLM provider adapters | Groq live-verified; Gemini implemented but not live-verified here | `integrations/groq_llm_client.py`, `integrations/gemini_llm_client.py` |
 | HTTP API | Not implemented (placeholder routes/schemas) | `api/` |
@@ -147,6 +147,16 @@ Important defaults:
 a runtime switch.
 
 ## Running
+
+### Inspect a text PDF and build source excerpts
+
+```bash
+python scripts/inspect_pdf.py examples/mini_lesson.pdf --pages 1-2 --excerpts --json
+```
+
+This extracts page text, preserves one-based page numbers, reports scanned/empty
+pages as requiring OCR, and can emit planning-compatible `SourceExcerpt` JSON.
+Automatic lesson planning from the PDF is still not implemented.
 
 ### Full lesson pipeline with live planning
 
@@ -271,8 +281,9 @@ synthetic clips, and a full lesson-pipeline run through real FFmpeg assembly.
 
 ## Current limitations
 
-- No document ingestion, lesson planning, or personalization implementation; the
-  integrated pipeline starts from an authored `LessonPlan` and planning artifacts.
+- Text-PDF ingestion is implemented, but automatic lesson planning and
+  personalization are still missing; the integrated video pipeline starts from an
+  authored `LessonPlan`. Scanned/image-only PDFs require OCR (not included).
 - Groq live verification covers the smoke request, Script/Whiteboard planning,
   and a one-scene 15 s lesson-to-MP4 run. A multi-scene live run was blocked by
   the free-tier 8,000 TPM limit, and normal 8-12 s scene targets fail validation
@@ -328,7 +339,7 @@ src/ai_video_generator/
   agents/               Planning agents, packaging, validation, assembly, orchestration
   api/                  HTTP interface placeholders
   core/                 Settings, constants, exceptions, logging
-  ingestion/            Document ingestion placeholders
+  ingestion/            Text PDF parsing, page selection, normalization, source excerpts
   integrations/         LLM boundary, audiovisual providers, narration, storage protocol
   models/               Source, lesson, script, visual, planning, and job models
   personalization/      Style catalog placeholders
@@ -347,6 +358,7 @@ data/                   Reserved runtime data directories
 - `docs/groq_provider.md` - Groq model choice, structured-output mode, switching, and live verification.
 - `docs/live_pipeline_run_report.md` - full pipeline audit, first live Groq run, MP4 validation, and blockers.
 - `docs/whiteboard_renderer_upgrade.md` - geometry/action matrix, performance, and live geometry verification.
+- `docs/autonomous_engineering_mission_report.md` - this milestone's audit, changes, tests, live runs, and remaining work.
 - `docs/llm_adapter_integration_report.md` - Gemini adapter decisions, tests, and limits.
 - `docs/full_team_integration_report.md` - what was integrated, tested, and left open.
 - `docs/system_architecture.md` - layers, dependency direction, storage, configuration.

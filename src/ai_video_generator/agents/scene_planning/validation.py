@@ -502,7 +502,219 @@ def validate_whiteboard(
                 )
             )
 
+    issues.extend(_geometry_issues(plan, script))
+
     return _report(issues)
+
+
+def _geometry_issues(plan, script) -> list:
+    """Deterministic checks for renderable, spatially valid geometry."""
+    issues: list = []
+    epsilon = 1e-6
+    region_tolerance = 1e-3
+    circle_centers: list[tuple[float, float, float, str]] = []
+
+    def point_distance(a, b) -> float:
+        return ((a.x - b.x) ** 2 + (a.y - b.y) ** 2) ** 0.5
+
+    for action in plan.drawing.actions:
+        action_type = action.action_type
+        points = action.points
+        if action_type in {
+            DrawingActionType.DRAW_LINE,
+            DrawingActionType.DRAW_ARROW,
+        }:
+            if point_distance(points[0], points[1]) <= epsilon:
+                issues.append(
+                    _error(
+                        "whiteboard.degenerate_line",
+                        f"drawing action '{action.action_id}' has zero-length "
+                        "endpoints",
+                        "whiteboard.drawing.actions",
+                    )
+                )
+        elif action_type is DrawingActionType.DRAW_RECTANGLE:
+            width = abs(points[0].x - points[1].x)
+            height = abs(points[0].y - points[1].y)
+            if width <= epsilon or height <= epsilon:
+                issues.append(
+                    _error(
+                        "whiteboard.degenerate_rectangle",
+                        f"drawing action '{action.action_id}' has a zero-area "
+                        "rectangle; provide two opposite corners with distinct "
+                        "x and y coordinates",
+                        "whiteboard.drawing.actions",
+                    )
+                )
+        elif action_type is DrawingActionType.DRAW_CIRCLE:
+            width = abs(points[0].x - points[1].x)
+            height = abs(points[0].y - points[1].y)
+            if width <= epsilon and height <= epsilon:
+                issues.append(
+                    _error(
+                        "whiteboard.degenerate_circle",
+                        f"drawing action '{action.action_id}' has identical "
+                        "circle points; provide a bounding box or center plus "
+                        "radius point",
+                        "whiteboard.drawing.actions",
+                    )
+                )
+            elif width <= epsilon or height <= epsilon:
+                radius = point_distance(points[0], points[1])
+                circle_centers.append(
+                    (points[0].x, points[0].y, radius, action.action_id)
+                )
+            else:
+                radius = max(width, height) / 2.0
+                circle_centers.append(
+                    (
+                        (points[0].x + points[1].x) / 2.0,
+                        (points[0].y + points[1].y) / 2.0,
+                        radius,
+                        action.action_id,
+                    )
+                )
+        elif action_type in {DrawingActionType.DRAW_PATH, DrawingActionType.ERASE}:
+            total = sum(
+                point_distance(first, second)
+                for first, second in zip(points, points[1:])
+            )
+            if total <= epsilon:
+                issues.append(
+                    _error(
+                        "whiteboard.degenerate_path",
+                        f"drawing action '{action.action_id}' has zero-length "
+                        "path points",
+                        "whiteboard.drawing.actions",
+                    )
+                )
+
+        region = next(
+            (
+                candidate
+                for candidate in plan.layout.regions
+                if candidate.region_id == action.region_id
+            ),
+            None,
+        )
+        if region is not None:
+            outside = [
+                point
+                for point in points
+                if not (
+                    region.x - region_tolerance
+                    <= point.x
+                    <= region.x + region.width + region_tolerance
+                    and region.y - region_tolerance
+                    <= point.y
+                    <= region.y + region.height + region_tolerance
+                )
+            ]
+            if outside:
+                issues.append(
+                    _error(
+                        "whiteboard.point_outside_region",
+                        f"drawing action '{action.action_id}' has "
+                        f"{len(outside)} point(s) outside region "
+                        f"'{region.region_id}'",
+                        "whiteboard.drawing.actions",
+                    )
+                )
+
+    for center_x, center_y, radius, circle_id in circle_centers:
+        for action in plan.drawing.actions:
+            if action.action_type is DrawingActionType.DRAW_CIRCLE:
+                width = abs(action.points[0].x - action.points[1].x)
+                height = abs(action.points[0].y - action.points[1].y)
+                if (
+                    width > epsilon
+                    and height > epsilon
+                    and abs(width - height) > 0.05
+                ):
+                    issues.append(
+                        _warning(
+                            "whiteboard.circle_nonuniform_box",
+                            f"circle '{action.action_id}' uses a non-square "
+                            "normalized bounding box and may render as an ellipse; "
+                            "use equal normalized width and height for a circle",
+                            "whiteboard.drawing.actions",
+                        )
+                    )
+        for action in plan.drawing.actions:
+            if action.action_type not in {
+                DrawingActionType.DRAW_LINE,
+                DrawingActionType.DRAW_ARROW,
+            }:
+                continue
+            start, end = action.points
+            start_near_center = (
+                (start.x - center_x) ** 2 + (start.y - center_y) ** 2
+            ) ** 0.5 <= max(0.01, radius * 0.1)
+            if not start_near_center:
+                continue
+            end_distance = (
+                (end.x - center_x) ** 2 + (end.y - center_y) ** 2
+            ) ** 0.5
+            if end_distance > radius * 1.05:
+                issues.append(
+                    _warning(
+                        "whiteboard.line_outside_circle",
+                        f"line '{action.action_id}' starts at the center of "
+                        f"circle '{circle_id}' but ends outside its radius; "
+                        "the diagram may be visually inconsistent",
+                        "whiteboard.drawing.actions",
+                    )
+                )
+
+    # Fraction/quarter completeness: a circle plus radial dividers should have
+    # enough boundary lines for an explicitly narrated number of equal parts.
+    narration = " ".join(
+        [script.narration] + [
+            action.text or "" for action in plan.drawing.actions
+        ]
+    ).lower()
+    fraction_words = {
+        "four equal parts": 4,
+        "four equal slices": 4,
+        "quarter": 4,
+        "fourths": 4,
+        "three equal parts": 3,
+        "thirds": 3,
+        "two equal parts": 2,
+        "halves": 2,
+    }
+    expected_parts = next(
+        (parts for phrase, parts in fraction_words.items() if phrase in narration),
+        None,
+    )
+    if expected_parts is not None and circle_centers:
+        radial_endpoints = 0
+        for action in plan.drawing.actions:
+            if action.action_type not in {
+                DrawingActionType.DRAW_LINE,
+                DrawingActionType.DRAW_ARROW,
+            }:
+                continue
+            for center_x, center_y, radius, _circle_id in circle_centers:
+                for point in action.points:
+                    distance = (
+                        (point.x - center_x) ** 2 + (point.y - center_y) ** 2
+                    ) ** 0.5
+                    if abs(distance - radius) <= max(0.015, radius * 0.08):
+                        radial_endpoints += 1
+                        break
+        if radial_endpoints < expected_parts:
+            issues.append(
+                _warning(
+                    "whiteboard.incomplete_fraction_diagram",
+                    f"narration/actions describe {expected_parts} equal parts but "
+                    f"only {radial_endpoints} radial boundary endpoint(s) were "
+                    "found on the circle",
+                    "whiteboard.drawing.actions",
+                )
+            )
+
+    return issues
 
 
 __all__ = [

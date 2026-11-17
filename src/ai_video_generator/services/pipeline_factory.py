@@ -144,6 +144,11 @@ def build_planning_pipeline(
         visual_agent,
         packager,
         duration_limits,
+        speech_words_per_second=(
+            settings.planning.speech_words_per_second
+            if settings.planning.calibrate_script_durations
+            else None
+        ),
     )
     return PlanningPipelineComponents(
         script_agent=script_agent,

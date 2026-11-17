@@ -34,6 +34,13 @@ Provider adapters depend on the provider contract, not on the orchestrator.
 Storage consumers use artifact keys through `ArtifactStorageService`; they do not
 construct absolute paths.
 
+### Ingestion
+
+- `ingestion/pdf_parser.py`: pypdf extraction, page provenance, empty-page warnings.
+- `ingestion/page_extractor.py`: page-range selection and planning excerpts.
+- `ingestion/document_loader.py`, `content_normalizer.py`: safe loading and conservative text normalization.
+- `services/document_service.py`, `scripts/inspect_pdf.py`: ingestion use case and CLI.
+
 ### Core
 
 - `core/constants.py`: scene/job enums, legal transitions, severity rules, and

@@ -180,35 +180,83 @@ def test_temperature_is_sent_only_to_legacy_models():
     assert sdk.models.calls[0]["config"]["temperature"] == 0.1
 
 
-def test_invalid_json_is_rejected_without_a_retry():
-    client, sdk = _client(FakeResponse("not valid json"))
+def test_invalid_json_is_retried_to_the_bounded_limit():
+    sleeps: list[float] = []
+    client, sdk = _client(
+        FakeResponse("not valid json"),
+        FakeResponse("still invalid"),
+        sleep=sleeps.append,
+        max_attempts=2,
+        backoff_base_seconds=0.0,
+        backoff_jitter_seconds=0.0,
+    )
 
     with pytest.raises(LLMResponseFormatError, match="not valid JSON"):
         client.generate(_request())
 
-    assert len(sdk.models.calls) == 1
+    assert len(sdk.models.calls) == 2
+    assert len(sleeps) == 1
 
 
-def test_schema_validation_failure_is_rejected_without_a_retry():
-    client, sdk = _client(FakeResponse('{"count": 2}'))
+def test_malformed_output_can_succeed_on_retry():
+    sleeps: list[float] = []
+    client, sdk = _client(
+        FakeResponse("not valid json"),
+        FakeResponse('{"answer": "ok"}'),
+        sleep=sleeps.append,
+        max_attempts=2,
+        backoff_base_seconds=0.0,
+        backoff_jitter_seconds=0.0,
+    )
+
+    response = client.generate(_request())
+
+    assert response.content == '{"answer": "ok"}'
+    assert len(sdk.models.calls) == 2
+    assert len(sleeps) == 1
+
+
+def test_schema_validation_failure_is_retried_to_the_bounded_limit():
+    sleeps: list[float] = []
+    client, sdk = _client(
+        FakeResponse('{"count": 2}'),
+        FakeResponse('{"count": 3}'),
+        sleep=sleeps.append,
+        max_attempts=2,
+        backoff_base_seconds=0.0,
+        backoff_jitter_seconds=0.0,
+    )
 
     with pytest.raises(LLMResponseFormatError, match="does not match.*TestObject"):
         client.generate(_request())
 
-    assert len(sdk.models.calls) == 1
+    assert len(sdk.models.calls) == 2
+    assert len(sleeps) == 1
 
 
-def test_schema_validation_rejects_invalid_field_types():
-    client, sdk = _client(FakeResponse('{"answer": 42}'))
+def test_schema_validation_retries_invalid_field_types():
+    sleeps: list[float] = []
+    client, sdk = _client(
+        FakeResponse('{"answer": 42}'),
+        FakeResponse('{"answer": 43}'),
+        sleep=sleeps.append,
+        max_attempts=2,
+        backoff_base_seconds=0.0,
+        backoff_jitter_seconds=0.0,
+    )
 
     with pytest.raises(LLMResponseFormatError, match="does not match.*TestObject"):
         client.generate(_request())
 
-    assert len(sdk.models.calls) == 1
+    assert len(sdk.models.calls) == 2
+    assert len(sleeps) == 1
 
 
 def test_empty_or_blocked_response_is_rejected():
-    client, sdk = _client(FakeResponse(None, text_error=ValueError("blocked")))
+    client, sdk = _client(
+        FakeResponse(None, text_error=ValueError("blocked")),
+        max_attempts=1,
+    )
 
     with pytest.raises(LLMResponseFormatError, match="no usable text"):
         client.generate(_request())

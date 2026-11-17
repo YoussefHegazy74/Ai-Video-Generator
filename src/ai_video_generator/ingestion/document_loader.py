@@ -1,10 +1,25 @@
-"""Loader for uploaded books and documents.
+"""Safe PDF loading entry point used by the ingestion service and CLI."""
 
-Responsibility: accept an uploaded file, detect its format, and hand it to the
-appropriate parser while preserving source metadata.
-Workflow: document ingestion, first step after upload.
-Inputs: a stored upload path or stream and source metadata (future).
-Outputs: a loaded document handle and format details (future).
-Interacts with: upload routes, storage, pdf parser, and page extractor.
-No loading logic is implemented yet.
-"""
+from __future__ import annotations
+
+from pathlib import Path
+
+from .pdf_parser import PdfDocument, PdfParseError, parse_pdf
+
+
+def load_pdf_document(
+    path: Path | str,
+    *,
+    password: str | None = None,
+) -> PdfDocument:
+    """Validate a local PDF path and delegate to the PDF parser."""
+    candidate = Path(path).expanduser()
+    if candidate.suffix.lower() != ".pdf":
+        raise PdfParseError(
+            f"Only .pdf files are supported: {candidate}",
+            details={"path": str(candidate)},
+        )
+    return parse_pdf(candidate, password=password)
+
+
+__all__ = ["load_pdf_document"]

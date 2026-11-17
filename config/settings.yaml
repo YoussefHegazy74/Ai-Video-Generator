@@ -66,3 +66,6 @@ planning:
   show_scene_title: true
   background_color: "#F8FAFC"
   accent_color: "#2563EB"
+  # Calibrate LLM segment durations from word count to the local flite pace.
+  calibrate_script_durations: true
+  speech_words_per_second: 2.8

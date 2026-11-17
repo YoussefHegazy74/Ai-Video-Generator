@@ -66,9 +66,11 @@ Implemented:
 - Planning contracts for source excerpts, lesson/scene briefs, scripts,
   whiteboard direction, visual plans, and planning timelines.
 - Script, Whiteboard Director, and Example & Visual agents behind an injected
-  structured LLM boundary, a production Gemini adapter with bounded retries and
-  schema validation, plus deterministic scene packaging and a planning-to-runtime
-  adapter.
+  structured LLM boundary, production Groq/Gemini adapters with bounded retries
+  and schema validation, deterministic narration pacing calibration, plus
+  deterministic scene packaging and a planning-to-runtime adapter.
+- Text-PDF ingestion with page selection and source excerpts (OCR is not
+  included), and a deterministic persisted-job quality report.
 - A typed runtime scene/job contract with legal state transitions.
 - Local deterministic and optional Gemini Omni generation adapters.
 - Retry, idempotency, cancellation, measured metadata, and artifact storage.
@@ -79,8 +81,8 @@ Implemented:
 
 Not implemented:
 
-- PDF/book ingestion, content normalization, lesson planning, and
-  personalization.
+- Automatic lesson planning and personalization from ingested PDF content;
+  text extraction and page provenance are implemented, scanned OCR is not.
 - Per-segment narration timing and whiteboard primitive rendering in the local
   renderer.
 - OCR, semantic narration-to-visual alignment, and source-grounded accuracy

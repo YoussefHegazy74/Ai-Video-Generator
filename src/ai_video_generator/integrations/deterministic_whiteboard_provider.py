@@ -919,6 +919,23 @@ class DeterministicWhiteboardProvider:
                     max(x0, x1),
                     max(y0, y1),
                 )
+                # A normalized square is a circle request. In pixel space a
+                # normalized square becomes an ellipse on a 16:9 canvas, so
+                # center a screen circle using the smaller pixel dimension.
+                normalized_square = abs(
+                    abs(action.points[0].x - action.points[1].x)
+                    - abs(action.points[0].y - action.points[1].y)
+                ) <= 1e-6
+                if normalized_square:
+                    center_x = (box[0] + box[2]) / 2.0
+                    center_y = (box[1] + box[3]) / 2.0
+                    radius = min(box[2] - box[0], box[3] - box[1]) / 2.0
+                    box = (
+                        center_x - radius,
+                        center_y - radius,
+                        center_x + radius,
+                        center_y + radius,
+                    )
             if local >= 1.0:
                 draw.ellipse(box, outline=color, width=stroke)
             else:
@@ -1049,7 +1066,12 @@ class DeterministicWhiteboardProvider:
                     flow_y = max(flow_y, int(bbox[3]) + int(10 * scale))
             if bbox is not None:
                 bboxes[action.action_id] = bbox
-                if action.label and local >= 1.0:
+                if (
+                    action.label
+                    and local >= 1.0
+                    and action.action_type
+                    not in {"write_text", "write_equation"}
+                ):
                     self._draw_label(
                         draw,
                         action.label,

@@ -577,8 +577,34 @@ class GeminiLLMClient:
                     model=str(model_name),
                     provider=self.provider,
                 )
-            except LLMResponseFormatError:
-                raise
+            except LLMResponseFormatError as exc:
+                if attempt >= self.max_attempts:
+                    logger.error(
+                        "LLM structured response failed",
+                        extra={
+                            "provider": self.provider,
+                            "model": self.model,
+                            "agent": agent,
+                            "attempt": attempt,
+                            "max_attempts": self.max_attempts,
+                            "error_category": "malformed_output",
+                        },
+                    )
+                    raise
+                delay = self._backoff_delay(attempt)
+                logger.warning(
+                    "LLM structured response failed; retrying",
+                    extra={
+                        "provider": self.provider,
+                        "model": self.model,
+                        "agent": agent,
+                        "attempt": attempt,
+                        "max_attempts": self.max_attempts,
+                        "error_category": "malformed_output",
+                        "retry_in_seconds": round(delay, 3),
+                    },
+                )
+                self._sleep(delay)
             except ConfigurationError:
                 raise
             except Exception as exc:

@@ -13,6 +13,8 @@ from __future__ import annotations
 import copy
 from dataclasses import replace
 
+import pytest
+
 from ai_video_generator.agents.orchestration.lesson_pipeline import (
     LessonPipeline,
     LessonPlanningPipeline,
@@ -119,6 +121,7 @@ def test_planning_pipeline_orders_agents_and_packages_every_scene(
         VisualDesignAgent(llm),
         ScenePackager(),
         LIMITS,
+        speech_words_per_second=2.5,
     )
 
     packages = planning.plan_lesson(_lesson_plan(planning_input))
@@ -128,7 +131,12 @@ def test_planning_pipeline_orders_agents_and_packages_every_scene(
     assert package.lesson_id == "lesson-001"
     assert package.script.narration.startswith("A neural network is like")
     assert package.visual.items[0].exact_text == ("Layers",)
-    assert package.timeline.total_duration_seconds == 30.0
+    expected_words = sum(
+        len(segment.text.split()) for segment in package.script.segments
+    )
+    assert package.timeline.total_duration_seconds == pytest.approx(
+        expected_words / 2.5, abs=1e-6
+    )
     assert [request.response_schema_name for request in llm.requests] == [
         "SceneScript",
         "WhiteboardPlan",
