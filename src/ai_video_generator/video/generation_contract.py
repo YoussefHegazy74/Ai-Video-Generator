@@ -109,6 +109,127 @@ class TextElement(BaseModel):
         return value
 
 
+class DrawingPoint(BaseModel):
+    """A normalized point on the whiteboard canvas."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    x: float = Field(ge=0.0, le=1.0)
+    y: float = Field(ge=0.0, le=1.0)
+
+
+class DrawingRegion(BaseModel):
+    """Normalized board region carried into the runtime renderer."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    region_id: str = Field(min_length=1)
+    kind: Literal[
+        "title",
+        "content",
+        "example",
+        "diagram",
+        "code",
+        "equation",
+        "summary",
+    ]
+    x: float = Field(ge=0.0, le=1.0)
+    y: float = Field(ge=0.0, le=1.0)
+    width: float = Field(gt=0.0, le=1.0)
+    height: float = Field(gt=0.0, le=1.0)
+    label: str | None = None
+
+    @model_validator(mode="after")
+    def _inside_canvas(self) -> Self:
+        if self.x + self.width > 1.000001:
+            raise ValueError("drawing region x + width must not exceed 1.0")
+        if self.y + self.height > 1.000001:
+            raise ValueError("drawing region y + height must not exceed 1.0")
+        return self
+
+
+class DrawingActionSpec(BaseModel):
+    """One runtime drawing action with normalized geometry and timing.
+
+    The planning contract owns the primitive list. This runtime copy adds
+    normalized reveal fractions derived from the planning timeline so the
+    renderer can animate actions without inventing absolute audio timestamps.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    action_id: str = Field(min_length=1)
+    action_type: Literal[
+        "write_text",
+        "write_equation",
+        "draw_line",
+        "draw_arrow",
+        "draw_rectangle",
+        "draw_circle",
+        "draw_path",
+        "erase",
+    ]
+    order: int = Field(ge=1)
+    points: list[DrawingPoint] = Field(default_factory=list)
+    text: str | None = None
+    label: str | None = None
+    color: str | None = Field(default=None, max_length=32)
+    stroke_width: float | None = Field(default=None, ge=0.5, le=20.0)
+    duration_seconds: float | None = Field(default=None, ge=0.1, le=600.0)
+    segment_id: str | None = None
+    region_id: str | None = None
+    region: DrawingRegion | None = None
+    start_fraction: float = Field(default=0.0, ge=0.0, le=1.0)
+    end_fraction: float = Field(default=1.0, ge=0.0, le=1.0)
+    handwriting_mode: Literal["handwrite", "code", "equation"] | None = None
+    emphasis: bool = False
+
+    @model_validator(mode="after")
+    def _valid_shape(self) -> Self:
+        if self.end_fraction < self.start_fraction:
+            raise ValueError("drawing action end_fraction must be >= start_fraction")
+        write = self.action_type in {"write_text", "write_equation"}
+        if write:
+            if not self.text or not self.text.strip():
+                raise ValueError("write drawing actions require non-blank text")
+            if self.points:
+                raise ValueError("write drawing actions must not have points")
+        else:
+            if not self.points:
+                raise ValueError("geometry drawing actions require points")
+            if self.action_type in {
+                "draw_line",
+                "draw_arrow",
+                "draw_rectangle",
+                "draw_circle",
+            } and len(self.points) != 2:
+                raise ValueError(
+                    f"{self.action_type} requires exactly two points"
+                )
+            if self.action_type in {"draw_path", "erase"} and len(self.points) < 2:
+                raise ValueError(f"{self.action_type} requires at least two points")
+        return self
+
+
+class HighlightSpec(BaseModel):
+    """One runtime emphasis cue targeting a drawing action."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    highlight_id: str = Field(min_length=1)
+    target_action_id: str = Field(min_length=1)
+    style: Literal["marker", "underline", "circle", "box"]
+    color: str | None = Field(default=None, max_length=32)
+    start_fraction: float = Field(default=0.0, ge=0.0, le=1.0)
+    end_fraction: float = Field(default=1.0, ge=0.0, le=1.0)
+
+    @model_validator(mode="after")
+    def _valid_window(self) -> Self:
+        if self.end_fraction < self.start_fraction:
+            raise ValueError("highlight end_fraction must be >= start_fraction")
+        return self
+
+
 class VisualSpec(BaseModel):
     """Whiteboard style and deterministic visual instructions."""
 
@@ -120,8 +241,22 @@ class VisualSpec(BaseModel):
     instructions: list[str] = Field(min_length=1)
     text_elements: list[TextElement] = Field(default_factory=list)
     drawing_steps: list[str] = Field(default_factory=list)
+    drawing_actions: list[DrawingActionSpec] = Field(default_factory=list)
+    highlight_cues: list[HighlightSpec] = Field(default_factory=list)
     show_scene_title: bool = True
     allow_presenter: Literal[False] = False
+
+    @model_validator(mode="after")
+    def _drawing_references(self) -> Self:
+        action_ids = [action.action_id for action in self.drawing_actions]
+        if len(action_ids) != len(set(action_ids)):
+            raise ValueError("drawing action IDs must be unique")
+        for cue in self.highlight_cues:
+            if cue.target_action_id not in action_ids:
+                raise ValueError(
+                    "highlight target_action_id must reference a drawing action"
+                )
+        return self
 
     @field_validator("whiteboard_style", "instructions", "drawing_steps")
     @classmethod

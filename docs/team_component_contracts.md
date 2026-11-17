@@ -906,9 +906,10 @@ implementation and need team agreement.
 - **Segment timing is flattened at the runtime boundary.** Runtime `SceneSpec`
   carries one narration string and a target duration. Whiteboard cues cannot yet
   be synchronized to individual narration segments.
-- **Renderer fidelity is limited.** The deterministic renderer consumes text,
-  colors, title text, and a step count; it does not draw the whiteboard plan's
-  geometry, handwriting paths, or carried actions.
+- **Renderer fidelity is now broader but still limited.** The deterministic
+  renderer draws circles, lines, arrows, rectangles, paths, labels, and all four
+  highlight styles. It does not implement stroke-level handwriting, dashed
+  lines, a separate arc/polygon action, filled shapes, or carried actions.
 - **Live LLM behavior is unverified.** A production Gemini adapter
   (`integrations/gemini_llm_client.py`) implements the local `LLMClient` protocol
   with structured output, bounded retries, and error mapping, but it has only

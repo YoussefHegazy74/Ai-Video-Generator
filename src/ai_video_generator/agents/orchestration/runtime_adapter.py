@@ -29,6 +29,10 @@ from typing import Sequence
 
 from ...models.lesson_plan import LessonPlan, SceneBrief
 from ...video.generation_contract import (
+    DrawingActionSpec,
+    DrawingPoint,
+    DrawingRegion,
+    HighlightSpec,
     SceneSet,
     SceneSpec,
     SourceReference,
@@ -38,7 +42,7 @@ from ...video.generation_contract import (
 from ...video.scene_contract import ScenePackage
 from ...whiteboard.drawing_instructions import DrawingActionType
 
-RUNTIME_ADAPTER_VERSION = "1.0"
+RUNTIME_ADAPTER_VERSION = "1.1"
 
 MAX_RUNTIME_TARGET_SECONDS = 600.0
 MIN_RUNTIME_TARGET_SECONDS = 0.1
@@ -242,6 +246,52 @@ class SceneRuntimeAdapter:
         return section
 
     @staticmethod
+    def _drawing_windows(package: ScenePackage) -> dict[str, tuple[float, float]]:
+        """Derive deterministic reveal fractions from the planning timeline.
+
+        Actions are ordered inside their anchored narration segment. An explicit
+        ``duration_seconds`` or handwriting reveal duration is honored; otherwise
+        the segment is divided equally among its actions. No absolute audio
+        timestamps are invented.
+        """
+        total = max(float(package.timeline.total_duration_seconds), 1e-6)
+        segment_windows = {
+            entry.segment_id: (entry.start_seconds, entry.end_seconds)
+            for entry in package.timeline.segments
+        }
+        cue_by_action = {
+            cue.action_id: cue for cue in package.whiteboard.handwriting.cues
+        }
+        groups: dict[str, list] = {}
+        for action in package.whiteboard.drawing.actions:
+            groups.setdefault(action.segment_id, []).append(action)
+
+        windows: dict[str, tuple[float, float]] = {}
+        for segment_id, actions in groups.items():
+            segment_start, segment_end = segment_windows.get(
+                segment_id, (0.0, total)
+            )
+            share = max(0.1, (segment_end - segment_start) / max(1, len(actions)))
+            cursor = segment_start
+            for action in actions:
+                cue = cue_by_action.get(action.action_id)
+                duration = action.duration_seconds
+                if duration is None and cue is not None:
+                    duration = cue.reveal_duration_seconds
+                if duration is None:
+                    duration = share
+                start = min(cursor, segment_end)
+                end = min(segment_end, start + max(0.1, float(duration)))
+                if end <= start:
+                    end = min(total, start + 0.1)
+                windows[action.action_id] = (
+                    max(0.0, min(1.0, start / total)),
+                    max(0.0, min(1.0, end / total)),
+                )
+                cursor = end
+        return windows
+
+    @staticmethod
     def _source_references(package: ScenePackage) -> list[SourceReference]:
         references: list[SourceReference] = []
         for excerpt in package.source_excerpts:
@@ -314,6 +364,92 @@ class SceneRuntimeAdapter:
             _drawing_step(action) for action in whiteboard.drawing.actions
         ]
 
+        regions = {
+            region.region_id: DrawingRegion(
+                region_id=region.region_id,
+                kind=region.kind.value,
+                x=region.x,
+                y=region.y,
+                width=region.width,
+                height=region.height,
+                label=region.label,
+            )
+            for region in whiteboard.layout.regions
+        }
+        cues_by_action = {
+            cue.action_id: cue for cue in whiteboard.handwriting.cues
+        }
+        windows = self._drawing_windows(package)
+        def is_title_text(action) -> bool:
+            return bool(
+                options.show_scene_title
+                and action.text
+                and action.text.strip().casefold() == title_key
+            )
+
+        drawing_actions = [
+            DrawingActionSpec(
+                action_id=action.action_id,
+                action_type=action.action_type.value,
+                order=action.order,
+                points=[
+                    DrawingPoint(x=point.x, y=point.y)
+                    for point in action.points
+                ],
+                text=action.text,
+                label=action.label,
+                color=action.color,
+                stroke_width=action.stroke_width,
+                duration_seconds=action.duration_seconds,
+                segment_id=action.segment_id,
+                region_id=action.region_id,
+                region=regions.get(action.region_id),
+                start_fraction=windows[action.action_id][0],
+                end_fraction=windows[action.action_id][1],
+                handwriting_mode=(
+                    cues_by_action[action.action_id].mode.value
+                    if action.action_id in cues_by_action
+                    else None
+                ),
+                emphasis=action.action_id in highlighted_actions,
+            )
+            for action in whiteboard.drawing.actions
+            if not is_title_text(action)
+        ]
+
+        total = max(float(package.timeline.total_duration_seconds), 1e-6)
+        segment_windows = {
+            entry.segment_id: (entry.start_seconds, entry.end_seconds)
+            for entry in package.timeline.segments
+        }
+        highlight_cues: list[HighlightSpec] = []
+        for cue in whiteboard.highlights.cues:
+            target_window = windows.get(cue.target_action_id)
+            segment_start, segment_end = segment_windows.get(
+                cue.segment_id, (0.0, total)
+            )
+            start_seconds = (
+                target_window[1] * total
+                if target_window is not None
+                else segment_start
+            )
+            duration = cue.duration_seconds or max(
+                0.1, segment_end - start_seconds
+            )
+            end_seconds = min(total, start_seconds + duration)
+            if end_seconds <= start_seconds:
+                end_seconds = min(total, start_seconds + 0.1)
+            highlight_cues.append(
+                HighlightSpec(
+                    highlight_id=cue.highlight_id,
+                    target_action_id=cue.target_action_id,
+                    style=cue.style.value,
+                    color=cue.color,
+                    start_fraction=max(0.0, min(1.0, start_seconds / total)),
+                    end_fraction=max(0.0, min(1.0, end_seconds / total)),
+                )
+            )
+
         return VisualSpec(
             whiteboard_style=options.whiteboard_style,
             background_color=options.background_color,
@@ -321,6 +457,8 @@ class SceneRuntimeAdapter:
             instructions=instructions,
             text_elements=text_elements,
             drawing_steps=drawing_steps,
+            drawing_actions=drawing_actions,
+            highlight_cues=highlight_cues,
             show_scene_title=options.show_scene_title,
         )
 

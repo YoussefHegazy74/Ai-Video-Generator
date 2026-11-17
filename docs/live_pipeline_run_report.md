@@ -1,6 +1,8 @@
 # Live Lesson-to-Video Pipeline Audit and First Run
 
 **Date:** 2026-11-17
+**Follow-up:** the geometry renderer was upgraded after this run; see
+[`whiteboard_renderer_upgrade.md`](whiteboard_renderer_upgrade.md).
 **Branch:** `integration/full-team-integration`
 **Base commit:** `936f78881e1809e8097c989e043ed1e03170f023`
 **Provider:** Groq, `openai/gpt-oss-120b`
@@ -145,8 +147,8 @@ with progress overlay. Text is legible after the highlight fix. No presenter.
 2. The Script Agent's duration estimates do not match the local narrator. Normal
    8–12 s scenes fail the existing validation; the 15 s target only passes with
    a warning.
-3. The deterministic renderer ignores whiteboard geometry and handwriting paths,
-   so planned diagrams do not appear.
+3. At the time of this run, the deterministic renderer ignored whiteboard
+   geometry. This has since been fixed; see the renderer upgrade report.
 4. Segment-level TTS timing/alignment and re-planning are not implemented.
 5. Groq free-tier TPM limits prevent multi-scene live runs without pacing or a
    higher tier.
@@ -157,7 +159,7 @@ with progress overlay. Text is legible after the highlight fix. No presenter.
 ## 8. Test and validation commands
 
 ```text
-python -m pytest -q                 347 passed
+python -m pytest -q                 347 passed at the time of this run
 python -m compileall -q ...         passed
 import walk                         passed (113 modules)
 git diff --check                    passed

@@ -48,7 +48,9 @@ from ai_video_generator.video.text_rendering import (
     wrap_text,
 )
 
-_RENDERER_VERSION = "deterministic-whiteboard-1"
+_RENDERER_VERSION = "deterministic-whiteboard-2"
+_MAX_SUPERSAMPLE_WIDTH = 960
+_BOTTOM_SAFE_FRACTION = 0.16
 
 
 class DeterministicWhiteboardProvider:
@@ -294,24 +296,37 @@ class DeterministicWhiteboardProvider:
             yield image.tobytes()
 
     def _render_frame(self, scene: SceneSpec, progress: float) -> Image.Image:
-        width, height = self.width, self.height
-        scale = width / 1280
+        # Supersample small outputs for geometry/text anti-aliasing. Large
+        # outputs render natively to keep frame time and memory reasonable.
+        supersample = 2 if self.width <= _MAX_SUPERSAMPLE_WIDTH else 1
+        render_width = self.width * supersample
+        render_height = self.height * supersample
+        scale = render_width / 1280
         background = parse_color(scene.visual.background_color)
         accent = parse_color(scene.visual.accent_color, "#2563EB")
         text_color = contrasting_text_color(scene.visual.background_color)
         grid_color = tuple(
             int(channel * 0.92 + 255 * 0.08) for channel in background
         )
-        image = Image.new("RGB", (width, height), background)
+        image = Image.new(
+            "RGBA", (render_width, render_height), background + (255,)
+        )
         draw = ImageDraw.Draw(image)
-        draw_grid(draw, (width, height), color=grid_color, spacing=max(24, int(48 * scale)))
+        draw_grid(
+            draw,
+            (render_width, render_height),
+            color=grid_color,
+            spacing=max(24, int(48 * scale)),
+        )
 
         title_size = max(20, int(44 * scale))
         body_size = max(14, int(30 * scale))
         code_size = max(13, int(25 * scale))
+        label_size = max(11, int(20 * scale))
         title_font = load_font(title_size, "bold")
         body_font = load_font(body_size, "regular")
         code_font = load_font(code_size, "mono")
+        label_font = load_font(label_size, "regular")
 
         margin = int(72 * scale)
         y = int(48 * scale)
@@ -325,14 +340,14 @@ class DeterministicWhiteboardProvider:
                 scene.title,
                 (margin + int(26 * scale), y),
                 title_font,
-                width - 2 * margin - int(26 * scale),
+                render_width - 2 * margin - int(26 * scale),
                 text_color,
                 line_spacing=max(4, int(8 * scale)),
                 max_lines=2,
             )
             y = max(y + int(76 * scale), title_bottom + int(8 * scale))
             draw.line(
-                [(margin, y), (width - margin, y)],
+                [(margin, y), (render_width - margin, y)],
                 fill=accent,
                 width=max(2, int(3 * scale)),
             )
@@ -340,7 +355,153 @@ class DeterministicWhiteboardProvider:
         else:
             y = int(70 * scale)
 
-        body_width = width - 2 * margin
+        body_width = render_width - 2 * margin
+        safe_bottom = render_height - int(_BOTTOM_SAFE_FRACTION * render_height)
+        bboxes: dict[str, tuple[float, float, float, float]] = {}
+        if scene.visual.drawing_actions:
+            y, bboxes = self._draw_actions(
+                draw,
+                scene,
+                progress,
+                render_width=render_width,
+                render_height=render_height,
+                scale=scale,
+                margin=margin,
+                start_y=y,
+                body_width=body_width,
+                text_color=text_color,
+                accent=accent,
+                background=background,
+                body_font=body_font,
+                code_font=code_font,
+                label_font=label_font,
+                body_size=body_size,
+                code_size=code_size,
+                safe_bottom=safe_bottom,
+            )
+            y = self._draw_supplementary_text(
+                draw,
+                scene,
+                progress,
+                render_width=render_width,
+                render_height=render_height,
+                scale=scale,
+                margin=margin,
+                start_y=y,
+                body_width=body_width,
+                text_color=text_color,
+                accent=accent,
+                background=background,
+                body_font=body_font,
+                code_font=code_font,
+                body_size=body_size,
+                code_size=code_size,
+                safe_bottom=safe_bottom,
+            )
+            if scene.visual.highlight_cues:
+                overlay = Image.new(
+                    "RGBA", image.size, (0, 0, 0, 0)
+                )
+                overlay_draw = ImageDraw.Draw(overlay)
+                self._draw_highlights(
+                    overlay_draw,
+                    scene.visual.highlight_cues,
+                    progress,
+                    bboxes=bboxes,
+                    actions={
+                        action.action_id: action
+                        for action in scene.visual.drawing_actions
+                    },
+                    scale=scale,
+                    accent=accent,
+                    text_color=text_color,
+                    render_width=render_width,
+                    render_height=render_height,
+                    margin=margin,
+                )
+                image = Image.alpha_composite(image, overlay)
+                draw = ImageDraw.Draw(image)
+        else:
+            y = self._draw_legacy_text(
+                draw,
+                scene,
+                progress,
+                render_width=render_width,
+                render_height=render_height,
+                scale=scale,
+                margin=margin,
+                start_y=y,
+                body_width=body_width,
+                text_color=text_color,
+                accent=accent,
+                background=background,
+                grid_color=grid_color,
+                body_font=body_font,
+                code_font=code_font,
+                body_size=body_size,
+                code_size=code_size,
+            )
+
+        cursor_x = margin + int(
+            progress * max(1, body_width - int(30 * scale))
+        )
+        cursor_y = min(safe_bottom - int(6 * scale), y + int(8 * scale))
+        draw.ellipse(
+            [
+                (cursor_x, cursor_y),
+                (cursor_x + int(12 * scale), cursor_y + int(12 * scale)),
+            ],
+            fill=accent,
+        )
+        bar_y = render_height - int(38 * scale)
+        draw.rounded_rectangle(
+            [
+                (margin, bar_y),
+                (render_width - margin, bar_y + max(4, int(6 * scale))),
+            ],
+            radius=max(2, int(3 * scale)),
+            fill=grid_color,
+        )
+        draw.rounded_rectangle(
+            [
+                (margin, bar_y),
+                (
+                    margin
+                    + int((render_width - 2 * margin) * progress),
+                    bar_y + max(4, int(6 * scale)),
+                ),
+            ],
+            radius=max(2, int(3 * scale)),
+            fill=accent,
+        )
+        if supersample > 1:
+            return image.convert("RGB").resize(
+                (self.width, self.height), Image.LANCZOS
+            )
+        return image.convert("RGB")
+
+    def _draw_legacy_text(
+        self,
+        draw: ImageDraw.ImageDraw,
+        scene: SceneSpec,
+        progress: float,
+        *,
+        render_width: int,
+        render_height: int,
+        scale: float,
+        margin: int,
+        start_y: int,
+        body_width: int,
+        text_color: tuple[int, int, int],
+        accent: tuple[int, int, int],
+        background: tuple[int, int, int],
+        grid_color: tuple[int, int, int],
+        body_font,
+        code_font,
+        body_size: int,
+        code_size: int,
+    ) -> int:
+        y = start_y
         elements = scene.visual.text_elements
         reveal_count = (
             0
@@ -350,25 +511,35 @@ class DeterministicWhiteboardProvider:
         active_index = reveal_count - 1 if reveal_count else -1
 
         if not elements:
-            self._draw_abstract_diagram(draw, scene, (margin, y, width - margin, height - int(120 * scale)), accent)
+            self._draw_abstract_diagram(
+                draw,
+                scene,
+                (margin, y, render_width - margin, render_height - int(120 * scale)),
+                accent,
+            )
         for index, element in enumerate(elements[:reveal_count]):
             is_active = index == active_index
             if element.kind in {"code", "equation"}:
                 box_top = y
-                lines = wrap_text(draw, element.text, code_font, body_width - int(36 * scale))
+                lines = wrap_text(
+                    draw, element.text, code_font, body_width - int(36 * scale)
+                )
                 line_height = code_size + max(4, int(8 * scale))
-                box_height = max(int(52 * scale), line_height * len(lines) + int(24 * scale))
+                box_height = max(
+                    int(52 * scale), line_height * len(lines) + int(24 * scale)
+                )
                 draw.rounded_rectangle(
-                    [
-                        (margin, box_top),
-                        (width - margin, box_top + box_height),
-                    ],
+                    [(margin, box_top), (render_width - margin, box_top + box_height)],
                     radius=max(6, int(10 * scale)),
                     fill=(15, 23, 42) if text_color[0] < 128 else (241, 245, 249),
                     outline=accent if is_active else grid_color,
                     width=max(1, int(2 * scale)),
                 )
-                code_color = (226, 232, 240) if text_color[0] < 128 else (15, 23, 42)
+                code_color = (
+                    (226, 232, 240)
+                    if text_color[0] < 128
+                    else (15, 23, 42)
+                )
                 code_y = box_top + int(12 * scale)
                 for line in lines:
                     draw.text(
@@ -385,7 +556,10 @@ class DeterministicWhiteboardProvider:
                     draw.rounded_rectangle(
                         [
                             (margin - int(12 * scale), y - int(8 * scale)),
-                            (width - margin + int(8 * scale), y + int(52 * scale)),
+                            (
+                                render_width - margin + int(8 * scale),
+                                y + int(52 * scale),
+                            ),
                         ],
                         radius=max(4, int(8 * scale)),
                         fill=tuple(
@@ -396,7 +570,10 @@ class DeterministicWhiteboardProvider:
                 draw.ellipse(
                     [
                         (margin, y + int(10 * scale)),
-                        (margin + bullet_radius * 2, y + int(10 * scale) + bullet_radius * 2),
+                        (
+                            margin + bullet_radius * 2,
+                            y + int(10 * scale) + bullet_radius * 2,
+                        ),
                     ],
                     fill=accent,
                 )
@@ -413,43 +590,690 @@ class DeterministicWhiteboardProvider:
                 if is_active or element.emphasis:
                     draw.line(
                         [
-                            (margin + int(30 * scale), text_bottom + int(2 * scale)),
-                            (width - margin - int(30 * scale), text_bottom + int(2 * scale)),
+                            (
+                                margin + int(30 * scale),
+                                text_bottom + int(2 * scale),
+                            ),
+                            (
+                                render_width - margin - int(30 * scale),
+                                text_bottom + int(2 * scale),
+                            ),
                         ],
                         fill=accent,
                         width=max(1, int(2 * scale)),
                     )
                 y = text_bottom + int(22 * scale)
+        return y
 
-        # A moving cursor and unlabeled progress bar provide measurable,
-        # non-semantic visual activity without adding untracked text.
-        cursor_x = margin + int(progress * max(1, body_width - int(30 * scale)))
-        cursor_y = min(height - int(82 * scale), y + int(8 * scale))
-        draw.ellipse(
-            [
-                (cursor_x, cursor_y),
-                (cursor_x + int(12 * scale), cursor_y + int(12 * scale)),
-            ],
-            fill=accent,
+    @staticmethod
+    def _window_progress(progress: float, start: float, end: float) -> float:
+        if end <= start:
+            return 1.0 if progress >= start else 0.0
+        return max(0.0, min(1.0, (progress - start) / (end - start)))
+
+    @staticmethod
+    def _scaled_points(
+        action, render_width: int, render_height: int
+    ) -> list[tuple[float, float]]:
+        return [
+            (
+                max(0.0, min(float(render_width), point.x * render_width)),
+                max(0.0, min(float(render_height), point.y * render_height)),
+            )
+            for point in action.points
+        ]
+
+    @staticmethod
+    def _partial_polyline(
+        points: list[tuple[float, float]], progress: float
+    ) -> list[tuple[float, float]]:
+        if not points:
+            return []
+        if progress >= 1.0 or len(points) == 1:
+            return list(points)
+        lengths = []
+        total = 0.0
+        for start, end in zip(points, points[1:]):
+            length = math.dist(start, end)
+            lengths.append(length)
+            total += length
+        if total <= 0:
+            return [points[0]]
+        target = total * max(0.0, progress)
+        result = [points[0]]
+        consumed = 0.0
+        for index, length in enumerate(lengths):
+            if consumed + length <= target:
+                result.append(points[index + 1])
+                consumed += length
+                continue
+            if length > 0:
+                fraction = (target - consumed) / length
+                start, end = points[index], points[index + 1]
+                result.append(
+                    (
+                        start[0] + (end[0] - start[0]) * fraction,
+                        start[1] + (end[1] - start[1]) * fraction,
+                    )
+                )
+            break
+        return result
+
+    def _fit_text(
+        self,
+        draw: ImageDraw.ImageDraw,
+        text: str,
+        *,
+        base_size: int,
+        weight: str,
+        max_width: int,
+        max_height: int,
+        scale: float,
+    ):
+        chosen = None
+        for factor in (1.0, 0.9, 0.8, 0.7, 0.6):
+            size = max(10, int(base_size * factor))
+            font = load_font(size, weight)
+            lines = wrap_text(draw, text, font, max(20, max_width))
+            line_height = size + max(4, int(8 * scale))
+            max_lines = max(1, int(max_height // max(1, line_height)))
+            if chosen is None:
+                chosen = (font, lines, line_height, max_lines)
+            if len(lines) <= max_lines:
+                chosen = (font, lines, line_height, max_lines)
+                break
+            chosen = (font, lines, line_height, max_lines)
+        font, lines, line_height, max_lines = chosen
+        if len(lines) > max_lines:
+            lines = lines[:max_lines]
+            if lines:
+                lines[-1] = lines[-1].rstrip() + "…"
+        return font, lines, line_height
+
+    def _draw_action_text(
+        self,
+        draw: ImageDraw.ImageDraw,
+        action,
+        local: float,
+        *,
+        render_width: int,
+        render_height: int,
+        scale: float,
+        margin: int,
+        start_y: int,
+        body_width: int,
+        text_color: tuple[int, int, int],
+        accent: tuple[int, int, int],
+        background: tuple[int, int, int],
+        body_font,
+        code_font,
+        body_size: int,
+        code_size: int,
+        slot: tuple[int, int] | None = None,
+    ) -> tuple[tuple[float, float, float, float], int]:
+        is_equation = action.action_type in {"write_equation"}
+        base_size = code_size if is_equation else body_size
+        weight = "mono" if is_equation else "regular"
+        pad = max(4, int(10 * scale))
+
+        if action.region is not None:
+            region = action.region
+            left = int(region.x * render_width) + pad
+            top = int(region.y * render_height) + pad
+            right = int((region.x + region.width) * render_width) - pad
+            bottom = int((region.y + region.height) * render_height) - pad
+            if slot is not None:
+                y, slot_bottom = slot
+                max_width = max(20, right - left)
+                max_height = max(20, slot_bottom - y)
+            else:
+                y = top
+                max_width = max(20, right - left)
+                max_height = max(20, bottom - y)
+        else:
+            left = margin
+            top = start_y
+            y = start_y
+            max_width = max(20, body_width)
+            max_height = max(20, render_height - y - int(120 * scale))
+            right = left + max_width
+
+        font, lines, line_height = self._fit_text(
+            draw,
+            action.text or "",
+            base_size=base_size,
+            weight=weight,
+            max_width=max_width,
+            max_height=max_height,
+            scale=scale,
         )
-        bar_y = height - int(38 * scale)
+        text_height = line_height * len(lines)
+        total_chars = max(1, sum(len(line) for line in lines))
+        budget = int(math.ceil(total_chars * max(0.0, min(1.0, local))))
+
+        if is_equation:
+            box_bottom = y + text_height + 2 * pad
+            draw.rounded_rectangle(
+                [(left, y), (right, box_bottom)],
+                radius=max(6, int(10 * scale)),
+                fill=(15, 23, 42),
+                outline=accent,
+                width=max(1, int(2 * scale)),
+            )
+            text_color_used = (226, 232, 240)
+            text_x = left + int(14 * scale)
+            bbox = (left, y, right, box_bottom)
+        else:
+            bullet_radius = max(4, int(7 * scale))
+            text_x = left + int(30 * scale)
+            text_width = max(
+                [draw.textlength(line, font=font) for line in lines] or [0]
+            )
+            bbox = (
+                left,
+                y,
+                min(right, text_x + int(text_width) + 4),
+                y + text_height,
+            )
+            if local < 1.0:
+                draw.rounded_rectangle(
+                    [
+                        (left - int(6 * scale), y - int(4 * scale)),
+                        (bbox[2] + int(6 * scale), bbox[3] + int(6 * scale)),
+                    ],
+                    radius=max(4, int(8 * scale)),
+                    fill=tuple(
+                        int(background[channel] * 0.90 + accent[channel] * 0.10)
+                        for channel in range(3)
+                    ),
+                )
+            draw.ellipse(
+                [
+                    (left, y + int(10 * scale)),
+                    (
+                        left + bullet_radius * 2,
+                        y + int(10 * scale) + bullet_radius * 2,
+                    ),
+                ],
+                fill=accent,
+            )
+            text_color_used = text_color
+
+        remaining = budget
+        text_y = y + (pad if is_equation else 0)
+        if is_equation:
+            text_y = y + pad
+        for line in lines:
+            if remaining <= 0:
+                break
+            visible = line[:remaining]
+            remaining -= len(visible)
+            if visible:
+                draw.text(
+                    (text_x, text_y),
+                    visible,
+                    font=font,
+                    fill=text_color_used,
+                )
+            text_y += line_height
+
+        if not is_equation and (local >= 1.0 and action.emphasis):
+            draw.line(
+                [
+                    (text_x, y + text_height + int(2 * scale)),
+                    (bbox[2], y + text_height + int(2 * scale)),
+                ],
+                fill=accent,
+                width=max(1, int(2 * scale)),
+            )
+
+        next_y = (
+            slot[1]
+            if slot is not None
+            else y + text_height + max(int(16 * scale), 2 * pad)
+        )
+        return bbox, next_y
+
+    def _draw_geometry_action(
+        self,
+        draw: ImageDraw.ImageDraw,
+        action,
+        local: float,
+        *,
+        render_width: int,
+        render_height: int,
+        scale: float,
+        accent: tuple[int, int, int],
+        background: tuple[int, int, int],
+    ) -> tuple[float, float, float, float] | None:
+        points = self._scaled_points(action, render_width, render_height)
+        if not points:
+            return None
+        color = parse_color(action.color, "#2563EB") if action.color else accent
+        stroke = max(1, int((action.stroke_width or 3.0) * scale))
+        x_values = [point[0] for point in points]
+        y_values = [point[1] for point in points]
+        bbox = (
+            min(x_values) - stroke,
+            min(y_values) - stroke,
+            max(x_values) + stroke,
+            max(y_values) + stroke,
+        )
+
+        if action.action_type == "draw_line":
+            start, end = points[0], points[1]
+            drawn_end = (
+                start[0] + (end[0] - start[0]) * local,
+                start[1] + (end[1] - start[1]) * local,
+            )
+            draw.line([start, drawn_end], fill=color, width=stroke)
+        elif action.action_type == "draw_arrow":
+            start, end = points[0], points[1]
+            drawn_end = (
+                start[0] + (end[0] - start[0]) * local,
+                start[1] + (end[1] - start[1]) * local,
+            )
+            draw.line([start, drawn_end], fill=color, width=stroke)
+            if local > 0.55:
+                angle = math.atan2(end[1] - start[1], end[0] - start[0])
+                size = max(8, int(16 * scale))
+                left = (
+                    drawn_end[0] - size * math.cos(angle - math.pi / 6),
+                    drawn_end[1] - size * math.sin(angle - math.pi / 6),
+                )
+                right = (
+                    drawn_end[0] - size * math.cos(angle + math.pi / 6),
+                    drawn_end[1] - size * math.sin(angle + math.pi / 6),
+                )
+                draw.polygon([drawn_end, left, right], fill=color)
+        elif action.action_type == "draw_rectangle":
+            x0, y0 = points[0]
+            x1, y1 = points[1]
+            path = [(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)]
+            drawn = self._partial_polyline(path, local)
+            if len(drawn) >= 2:
+                draw.line(drawn, fill=color, width=stroke, joint="curve")
+        elif action.action_type == "draw_circle":
+            x0, y0 = points[0]
+            x1, y1 = points[1]
+            # The agent contract does not fix circle point semantics. Live
+            # Whiteboard Director plans use an axis-aligned center + radius
+            # point (0.5,0.4)->(0.6,0.4); bounding boxes use both axes. Support
+            # both deterministically and never silently skip a degenerate circle.
+            if abs(x1 - x0) < 1 or abs(y1 - y0) < 1:
+                center_x, center_y = x0, y0
+                radius = max(
+                    math.dist((x0, y0), (x1, y1)),
+                    max(2.0, 6.0 * scale),
+                )
+                box = (
+                    center_x - radius,
+                    center_y - radius,
+                    center_x + radius,
+                    center_y + radius,
+                )
+            else:
+                box = (
+                    min(x0, x1),
+                    min(y0, y1),
+                    max(x0, x1),
+                    max(y0, y1),
+                )
+            if local >= 1.0:
+                draw.ellipse(box, outline=color, width=stroke)
+            else:
+                draw.arc(
+                    box,
+                    start=-90,
+                    end=-90 + 360 * local,
+                    fill=color,
+                    width=stroke,
+                )
+        elif action.action_type in {"draw_path", "erase"}:
+            drawn = self._partial_polyline(points, local)
+            if len(drawn) >= 2:
+                erase = action.action_type == "erase"
+                draw.line(
+                    drawn,
+                    fill=background if erase else color,
+                    width=max(stroke, int(6 * scale)) if erase else stroke,
+                    joint="curve",
+                )
+        else:
+            raise ValueError(
+                f"Unsupported drawing action type: {action.action_type!r}"
+            )
+        return bbox
+
+    def _draw_actions(
+        self,
+        draw: ImageDraw.ImageDraw,
+        scene: SceneSpec,
+        progress: float,
+        *,
+        render_width: int,
+        render_height: int,
+        scale: float,
+        margin: int,
+        start_y: int,
+        body_width: int,
+        text_color: tuple[int, int, int],
+        accent: tuple[int, int, int],
+        background: tuple[int, int, int],
+        body_font,
+        code_font,
+        label_font,
+        body_size: int,
+        code_size: int,
+        safe_bottom: int,
+    ) -> tuple[int, dict[str, tuple[float, float, float, float]]]:
+        bboxes: dict[str, tuple[float, float, float, float]] = {}
+        actions = sorted(
+            scene.visual.drawing_actions, key=lambda item: item.order
+        )
+        text_groups: dict[str, list] = {}
+        for action in actions:
+            if action.action_type in {"write_text", "write_equation"}:
+                key = (
+                    action.region.region_id
+                    if action.region is not None
+                    else "__default__"
+                )
+                text_groups.setdefault(key, []).append(action)
+        slots: dict[str, tuple[int, int]] = {}
+        for key, group in text_groups.items():
+            if key == "__default__":
+                top = start_y
+                bottom = safe_bottom
+            else:
+                region = group[0].region
+                top = int(region.y * render_height) + max(4, int(8 * scale))
+                bottom = min(
+                    safe_bottom,
+                    int((region.y + region.height) * render_height)
+                    - max(4, int(8 * scale)),
+                )
+            required = 0
+            for action in group:
+                base = code_size if action.action_type == "write_equation" else body_size
+                required += int(base * 1.4) + max(6, int(10 * scale))
+            if bottom - top < required:
+                top = max(start_y, bottom - required)
+            if bottom - top < 20:
+                bottom = min(safe_bottom, top + 20)
+            slot_height = max(1, (bottom - top) // max(1, len(group)))
+            for index, action in enumerate(group):
+                slots[action.action_id] = (
+                    top + index * slot_height,
+                    top + (index + 1) * slot_height,
+                )
+        flow_y = start_y
+        for action in actions:
+            local = self._window_progress(
+                progress, action.start_fraction, action.end_fraction
+            )
+            if local <= 0:
+                continue
+            if action.action_type in {"write_text", "write_equation"}:
+                bbox, flow_y = self._draw_action_text(
+                    draw,
+                    action,
+                    local,
+                    render_width=render_width,
+                    render_height=render_height,
+                    scale=scale,
+                    margin=margin,
+                    start_y=flow_y,
+                    body_width=body_width,
+                    text_color=text_color,
+                    accent=accent,
+                    background=background,
+                    body_font=body_font,
+                    code_font=code_font,
+                    body_size=body_size,
+                    code_size=code_size,
+                    slot=slots.get(action.action_id),
+                )
+            else:
+                bbox = self._draw_geometry_action(
+                    draw,
+                    action,
+                    local,
+                    render_width=render_width,
+                    render_height=render_height,
+                    scale=scale,
+                    accent=accent,
+                    background=background,
+                )
+                if bbox is not None:
+                    flow_y = max(flow_y, int(bbox[3]) + int(10 * scale))
+            if bbox is not None:
+                bboxes[action.action_id] = bbox
+                if action.label and local >= 1.0:
+                    self._draw_label(
+                        draw,
+                        action.label,
+                        bbox,
+                        label_font,
+                        render_width=render_width,
+                        render_height=render_height,
+                        scale=scale,
+                        margin=margin,
+                        accent=accent,
+                        background=background,
+                        text_color=text_color,
+                    )
+        return flow_y, bboxes
+
+    def _draw_label(
+        self,
+        draw: ImageDraw.ImageDraw,
+        label: str,
+        bbox: tuple[float, float, float, float],
+        font,
+        *,
+        render_width: int,
+        render_height: int,
+        scale: float,
+        margin: int,
+        accent: tuple[int, int, int],
+        background: tuple[int, int, int],
+        text_color: tuple[int, int, int],
+    ) -> None:
+        lines = wrap_text(
+            draw, label, font, max(40, min(int(320 * scale), render_width - 2 * margin))
+        )
+        line_height = font.size + max(3, int(5 * scale))
+        text_width = max([draw.textlength(line, font=font) for line in lines] or [0])
+        pad = max(3, int(5 * scale))
+        label_width = int(text_width) + 2 * pad
+        label_height = line_height * len(lines) + 2 * pad
+        x = max(margin, min(int(bbox[0]), render_width - margin - label_width))
+        y = int(bbox[1]) - label_height - pad
+        if y < margin:
+            y = min(render_height - margin - label_height, int(bbox[3]) + pad)
+        y = max(margin, y)
         draw.rounded_rectangle(
-            [
-                (margin, bar_y),
-                (width - margin, bar_y + max(4, int(6 * scale))),
-            ],
-            radius=max(2, int(3 * scale)),
-            fill=grid_color,
+            [(x, y), (x + label_width, y + label_height)],
+            radius=max(2, int(4 * scale)),
+            fill=tuple(
+                int(background[channel] * 0.92 + accent[channel] * 0.08)
+                for channel in range(3)
+            ),
+            outline=accent,
+            width=max(1, int(1 * scale)),
         )
-        draw.rounded_rectangle(
-            [
-                (margin, bar_y),
-                (margin + int((width - 2 * margin) * progress), bar_y + max(4, int(6 * scale))),
-            ],
-            radius=max(2, int(3 * scale)),
-            fill=accent,
-        )
-        return image
+        text_y = y + pad
+        for line in lines:
+            draw.text((x + pad, text_y), line, font=font, fill=text_color)
+            text_y += line_height
+
+    def _draw_highlights(
+        self,
+        draw: ImageDraw.ImageDraw,
+        cues,
+        progress: float,
+        *,
+        bboxes: dict[str, tuple[float, float, float, float]],
+        actions: dict,
+        scale: float,
+        accent: tuple[int, int, int],
+        text_color: tuple[int, int, int],
+        render_width: int,
+        render_height: int,
+        margin: int,
+    ) -> None:
+        for cue in cues:
+            if progress < cue.start_fraction:
+                continue
+            bbox = bboxes.get(cue.target_action_id)
+            if bbox is None:
+                continue
+            color = parse_color(cue.color, "#2563EB") if cue.color else accent
+            width = max(2, int(3 * scale))
+            pad = int(8 * scale)
+            if cue.style == "marker":
+                action = actions.get(cue.target_action_id)
+                if (
+                    action is not None
+                    and len(action.points) >= 3
+                    and action.points[0].x == action.points[-1].x
+                    and action.points[0].y == action.points[-1].y
+                ):
+                    polygon = [
+                        (point.x * render_width, point.y * render_height)
+                        for point in action.points
+                    ]
+                    draw.polygon(polygon, fill=color + (70,))
+                else:
+                    draw.rounded_rectangle(
+                        [
+                            (bbox[0] - pad, bbox[1] - pad),
+                            (bbox[2] + pad, bbox[3] + pad),
+                        ],
+                        radius=max(3, int(6 * scale)),
+                        fill=color + (55,),
+                    )
+            elif cue.style == "underline":
+                y = min(render_height - margin, bbox[3] + pad)
+                draw.line(
+                    [(bbox[0], y), (bbox[2], y)],
+                    fill=color,
+                    width=width,
+                )
+            elif cue.style == "circle":
+                draw.ellipse(
+                    [
+                        (bbox[0] - pad, bbox[1] - pad),
+                        (bbox[2] + pad, bbox[3] + pad),
+                    ],
+                    outline=color,
+                    width=width,
+                )
+            elif cue.style == "box":
+                draw.rounded_rectangle(
+                    [
+                        (bbox[0] - pad, bbox[1] - pad),
+                        (bbox[2] + pad, bbox[3] + pad),
+                    ],
+                    radius=max(4, int(8 * scale)),
+                    outline=color,
+                    width=width,
+                )
+            else:
+                raise ValueError(f"Unsupported highlight style: {cue.style!r}")
+
+    def _draw_supplementary_text(
+        self,
+        draw: ImageDraw.ImageDraw,
+        scene: SceneSpec,
+        progress: float,
+        *,
+        render_width: int,
+        render_height: int,
+        scale: float,
+        margin: int,
+        start_y: int,
+        body_width: int,
+        text_color: tuple[int, int, int],
+        accent: tuple[int, int, int],
+        background: tuple[int, int, int],
+        body_font,
+        code_font,
+        body_size: int,
+        code_size: int,
+        safe_bottom: int,
+    ) -> int:
+        action_texts = {
+            action.text
+            for action in scene.visual.drawing_actions
+            if action.text
+        }
+        supplemental = [
+            element
+            for element in scene.visual.text_elements
+            if element.text not in action_texts
+            and not (
+                scene.visual.show_scene_title
+                and element.text.strip().casefold() == scene.title.strip().casefold()
+            )
+        ]
+        if not supplemental:
+            return start_y
+        y = start_y
+        for index, element in enumerate(supplemental):
+            window = 1.0 / max(1, len(supplemental))
+            local = max(
+                0.0, min(1.0, (progress - index * window) / window)
+            )
+            if local <= 0:
+                continue
+            is_equation = element.kind in {"code", "equation"}
+            base_size = code_size if is_equation else body_size
+            font, lines, line_height = self._fit_text(
+                draw,
+                element.text,
+                base_size=base_size,
+                weight="mono" if is_equation else "regular",
+                max_width=body_width,
+                max_height=max(20, safe_bottom - y),
+                scale=scale,
+            )
+            if y + line_height * len(lines) > safe_bottom:
+                break
+            total = max(1, sum(len(line) for line in lines))
+            budget = int(math.ceil(total * local))
+            if is_equation:
+                draw.rounded_rectangle(
+                    [(margin, y), (render_width - margin, y + line_height * len(lines) + int(12 * scale))],
+                    radius=max(4, int(8 * scale)),
+                    fill=(15, 23, 42),
+                    outline=accent,
+                    width=max(1, int(2 * scale)),
+                )
+                fill = (226, 232, 240)
+                text_y = y + int(6 * scale)
+            else:
+                draw.ellipse(
+                    [(margin, y + int(10 * scale)), (margin + int(10 * scale), y + int(20 * scale))],
+                    fill=accent,
+                )
+                fill = text_color
+                text_y = y
+            for line in lines:
+                if budget <= 0:
+                    break
+                visible = line[:budget]
+                budget -= len(visible)
+                draw.text(
+                    (margin + int(30 * scale), text_y),
+                    visible,
+                    font=font,
+                    fill=fill,
+                )
+                text_y += line_height
+            y += line_height * len(lines) + int(16 * scale)
+        return y
 
     def _draw_abstract_diagram(
         self,

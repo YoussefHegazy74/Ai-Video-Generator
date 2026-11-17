@@ -65,7 +65,7 @@ construct absolute paths.
 
 - `audiovisual_generation_provider.py`: provider Protocol, capabilities, duration
   selection, request/result models.
-- `deterministic_whiteboard_provider.py`: default local renderer.
+- `deterministic_whiteboard_provider.py`: default local renderer; text/equation layout, geometric primitives, labels, highlights, progressive action timing, legacy fallback.
 - `gemini_omni_provider.py`: optional real AI adapter.
 - `narration_synthesizer.py`: local Windows SAPI and FFmpeg `flite` adapters.
 - `groq_llm_client.py`: default production structured-output LLM adapter using

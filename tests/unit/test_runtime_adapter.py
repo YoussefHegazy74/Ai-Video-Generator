@@ -267,3 +267,51 @@ def test_scene_title_is_not_duplicated_from_a_whiteboard_action(
     assert planning_input.scene.title not in texts
     assert "Training adjusts weights" in texts
     assert scene.expected_visible_texts.count(planning_input.scene.title) == 1
+
+
+def test_adapter_carries_geometry_timing_regions_and_highlights(
+    planning_input, script_payload, whiteboard_payload
+):
+    package = _package(
+        planning_input,
+        _script(script_payload),
+        WhiteboardPlan.from_dict(copy.deepcopy(whiteboard_payload)),
+    )
+
+    scene = SceneRuntimeAdapter().adapt_scene(
+        package, planning_input.scene, scene_index=0
+    )
+
+    actions = {action.action_id: action for action in scene.visual.drawing_actions}
+    assert set(actions) == {"act-1", "act-2", "act-3", "act-4"}
+    assert actions["act-3"].action_type == "draw_arrow"
+    assert [point.x for point in actions["act-3"].points] == [0.2, 0.5]
+    assert actions["act-1"].region is not None
+    assert actions["act-1"].region.region_id == "main"
+    assert 0.0 <= actions["act-3"].start_fraction <= actions["act-3"].end_fraction <= 1.0
+    assert scene.visual.highlight_cues[0].target_action_id == "act-2"
+    assert scene.visual.highlight_cues[0].style == "marker"
+    assert scene.visual.highlight_cues[0].start_fraction >= actions["act-2"].end_fraction - 1e-9
+
+
+def test_title_write_action_is_removed_from_runtime_drawing_actions(
+    planning_input, script_payload, whiteboard_payload
+):
+    whiteboard_data = copy.deepcopy(whiteboard_payload)
+    whiteboard_data["drawing"]["actions"][0]["text"] = planning_input.scene.title
+    package = _package(
+        planning_input,
+        _script(script_payload),
+        WhiteboardPlan.from_dict(whiteboard_data),
+    )
+
+    scene = SceneRuntimeAdapter().adapt_scene(
+        package, planning_input.scene, scene_index=0
+    )
+
+    assert planning_input.scene.title not in [
+        action.text for action in scene.visual.drawing_actions
+    ]
+    assert planning_input.scene.title not in [
+        element.text for element in scene.visual.text_elements
+    ]

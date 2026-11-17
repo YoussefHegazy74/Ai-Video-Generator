@@ -14,7 +14,7 @@ python -m pytest -q
 
 `pytest` may not be on `PATH` in this environment; `python -m pytest` is the
 supported command. The last verified run on Linux (Python 3.14.4, FFmpeg 8.0.1)
-was **347 passed** in about 15 seconds. FFmpeg/FFprobe must be available for media
+was **360 passed** in about 13 seconds. FFmpeg/FFprobe must be available for media
 tests; when they are absent, those tests skip with an explicit prerequisite
 message.
 
@@ -41,6 +41,10 @@ message.
     the Groq adapter.
   - `test_deterministic_whiteboard_renderer.py`: active-body highlight contrast
     regression for the deterministic renderer.
+  - `test_whiteboard_geometry_renderer.py`: circle/ellipse, live center-radius
+    circles, line/arrow, rectangle/polygon, fraction sector highlight, labels,
+    all highlight styles, draw order, clipping, deterministic repeats, legacy
+    fallback, and unsupported-action errors.
   - `test_scene_contract.py`: schema invariants, transitions, artifact-key
     validation, secret redaction, ordering.
   - `test_settings.py`: YAML/env precedence, path resolution, secret exclusion,

@@ -40,7 +40,7 @@ planning-package and media stages are implemented today; see
 | Planning-to-runtime adapter | Implemented: `ScenePackage` to `SceneSpec`/`SceneSet` | `agents/orchestration/runtime_adapter.py` |
 | Lesson pipeline (planning to video) | Implemented orchestration with injected components | `agents/orchestration/lesson_pipeline.py` |
 | Generation service | Implemented: provider capabilities, retries, locks, measured probing | `services/scene_generation_service.py` |
-| Deterministic whiteboard renderer | Implemented: Pillow frames, local TTS, FFmpeg mux | `integrations/deterministic_whiteboard_provider.py` |
+| Deterministic whiteboard renderer | Implemented: geometry, labels, highlights, Pillow frames, local TTS, FFmpeg mux | `integrations/deterministic_whiteboard_provider.py` |
 | Gemini Omni adapter (optional) | Contract-tested only; no live call; paid; no duration control | `integrations/gemini_omni_provider.py` |
 | Scene validation | Implemented: streams, codecs, duration, audio, black/blank frames, exact-text manifest | `video/audio_video_validation.py` |
 | Final assembly | Implemented: normalization, title cards, overlays, cuts/fades, FFprobe verification | `video/assembly.py` |
@@ -296,9 +296,11 @@ synthetic clips, and a full lesson-pipeline run through real FFmpeg assembly.
   runtime string. Per-segment audio timing (`segment_id` anchors) is not carried
   into provider generation, so progressive whiteboard cues cannot yet be
   synchronized to real narration segments.
-- The deterministic renderer draws intentional text, a cursor, and a progress
-  bar. It does not render the whiteboard's geometric primitives, handwriting
-  paths, highlight shapes, or cross-scene carried actions.
+- The deterministic renderer now draws text, equations, circles/ellipses, lines,
+  arrows, rectangles, paths, labels, and marker/underline/circle/box highlights
+  with progressive reveal. It does not implement stroke-level handwriting,
+  dashed/dotted lines, arcs as a separate action, filled shapes, or cross-scene
+  carried actions; those are documented in `docs/whiteboard_renderer_upgrade.md`.
 - `SceneSpec.source_references` preserves document/page/excerpt provenance but not
   `SourceKind`, capture references, captions, or on-screen citation display.
 - Gemini Omni has no duration control and has only been contract-tested with a
@@ -344,6 +346,7 @@ data/                   Reserved runtime data directories
 
 - `docs/groq_provider.md` - Groq model choice, structured-output mode, switching, and live verification.
 - `docs/live_pipeline_run_report.md` - full pipeline audit, first live Groq run, MP4 validation, and blockers.
+- `docs/whiteboard_renderer_upgrade.md` - geometry/action matrix, performance, and live geometry verification.
 - `docs/llm_adapter_integration_report.md` - Gemini adapter decisions, tests, and limits.
 - `docs/full_team_integration_report.md` - what was integrated, tested, and left open.
 - `docs/system_architecture.md` - layers, dependency direction, storage, configuration.

@@ -173,8 +173,9 @@ failure details.
   artifacts. Live Gemini behavior is unverified in this environment.
 - Per-segment narration timing is not carried into runtime generation, so
   whiteboard cues are not synchronized to individual narration segments.
-- The deterministic renderer does not draw geometric primitives or handwriting
-  paths; it renders authoritative text, a cursor, and a progress bar.
+- The deterministic renderer draws geometric primitives, labels, and highlights,
+  but does not implement stroke-level handwriting, dashed lines, arcs as a
+  separate action, or cross-scene carried actions.
 - No OCR, semantic alignment, or source-grounded evaluation.
 - No distributed locking, database, queue, or API.
 - Gemini Omni has no documented duration control and has not been called live in
