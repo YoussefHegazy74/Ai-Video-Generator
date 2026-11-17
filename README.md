@@ -357,8 +357,10 @@ synthetic clips, and a full lesson-pipeline run through real FFmpeg assembly.
   persisted `scene_set.json` can be fed back to `scripts/run_pipeline.py`.
 - Scene titles, equations, diagrams, and labels now share a deterministic layout
   contract: titles fit above geometry, geometry is shifted below same-region text,
-  and labels avoid occupied boxes. Dense plans can still lose redundant labels by
-  design rather than overlap them.
+  circle diameters follow the visible screen circle, and labels avoid occupied
+  boxes. Dense plans can still lose redundant labels by design rather than overlap
+  them. Bottom-band content regions can cause captions to be lifted over a
+  diagram; plans should keep content above the reserved overlay area.
 
 ## Repository layout
 

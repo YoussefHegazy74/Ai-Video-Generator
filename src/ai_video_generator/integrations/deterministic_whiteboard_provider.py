@@ -884,6 +884,66 @@ class DeterministicWhiteboardProvider:
         )
         return bbox, next_y
 
+    def _circle_point_transform(
+        self,
+        action,
+        actions,
+        *,
+        render_width: int,
+        render_height: int,
+    ):
+        """Map dependent geometry from a normalized circle box to its screen circle.
+
+        A normalized square becomes a non-square pixel box on a 16:9 canvas. The
+        renderer intentionally draws such circles as screen circles, so diameter
+        and radius endpoints must use the same anisotropic mapping or they will
+        extend outside the visible circle. Only actions whose points all lie in
+        the circle's normalized bounding box are transformed.
+        """
+        if action.action_type == "draw_circle" or not action.points:
+            return None
+        action_region = (
+            action.region.region_id if action.region is not None else None
+        )
+        for circle in actions:
+            if circle.action_type != "draw_circle" or len(circle.points) != 2:
+                continue
+            circle_region = (
+                circle.region.region_id if circle.region is not None else None
+            )
+            if action_region != circle_region:
+                continue
+            x0, y0 = circle.points[0].x, circle.points[0].y
+            x1, y1 = circle.points[1].x, circle.points[1].y
+            if abs(abs(x1 - x0) - abs(y1 - y0)) > 1e-6:
+                continue
+            left, right = sorted((x0, x1))
+            top, bottom = sorted((y0, y1))
+            if not all(
+                left - 1e-6 <= point.x <= right + 1e-6
+                and top - 1e-6 <= point.y <= bottom + 1e-6
+                for point in action.points
+            ):
+                continue
+            box_left = left * render_width
+            box_right = right * render_width
+            box_top = top * render_height
+            box_bottom = bottom * render_height
+            box_width = box_right - box_left
+            box_height = box_bottom - box_top
+            if box_width <= 0 or box_height <= 0:
+                continue
+            center_x = (box_left + box_right) / 2.0
+            center_y = (box_top + box_bottom) / 2.0
+            radius = min(box_width, box_height) / 2.0
+            scale_x = radius / (box_width / 2.0)
+            scale_y = radius / (box_height / 2.0)
+            return lambda x, y: (
+                center_x + (x - center_x) * scale_x,
+                center_y + (y - center_y) * scale_y,
+            )
+        return None
+
     def _draw_geometry_action(
         self,
         draw: ImageDraw.ImageDraw,
@@ -896,8 +956,11 @@ class DeterministicWhiteboardProvider:
         accent: tuple[int, int, int],
         background: tuple[int, int, int],
         y_offset: float = 0.0,
+        point_transform=None,
     ) -> tuple[float, float, float, float] | None:
         points = self._scaled_points(action, render_width, render_height)
+        if point_transform is not None:
+            points = [point_transform(x, y) for x, y in points]
         if y_offset:
             points = [
                 (x, max(0.0, min(float(render_height), y + y_offset)))
@@ -1002,6 +1065,12 @@ class DeterministicWhiteboardProvider:
                     fill=color,
                     width=stroke,
                 )
+            bbox = (
+                box[0] - stroke,
+                box[1] - stroke,
+                box[2] + stroke,
+                box[3] + stroke,
+            )
         elif action.action_type in {"draw_path", "erase"}:
             drawn = self._partial_polyline(points, local)
             if len(drawn) >= 2:
@@ -1205,6 +1274,12 @@ class DeterministicWhiteboardProvider:
                         if action.region is not None
                         else 0
                     ),
+                    point_transform=self._circle_point_transform(
+                        action,
+                        actions,
+                        render_width=render_width,
+                        render_height=render_height,
+                    ),
                 )
                 if bbox is not None:
                     flow_y = max(flow_y, int(bbox[3]) + int(10 * scale))
@@ -1345,7 +1420,15 @@ class DeterministicWhiteboardProvider:
             pad = int(8 * scale)
             if cue.style == "marker":
                 action = actions.get(cue.target_action_id)
-                if (
+                if action is not None and action.action_type == "draw_circle":
+                    draw.ellipse(
+                        [
+                            (bbox[0] - pad, bbox[1] - pad),
+                            (bbox[2] + pad, bbox[3] + pad),
+                        ],
+                        fill=color + (55,),
+                    )
+                elif (
                     action is not None
                     and len(action.points) >= 3
                     and action.points[0].x == action.points[-1].x

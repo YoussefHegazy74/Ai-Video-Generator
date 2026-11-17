@@ -150,3 +150,54 @@ def test_incomplete_fraction_circle_is_flagged(
     report = _validated(payload, planning_input, script_payload)
     assert "whiteboard.incomplete_fraction_diagram" in _codes(report)
     assert report.is_valid
+
+
+def test_two_perpendicular_diameters_form_four_sectors(
+    planning_input, script_payload, whiteboard_payload
+):
+    payload = copy.deepcopy(whiteboard_payload)
+    payload["drawing"]["actions"].extend(
+        [
+            {
+                "action_id": "sector-circle",
+                "action_type": "draw_circle",
+                "segment_id": "seg-2",
+                "region_id": "main",
+                "order": 5,
+                "points": [
+                    {"x": 0.2, "y": 0.25},
+                    {"x": 0.8, "y": 0.85},
+                ],
+            },
+            {
+                "action_id": "sector-horizontal",
+                "action_type": "draw_line",
+                "segment_id": "seg-2",
+                "region_id": "main",
+                "order": 6,
+                "points": [
+                    {"x": 0.2, "y": 0.55},
+                    {"x": 0.8, "y": 0.55},
+                ],
+            },
+            {
+                "action_id": "sector-vertical",
+                "action_type": "draw_line",
+                "segment_id": "seg-2",
+                "region_id": "main",
+                "order": 7,
+                "points": [
+                    {"x": 0.5, "y": 0.25},
+                    {"x": 0.5, "y": 0.85},
+                ],
+            },
+        ]
+    )
+    payload["drawing"]["actions"][2]["text"] = (
+        "The circle has four equal sectors."
+    )
+    report = _validated(payload, planning_input, script_payload)
+    codes = _codes(report)
+    assert "whiteboard.incomplete_fraction_diagram" not in codes
+    assert "whiteboard.circle_nonuniform_box" not in codes
+    assert report.is_valid

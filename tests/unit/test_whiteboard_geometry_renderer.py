@@ -403,3 +403,60 @@ def test_long_scene_title_does_not_overlap_geometry():
             if red + green + blue < 180:
                 title_dark += 1
     assert title_dark > 0
+
+
+def test_circle_diameters_use_the_visible_screen_circle():
+    region = DrawingRegion(
+        region_id="diagram",
+        kind="diagram",
+        x=0.1,
+        y=0.2,
+        width=0.8,
+        height=0.7,
+        label="Diagram",
+    )
+    circle = _action(
+        "circle",
+        "draw_circle",
+        [(0.2, 0.25), (0.8, 0.85)],
+        region=region,
+    )
+    horizontal = _action(
+        "horizontal",
+        "draw_line",
+        [(0.2, 0.55), (0.8, 0.55)],
+        order=2,
+        region=region,
+    )
+    image = _provider()._render_frame(_scene([circle, horizontal]), 1.0).convert("RGB")
+
+    # The normalized-square circle is rendered as a screen circle. A diameter
+    # endpoint must therefore stop at the visible circle, not at the old
+    # normalized x extent.
+    outside = image.getpixel((150, 198))
+    inside = image.getpixel((250, 198))
+    assert outside == (248, 250, 252)
+    assert inside[2] > 200 and inside[0] < 120
+
+
+def test_circle_marker_highlight_uses_a_round_fill():
+    circle = _action(
+        "circle",
+        "draw_circle",
+        [(0.2, 0.25), (0.8, 0.85)],
+    )
+    highlight = HighlightSpec(
+        highlight_id="circle-marker",
+        target_action_id="circle",
+        style="marker",
+        start_fraction=0.0,
+        end_fraction=1.0,
+    )
+    image = _provider()._render_frame(
+        _scene([circle], highlights=[highlight]), 1.0
+    ).convert("RGB")
+
+    # The corner of the circle's square bounding box must not be tinted.
+    assert image.getpixel((220, 100)) == (248, 250, 252)
+    # The interior is covered by the translucent round marker fill.
+    assert image.getpixel((320, 198)) != (248, 250, 252)

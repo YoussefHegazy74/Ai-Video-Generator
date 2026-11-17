@@ -159,7 +159,7 @@ Additional flags include `--title`, `--document-title`, `--document-id`,
 ## 8. Tests
 
 ```text
-python -m pytest -q                 414 passed in 16.50s
+python -m pytest -q                 417 passed in 15.91s
 python -m compileall -q ...         passed
 import walk                         passed
 git diff --check                    passed
@@ -187,6 +187,13 @@ live path.
   exact validator findings in the retry prompt.
 - A live planning-only cache run reused the LessonPlan and produced all scene
   artifacts.
+- A second live planning probe on a one-page "four equal sectors" PDF produced a
+  circle plus two perpendicular diameters (**4 successful calls, 5 bounded
+  retries**). The deterministic validator initially reported
+  `whiteboard.incomplete_fraction_diagram` because it counted only one endpoint
+  per diameter. The counting bug was fixed and the live plan now validates with
+  **zero warnings**. The probe was rendered from verified cached planning with
+  **0 LLM calls**.
 - The final media runs reused the live PDF-derived LessonPlan and planning
   artifacts with **0 LLM calls**, verified by the manifest fingerprint.
 - Groq free-tier constraints required `AIVG_LLM_MAX_OUTPUT_TOKENS=3072` and
@@ -195,8 +202,8 @@ live path.
 
 ## 10. Generated MP4 specifications
 
-Final visually corrected artifact:
-`artifacts/jobs/live-pdf-mini-8/final/final.mp4`
+Final visually corrected primary artifact:
+`artifacts/jobs/live-pdf-mini-9/final/final.mp4`
 
 - Size: **626,198 bytes**
 - Container: MP4 / `mov,mp4,m4a,3gp,3g2,mj2`
@@ -211,6 +218,17 @@ Final visually corrected artifact:
     (1.881 s delta; below the 3 s blocking tolerance).
   - Page 3 has no extractable text and is outside the selected 1-2 range; the
     OCR warning is preserved.
+
+Four-sector probe artifact:
+`artifacts/jobs/live-four-sectors-3/final/final.mp4`
+
+- Size: **554,235 bytes**
+- Duration: **24.704 s**
+- Video: H.264, 640x360, 12 fps
+- Audio: AAC, 48 kHz, stereo
+- Scene: 19.666 s, validated, zero blocking failures
+- Quality report: **passed**, **zero warnings**
+- Rendered from live-generated planning artifacts with **0 LLM calls**
 
 ## 11. Visual inspection
 
@@ -231,15 +249,25 @@ Fixed during this milestone:
   above/below/right/left positions and skip candidates that collide with text,
   geometry, or already placed labels.
 
-Final frames show a readable title, three body statements, the equation
-`1/5 + 2/5 = 3/5` above a rectangle divided into five equal parts by four
-partition lines, a "whole" label, a visible underline highlight, cursor, progress
-bar, and clean intro/outro. Redundant partition labels are de-cluttered rather
-than overlapped. The title is necessarily compact for this 76-character title at
-640x360; it remains readable and does not touch the content.
+Final frames for the primary PDF lesson show a readable title, three body
+statements, the equation `1/5 + 2/5 = 3/5` above a rectangle divided into five
+equal parts by four partition lines, a "whole" label, a visible underline
+highlight, cursor, progress bar, and clean intro/outro. Redundant partition
+labels are de-cluttered rather than overlapped. The title is necessarily compact
+for this 76-character title at 640x360; it remains readable and does not touch
+the content.
 
-The live plan is mathematically consistent with the selected source: one fifth
-plus two fifths equals three fifths, represented by a five-part bar.
+The primary live plan is mathematically consistent with the selected source:
+one fifth plus two fifths equals three fifths, represented by a five-part bar.
+
+The four-sector probe rendered as a true circle with a horizontal and vertical
+diameter meeting at the center, a round translucent highlight, and exactly four
+equal sectors. Diameter endpoints now stop on the visible screen circle after the
+renderer's normalized-square aspect correction. The probe's caption region starts
+at 0.9, below the renderer's 16% bottom-safe area; the renderer lifts the caption
+above the assembly overlay, so the caption partially overlaps the lower part of
+the circle. This is a plan-region layout limitation, not incorrect sector
+geometry.
 
 ## 12. Performance
 
@@ -248,10 +276,12 @@ Measured wall-clock times on this environment:
 | Case | Measurement |
 | --- | --- |
 | Full PDF live planning + 26.2 s video (`live-pdf-mini-5`) | ~118 s including LLM retries/backoff |
-| Verified planning reuse + render (`live-pdf-mini-7/8`) | ~16 s |
+| Verified planning reuse + render (`live-pdf-mini-9`) | ~16 s |
+| Four-sector live planning-only probe | ~81 s including 5 retries |
+| Four-sector verified reuse + 24.7 s render | ~15 s |
 | 1-scene, 9-action render + flite + assembly | included above |
 | Renderer unit suite | ~0.6 s for 12 geometry/layout tests |
-| Full test suite | 16.50 s for 414 tests |
+| Full test suite | 15.91 s for 417 tests |
 
 No GPU is used. The renderer keeps one frame plus one highlight overlay in
 memory.
@@ -276,8 +306,14 @@ memory.
    measured per-segment timestamps.
 9. **Semantic grading**: the quality report is deterministic and structural; it
    does not claim factual correctness beyond source IDs and plan validation.
-10. **Diagram completeness**: deterministic warnings catch incomplete fraction
-    structures, but the renderer still does not fabricate missing geometry.
+10. **Diagram completeness**: two perpendicular diameters now validate and
+    render correctly, but more complex diagrams still rely on prompt guidance.
+    Deterministic warnings catch incomplete fraction structures; the renderer
+    never fabricates missing geometry.
+11. **Bottom-region captions**: whiteboard plans can place content regions at
+    0.9, inside the renderer's reserved bottom band. Text is lifted above the
+    assembly overlay, which can overlap a diagram that extends to 0.85. Plans
+    should keep content regions above 0.84 or use the summary band deliberately.
 
 ## 14. Recommended next milestone
 

@@ -695,8 +695,8 @@ def _geometry_issues(plan, script) -> list:
                 DrawingActionType.DRAW_ARROW,
             }:
                 continue
-            for center_x, center_y, radius, _circle_id in circle_centers:
-                for point in action.points:
+            for point in action.points:
+                for center_x, center_y, radius, _circle_id in circle_centers:
                     distance = (
                         (point.x - center_x) ** 2 + (point.y - center_y) ** 2
                     ) ** 0.5
