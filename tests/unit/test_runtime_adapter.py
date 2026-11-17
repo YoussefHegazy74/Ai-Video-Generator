@@ -244,3 +244,26 @@ def test_unsafe_runtime_identifier_is_rejected_with_a_clear_error(
 
     with pytest.raises(RuntimeAdapterError, match="runtime-safe"):
         SceneRuntimeAdapter().adapt_scene(package, unsafe_brief, scene_index=0)
+
+
+def test_scene_title_is_not_duplicated_from_a_whiteboard_action(
+    planning_input, script_payload, whiteboard_payload
+):
+    whiteboard_data = copy.deepcopy(whiteboard_payload)
+    whiteboard_data["drawing"]["actions"][0]["text"] = planning_input.scene.title
+    whiteboard = WhiteboardPlan.from_dict(whiteboard_data)
+    package = _package(
+        planning_input,
+        _script(script_payload),
+        whiteboard,
+        _visual("scene-001", "E = mc^2"),
+    )
+
+    scene = SceneRuntimeAdapter().adapt_scene(
+        package, planning_input.scene, scene_index=0
+    )
+
+    texts = [element.text for element in scene.visual.text_elements]
+    assert planning_input.scene.title not in texts
+    assert "Training adjusts weights" in texts
+    assert scene.expected_visible_texts.count(planning_input.scene.title) == 1

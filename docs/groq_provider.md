@@ -122,8 +122,8 @@ and schema size. API keys and prompt/document content are never included.
 
 ## Tests
 
-- `python -m pytest -q`: **343 passed** (19 new Groq adapter/agent tests plus
-  provider-selection coverage).
+- `python -m pytest -q`: **347 passed** (21 Groq adapter/agent tests plus
+  provider-selection and renderer regressions).
 - Groq unit tests mock the SDK at the network boundary; no paid or network call
   is made by the suite.
 - `compileall`, the 113-module import walk, and `git diff --check` pass.
@@ -157,6 +157,11 @@ Whiteboard Director:
 
 Both agent responses passed the original strict contracts and semantic
 validators. No API key is committed.
+
+A later one-scene end-to-end run with a 15 s target completed all live planning
+and media stages and produced a validated MP4. A multi-scene and shorter-target
+run exposed the duration-estimation/TTS mismatch documented in
+[`live_pipeline_run_report.md`](live_pipeline_run_report.md).
 
 ## Limitations
 

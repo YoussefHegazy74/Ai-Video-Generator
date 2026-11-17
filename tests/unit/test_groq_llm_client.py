@@ -345,6 +345,64 @@ def test_invalid_request_is_not_retried_and_preserves_sanitized_details():
     assert "test-secret-key" not in details
 
 
+def test_json_validation_failure_is_retried_then_succeeds():
+    sleeps: list[float] = []
+    client, sdk = _client(
+        FakeSdkError(
+            "Failed to generate JSON",
+            status_code=400,
+            body={
+                "error": {
+                    "message": "Failed to generate JSON. Please adjust your prompt.",
+                    "code": "json_validate_failed",
+                }
+            },
+        ),
+        FakeResponse('{"answer": "ok"}'),
+        sleep=sleeps.append,
+        max_attempts=2,
+        backoff_base_seconds=0.0,
+        backoff_jitter_seconds=0.0,
+    )
+
+    response = client.generate(_request())
+
+    assert response.content == '{"answer": "ok"}'
+    assert len(sdk.chat.completions.calls) == 2
+    assert len(sleeps) == 1
+
+
+def test_json_validation_failure_exhausts_the_bounded_retry_budget():
+    sleeps: list[float] = []
+    failure = FakeSdkError(
+        "Failed to generate JSON",
+        status_code=400,
+        body={
+            "error": {
+                "message": "Failed to generate JSON. Please adjust your prompt.",
+                "code": "json_validate_failed",
+            }
+        },
+    )
+    client, sdk = _client(
+        failure,
+        failure,
+        sleep=sleeps.append,
+        max_attempts=2,
+        backoff_base_seconds=0.0,
+        backoff_jitter_seconds=0.0,
+    )
+
+    with pytest.raises(
+        LLMProviderError, match="failed to generate JSON"
+    ) as excinfo:
+        client.generate(_request())
+
+    assert len(sdk.chat.completions.calls) == 2
+    assert len(sleeps) == 1
+    assert "error_category=malformed_generation" in excinfo.value.details
+
+
 def test_unknown_model_is_not_retried():
     client, sdk = _client(
         FakeSdkError(

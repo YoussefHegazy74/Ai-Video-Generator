@@ -229,7 +229,10 @@ def main(argv: list[str] | None = None) -> int:
         else:
             logger.info(
                 "Running live planning",
-                extra={"model": settings.llm.model, "provider": settings.llm.provider},
+                extra={
+                    "model": settings.llm.selected_model,
+                    "provider": settings.llm.provider,
+                },
             )
             planning_components = build_planning_pipeline(settings)
             packages = list(

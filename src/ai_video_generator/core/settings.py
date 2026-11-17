@@ -185,6 +185,11 @@ class LLMSettings(BaseModel):
             )
         return value
 
+    @property
+    def selected_model(self) -> str:
+        """Return the model ID for the currently selected provider."""
+        return self.groq_model if self.provider == "groq" else self.model
+
     @field_validator("backoff_max_seconds")
     @classmethod
     def _llm_max_not_below_base(cls, value: float, info: Any) -> float:

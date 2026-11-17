@@ -269,9 +269,14 @@ class SceneRuntimeAdapter:
 
         text_elements: list[TextElement] = []
         seen_texts: set[str] = set()
+        title_key = brief.title.strip().casefold()
 
         def add_text(text: str, kind: str, *, emphasis: bool = False) -> None:
             if text in seen_texts:
+                return
+            # The scene title is rendered separately by the runtime contract; a
+            # whiteboard plan that repeats it as body text would duplicate it.
+            if options.show_scene_title and text.strip().casefold() == title_key:
                 return
             seen_texts.add(text)
             text_elements.append(

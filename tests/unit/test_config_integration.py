@@ -58,6 +58,7 @@ def test_project_configuration_resolves_planning_and_validation_policy():
     assert settings.llm.provider == "groq"
     assert settings.llm.model == "gemini-3.8-flash"
     assert settings.llm.groq_model == "openai/gpt-oss-120b"
+    assert settings.llm.selected_model == "openai/gpt-oss-120b"
     assert settings.llm.max_attempts == 3
     assert settings.llm.max_output_tokens == 8192
 
@@ -145,6 +146,7 @@ def test_build_llm_client_selects_gemini_when_configured():
 
     assert isinstance(client, GeminiLLMClient)
     assert client.model == "gemini-3.8-flash"
+    assert settings.llm.selected_model == "gemini-3.8-flash"
 
 
 def test_build_llm_client_requires_the_selected_provider_key():

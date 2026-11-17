@@ -273,8 +273,11 @@ synthetic clips, and a full lesson-pipeline run through real FFmpeg assembly.
 
 - No document ingestion, lesson planning, or personalization implementation; the
   integrated pipeline starts from an authored `LessonPlan` and planning artifacts.
-- Groq live verification covers one smoke request and one Script/Whiteboard
-  planning pair; a full live lesson-to-video run has not been executed with Groq.
+- Groq live verification covers the smoke request, Script/Whiteboard planning,
+  and a one-scene 15 s lesson-to-MP4 run. A multi-scene live run was blocked by
+  the free-tier 8,000 TPM limit, and normal 8-12 s scene targets fail validation
+  because the Script Agent's pacing estimate (~3.7 words/s) is faster than the
+  local flite narrator (~2.7 words/s).
 - Groq Structured Outputs are used in best-effort (`strict: false`) mode because
   strict mode requires every field to be required and `additionalProperties:
   false`, which the existing contracts intentionally do not do. Local Draft
@@ -340,6 +343,7 @@ data/                   Reserved runtime data directories
 ## Documentation
 
 - `docs/groq_provider.md` - Groq model choice, structured-output mode, switching, and live verification.
+- `docs/live_pipeline_run_report.md` - full pipeline audit, first live Groq run, MP4 validation, and blockers.
 - `docs/llm_adapter_integration_report.md` - Gemini adapter decisions, tests, and limits.
 - `docs/full_team_integration_report.md` - what was integrated, tested, and left open.
 - `docs/system_architecture.md` - layers, dependency direction, storage, configuration.

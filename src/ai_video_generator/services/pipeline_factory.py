@@ -111,9 +111,10 @@ def build_planning_pipeline(
 ) -> PlanningPipelineComponents:
     """Construct the planning agents, packager, and duration policy.
 
-    When ``llm_client`` is omitted, the configured Gemini adapter is built and
-    missing credentials raise ``ConfigurationError`` immediately. Tests inject a
-    fake client, which keeps the public agent interfaces unchanged.
+    When ``llm_client`` is omitted, the configured provider adapter (Groq by
+    default, Gemini alternative) is built and missing credentials raise
+    ``ConfigurationError`` immediately. Tests inject a fake client, which keeps
+    the public agent interfaces unchanged.
     """
     if llm_client is None:
         configured_client = build_llm_client(settings)

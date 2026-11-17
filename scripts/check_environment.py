@@ -132,6 +132,7 @@ def build_report(config_dir: str | None) -> tuple[dict[str, Any], list[str]]:
             "PyYAML",
             "python-dotenv",
             "google-genai",
+            "groq",
         )
     }
     report: dict[str, Any] = {
@@ -190,12 +191,19 @@ def build_report(config_dir: str | None) -> tuple[dict[str, Any], list[str]]:
         "gemini_live_call_tested": False,
         "gemini_duration_control": False,
     }
+    llm_provider = settings.llm.provider
+    llm_key_configured = (
+        settings.provider.groq_api_key is not None
+        if llm_provider == "groq"
+        else settings.provider.gemini_api_key is not None
+    )
     report["planning_llm"] = {
-        "provider": settings.llm.provider,
-        "model": settings.llm.model,
+        "provider": llm_provider,
+        "model": settings.llm.selected_model,
         "temperature": settings.llm.temperature,
         "max_attempts": settings.llm.max_attempts,
-        "credential_configured": key_configured,
+        "credential_configured": llm_key_configured,
+        "groq_installed": packages.get("groq") is not None,
         "google_genai_installed": packages.get("google-genai") is not None,
         "live_call_tested": False,
     }
@@ -271,7 +279,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  provider: {llm['provider']}")
         print(f"  model: {llm['model']}")
         print(f"  credential configured: {llm['credential_configured']}")
-        print(f"  google-genai installed: {llm['google_genai_installed']}")
+        sdk = "groq" if llm["provider"] == "groq" else "google-genai"
+        print(f"  {sdk} installed: {llm['groq_installed'] if sdk == 'groq' else llm['google_genai_installed']}")
         print("  live call: not tested (run scripts/llm_smoke_test.py)")
         if report.get("warnings"):
             print("Warnings:")

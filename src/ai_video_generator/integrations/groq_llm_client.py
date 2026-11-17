@@ -188,6 +188,12 @@ def _failure_for(exc: BaseException, *, api_key: str | None) -> _Failure:
             text = "Groq request timed out."
         elif category == "connection":
             text = "The connection to Groq failed."
+        elif category == "malformed_generation":
+            text = (
+                "Groq failed to generate JSON matching the requested schema. "
+                "This is a retryable model-output failure; local validation "
+                "still applies."
+            )
         elif category == "malformed_response":
             text = "Groq returned a response the SDK could not validate."
         elif category == "provider_unavailable":
@@ -207,7 +213,11 @@ def _failure_for(exc: BaseException, *, api_key: str | None) -> _Failure:
     elif status_code in _MODEL_STATUS_CODES:
         category, retryable = "model_not_found", False
     elif status_code in _INVALID_REQUEST_STATUS_CODES:
-        category, retryable = "invalid_request", False
+        lowered = f"{provider_message} {reason or ''}".lower()
+        if "json_validate_failed" in lowered or "failed to generate json" in lowered:
+            category, retryable = "malformed_generation", True
+        else:
+            category, retryable = "invalid_request", False
     elif status_code == 429:
         category, retryable = "rate_limit", True
     elif status_code in _RETRYABLE_STATUS_CODES or (

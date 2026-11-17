@@ -388,7 +388,10 @@ class DeterministicWhiteboardProvider:
                             (width - margin + int(8 * scale), y + int(52 * scale)),
                         ],
                         radius=max(4, int(8 * scale)),
-                        fill=tuple(int(channel * 0.90 + accent[channel] * 0.10) for channel in range(3)),
+                        fill=tuple(
+                            int(background[channel] * 0.90 + accent[channel] * 0.10)
+                            for channel in range(3)
+                        ),
                     )
                 draw.ellipse(
                     [
