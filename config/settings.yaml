@@ -42,10 +42,14 @@ generation:
   sync_tolerance_seconds: 0.35
 
 llm:
-  provider: gemini
+  # groq (default for current live tests) or gemini
+  provider: groq
+  # Gemini model ID; used only when llm.provider is gemini
   model: gemini-3.8-flash
-  # Gemini 3.6+ and Gemini 4 ignore or reject sampling parameters. The adapter
-  # sends temperature only to explicitly known legacy model families.
+  # Groq model ID; used only when llm.provider is groq
+  groq_model: openai/gpt-oss-120b
+  # Gemini 3.6+ and Gemini 4 ignore or reject sampling parameters. The Gemini
+  # adapter sends temperature only to explicitly known legacy model families.
   temperature: 0.2
   max_attempts: 3
   backoff_base_seconds: 1.0

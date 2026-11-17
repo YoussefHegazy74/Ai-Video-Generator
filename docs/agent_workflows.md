@@ -31,10 +31,13 @@ adapter; tests and offline runs keep injecting fakes or pre-generated artifacts.
 
 ### Planning agents
 
-All three planning agents share one injected ``LLMClient``. The production
-implementation is `integrations/gemini_llm_client.py`: it sends the agent's JSON
-Schema as a Gemini structured-output request, validates the returned object, and
-maps provider failures to typed planning errors. Agents never import the SDK.
+All three planning agents share one injected ``LLMClient``. The default
+production implementation is `integrations/groq_llm_client.py` (Groq
+`openai/gpt-oss-120b`, JSON Schema best-effort mode); the alternative is
+`integrations/gemini_llm_client.py`. Both send the agent's strict JSON Schema,
+validate the returned object locally, and map provider failures to typed
+planning errors. Agents never import an SDK and do not know which provider is
+selected.
 
 - **Script Agent** makes one structured LLM call per scene and returns validated
   narration segments, key points, and source citations. It does not retry or

@@ -14,7 +14,7 @@ python -m pytest -q
 
 `pytest` may not be on `PATH` in this environment; `python -m pytest` is the
 supported command. The last verified run on Linux (Python 3.14.4, FFmpeg 8.0.1)
-was **321 passed** in about 13 seconds. FFmpeg/FFprobe must be available for media
+was **343 passed** in about 13 seconds. FFmpeg/FFprobe must be available for media
 tests; when they are absent, those tests skip with an explicit prerequisite
 message.
 
@@ -34,7 +34,11 @@ message.
     wiring, invalid bounds, and missing Gemini credentials.
   - `test_gemini_llm_client.py`: structured-output success, malformed/schema
     failures, retry and no-retry paths, credential redaction, missing SDK/key,
-    schema sanitization, and both agents through the production adapter.
+    schema sanitization, and both agents through the Gemini adapter.
+  - `test_groq_llm_client.py`: Groq JSON-Schema request construction, malformed
+    and schema-invalid output, auth/model/rate-limit/timeout/5xx handling,
+    retry bounds, secret redaction, schema sanitization, and both agents through
+    the Groq adapter.
   - `test_scene_contract.py`: schema invariants, transitions, artifact-key
     validation, secret redaction, ordering.
   - `test_settings.py`: YAML/env precedence, path resolution, secret exclusion,

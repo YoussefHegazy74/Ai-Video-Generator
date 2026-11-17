@@ -25,6 +25,7 @@ import json
 import sys
 import time
 from pathlib import Path
+from typing import Mapping
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
@@ -41,9 +42,8 @@ from ai_video_generator.agents.scene_planning.llm import (  # noqa: E402
 from ai_video_generator.core.exceptions import AppError  # noqa: E402
 from ai_video_generator.core.logging import configure_logging, get_logger  # noqa: E402
 from ai_video_generator.core.settings import load_settings  # noqa: E402
-from ai_video_generator.integrations.gemini_llm_client import (  # noqa: E402
-    GeminiLLMClient,
-    describe_request,
+from ai_video_generator.integrations.provider_factory import (  # noqa: E402
+    build_llm_client,
 )
 
 logger = get_logger(__name__)
@@ -66,6 +66,20 @@ SMOKE_USER_PROMPT = (
 )
 
 
+def _details_dict(details: object) -> dict[str, str]:
+    """Normalize provider/configuration details for safe JSON output."""
+    if isinstance(details, Mapping):
+        return {str(key): str(value) for key, value in details.items()}
+    result: dict[str, str] = {}
+    for item in details or ():
+        if isinstance(item, str) and "=" in item:
+            key, value = item.split("=", 1)
+            result[key] = value
+        else:
+            result.setdefault("detail", str(item))
+    return result
+
+
 def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -74,9 +88,15 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
         help="Configuration directory (default: <repo>/config)",
     )
     parser.add_argument(
+        "--provider",
+        choices=["groq", "gemini"],
+        default=None,
+        help="Override the configured LLM provider for this request",
+    )
+    parser.add_argument(
         "--model",
         default=None,
-        help="Override the configured LLM model for this smoke request",
+        help="Override the selected provider's model for this smoke request",
     )
     parser.add_argument(
         "--json", action="store_true", help="Print a single JSON object"
@@ -100,7 +120,27 @@ def main(argv: list[str] | None = None) -> int:
     try:
         settings = load_settings(config_dir=args.config_dir)
         configure_logging(settings.log_level, json_logs=not args.plain_logs)
-        model = args.model or settings.llm.model
+        if args.provider:
+            settings = settings.model_copy(
+                update={
+                    "llm": settings.llm.model_copy(
+                        update={"provider": args.provider}
+                    )
+                }
+            )
+        if args.model:
+            field = (
+                "groq_model"
+                if settings.llm.provider == "groq"
+                else "model"
+            )
+            settings = settings.model_copy(
+                update={
+                    "llm": settings.llm.model_copy(
+                        update={field: args.model}
+                    )
+                }
+            )
         request = LLMRequest(
             system_prompt=SMOKE_SYSTEM_PROMPT,
             user_prompt=SMOKE_USER_PROMPT,
@@ -109,29 +149,17 @@ def main(argv: list[str] | None = None) -> int:
             temperature=0.0,
             metadata={"agent": "llm_smoke_test"},
         )
+        client = build_llm_client(settings)
         if args.show_request:
-            print(
-                json.dumps(
-                    describe_request(request, model=model),
-                    indent=None if args.json else 2,
-                    ensure_ascii=False,
+            describe = getattr(client, "describe_request", None)
+            if describe is not None:
+                print(
+                    json.dumps(
+                        describe(request),
+                        indent=None if args.json else 2,
+                        ensure_ascii=False,
+                    )
                 )
-            )
-        api_key = (
-            settings.provider.gemini_api_key.get_secret_value()
-            if settings.provider.gemini_api_key is not None
-            else None
-        )
-        client = GeminiLLMClient(
-            api_key=api_key,
-            model=model,
-            max_attempts=settings.llm.max_attempts,
-            timeout_seconds=settings.llm.timeout_seconds,
-            max_output_tokens=min(settings.llm.max_output_tokens, 2048),
-            backoff_base_seconds=settings.llm.backoff_base_seconds,
-            backoff_max_seconds=settings.llm.backoff_max_seconds,
-            backoff_jitter_seconds=settings.llm.backoff_jitter_seconds,
-        )
         started = time.monotonic()
         response = client.generate(request)
         payload = parse_json_object(response.content)
@@ -157,11 +185,13 @@ def main(argv: list[str] | None = None) -> int:
             print(f"model message: {result['message']}")
         return 0
     except AppError as exc:
+        details = _details_dict(exc.details)
         result = {
             "status": "error",
             "error_code": exc.code,
+            "error_category": details.get("error_category"),
             "message": exc.message,
-            "details": exc.details,
+            "details": details,
         }
         print(
             json.dumps(result, indent=2, ensure_ascii=False, default=str)
@@ -174,11 +204,13 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 1
     except (ScenePlanningError, ValueError, OSError) as exc:
+        details = _details_dict(getattr(exc, "details", ()))
         result = {
             "status": "error",
             "error_type": type(exc).__name__,
+            "error_category": details.get("error_category"),
             "message": str(exc),
-            "details": list(getattr(exc, "details", ())),
+            "details": details,
         }
         print(json.dumps(result, ensure_ascii=False, default=str))
         logger.error(

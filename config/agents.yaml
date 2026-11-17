@@ -12,9 +12,12 @@ orchestration:
   cancellation: cooperative-between-work-units
 
 llm:
-  implementation: src/ai_video_generator/integrations/gemini_llm_client.py
+  default_provider: groq
+  default_implementation: src/ai_video_generator/integrations/groq_llm_client.py
+  alternative_provider: gemini
+  alternative_implementation: src/ai_video_generator/integrations/gemini_llm_client.py
   boundary: injected LLMClient
-  structured_output: Gemini JSON Schema
+  structured_output: provider JSON Schema mode
   model_and_retries: configured in settings.yaml llm.*
 
 agents:

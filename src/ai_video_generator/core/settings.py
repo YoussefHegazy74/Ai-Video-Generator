@@ -116,6 +116,12 @@ class ProviderSettings(BaseModel):
         repr=False,
         description="Read only from GEMINI_API_KEY; excluded from all dumps.",
     )
+    groq_api_key: SecretStr | None = Field(
+        default=None,
+        exclude=True,
+        repr=False,
+        description="Read only from GROQ_API_KEY; excluded from all dumps.",
+    )
 
     @field_validator("id")
     @classmethod
@@ -150,15 +156,18 @@ class GenerationSettings(BaseModel):
 class LLMSettings(BaseModel):
     """Structured-output LLM configuration for the planning agents.
 
-    Credentials are not stored here. The adapter reads ``GEMINI_API_KEY`` through
-    ``ProviderSettings.gemini_api_key`` so the video adapter and the planning
-    adapter share one documented credential variable.
+    Credentials are not stored here. Providers read ``GEMINI_API_KEY`` and
+    ``GROQ_API_KEY`` through ``ProviderSettings`` secret fields. ``model`` is the
+    Gemini model ID; ``groq_model`` is selected when the provider is Groq.
     """
 
     model_config = ConfigDict(extra="forbid")
 
-    provider: str = "gemini"
+    provider: str = "groq"
     model: str = Field(default="gemini-3.8-flash", min_length=1, max_length=200)
+    groq_model: str = Field(
+        default="openai/gpt-oss-120b", min_length=1, max_length=200
+    )
     temperature: float = Field(default=0.2, ge=0, le=2)
     max_attempts: int = Field(default=3, ge=1, le=10)
     backoff_base_seconds: float = Field(default=1.0, ge=0, le=60)
@@ -170,10 +179,9 @@ class LLMSettings(BaseModel):
     @field_validator("provider")
     @classmethod
     def _supported_provider(cls, value: str) -> str:
-        if value != "gemini":
+        if value not in {"gemini", "groq"}:
             raise ValueError(
-                "llm.provider must be 'gemini'; no other LLM adapter is "
-                "implemented"
+                "llm.provider must be 'gemini' or 'groq'"
             )
         return value
 
@@ -433,6 +441,7 @@ def _apply_env_overrides(
         ("AIVG_PLANNING_ACCENT_COLOR", ("planning", "accent_color"), "str"),
         ("AIVG_LLM_PROVIDER", ("llm", "provider"), "str"),
         ("AIVG_LLM_MODEL", ("llm", "model"), "str"),
+        ("AIVG_LLM_GROQ_MODEL", ("llm", "groq_model"), "str"),
         ("AIVG_LLM_TEMPERATURE", ("llm", "temperature"), "float"),
         ("AIVG_LLM_MAX_ATTEMPTS", ("llm", "max_attempts"), "int"),
         ("AIVG_LLM_BACKOFF_BASE_SECONDS", ("llm", "backoff_base_seconds"), "float"),
@@ -498,6 +507,11 @@ def _apply_env_overrides(
     api_key = env.get("GEMINI_API_KEY")
     if api_key:
         _set_nested(merged, ("provider", "gemini_api_key"), SecretStr(api_key))
+    groq_api_key = env.get("GROQ_API_KEY")
+    if groq_api_key:
+        _set_nested(
+            merged, ("provider", "groq_api_key"), SecretStr(groq_api_key)
+        )
     return merged
 
 

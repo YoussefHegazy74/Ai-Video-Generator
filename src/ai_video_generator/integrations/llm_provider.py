@@ -1,17 +1,17 @@
-"""Provider-agnostic LLM boundary and the implemented Gemini adapter.
+"""Provider-agnostic LLM boundary and implemented LLM adapters.
 
 Responsibility: define the stable interface consumed by planning agents and expose
 the configured production adapter without leaking SDK details into agent code.
-Workflow: agents construct ``LLMRequest`` values; ``GeminiLLMClient`` sends them to
-Gemini with structured output and returns ``LLMResponse`` objects.
+Workflow: agents construct ``LLMRequest`` values; the configured adapter
+(``GeminiLLMClient`` or ``GroqLLMClient``) sends them with structured output and
+returns ``LLMResponse`` objects.
 Inputs: prompts, JSON Schema, temperature, and provider configuration.
 Outputs: validated JSON text plus provider/model metadata or typed errors.
-Interacts with: ``agents.scene_planning.llm``, ``gemini_llm_client``, core
-settings/exceptions, and the optional ``google-genai`` SDK.
+Interacts with: ``agents.scene_planning.llm``, the provider adapters, core
+settings/exceptions, and the optional ``google-genai``/``groq`` SDKs.
 
-Only Gemini is implemented. Adding another provider means adding a new class that
-satisfies ``LLMClient`` and wiring it in ``provider_factory.build_llm_client``;
-agents must not change.
+Both adapters satisfy ``LLMClient``. Selection happens in
+``provider_factory.build_llm_client``; agents must not change.
 """
 
 from ai_video_generator.agents.scene_planning.llm import (
@@ -20,16 +20,28 @@ from ai_video_generator.agents.scene_planning.llm import (
     LLMResponse,
 )
 from ai_video_generator.integrations.gemini_llm_client import (
-    DEFAULT_MODEL,
-    PROVIDER_ID,
+    DEFAULT_MODEL as GEMINI_DEFAULT_MODEL,
+    PROVIDER_ID as GEMINI_PROVIDER_ID,
     GeminiLLMClient,
+    describe_request as describe_gemini_request,
+)
+from ai_video_generator.integrations.groq_llm_client import (
+    DEFAULT_MODEL as GROQ_DEFAULT_MODEL,
+    PROVIDER_ID as GROQ_PROVIDER_ID,
+    GroqLLMClient,
+    describe_request as describe_groq_request,
 )
 
 __all__ = [
-    "DEFAULT_MODEL",
+    "GEMINI_DEFAULT_MODEL",
+    "GEMINI_PROVIDER_ID",
+    "GROQ_DEFAULT_MODEL",
+    "GROQ_PROVIDER_ID",
     "GeminiLLMClient",
+    "GroqLLMClient",
     "LLMClient",
     "LLMRequest",
     "LLMResponse",
-    "PROVIDER_ID",
+    "describe_gemini_request",
+    "describe_groq_request",
 ]

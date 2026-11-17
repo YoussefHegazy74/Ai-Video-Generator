@@ -8,9 +8,10 @@
 > infrastructure remain unimplemented or placeholders.
 >
 > The default renderer is a **local deterministic whiteboard renderer**, not an
-> AI video model. A production Gemini structured-output adapter for the planning
-> agents is implemented and tested against a fake SDK client; no live Gemini or
-> LLM request has been executed in this environment.
+> AI video model. Groq (`openai/gpt-oss-120b`) is the default structured-output
+> planning provider and has been verified with a live smoke request and live
+> Script/Whiteboard agent calls. Gemini remains available as an alternative
+> provider but has not been live-verified in this environment.
 
 ## Vision
 
@@ -35,7 +36,7 @@ planning-package and media stages are implemented today; see
 | Example & Visual Agent | Implemented: pedagogical visual plan and required text | `agents/visual_design/` |
 | Planning timeline and duration limits | Implemented, planning estimates only | `video/scene_timing.py` |
 | Scene Packager | Implemented, deterministic `ScenePackage` composition | `agents/scene_packaging/` |
-| Production LLM adapter | Implemented: Gemini structured output, retries, schema validation | `integrations/gemini_llm_client.py` |
+| Production LLM adapters | Groq (default) and Gemini: structured output, retries, schema validation | `integrations/groq_llm_client.py`, `integrations/gemini_llm_client.py` |
 | Planning-to-runtime adapter | Implemented: `ScenePackage` to `SceneSpec`/`SceneSet` | `agents/orchestration/runtime_adapter.py` |
 | Lesson pipeline (planning to video) | Implemented orchestration with injected components | `agents/orchestration/lesson_pipeline.py` |
 | Generation service | Implemented: provider capabilities, retries, locks, measured probing | `services/scene_generation_service.py` |
@@ -47,7 +48,7 @@ planning-package and media stages are implemented today; see
 | Configuration | Implemented: YAML + `AIVG_*` overrides, typed settings | `core/settings.py`, `config/` |
 | Document ingestion | Not implemented (placeholder modules) | `ingestion/` |
 | Lesson planning / personalization agents | Not implemented (placeholders) | `agents/planning/`, `agents/personalization/` |
-| Live LLM provider adapter | Implemented but not live-verified; needs `GEMINI_API_KEY` and `google-genai` | `integrations/gemini_llm_client.py` |
+| Live LLM provider adapters | Groq live-verified; Gemini implemented but not live-verified here | `integrations/groq_llm_client.py`, `integrations/gemini_llm_client.py` |
 | HTTP API | Not implemented (placeholder routes/schemas) | `api/` |
 | Distributed workers / database | Not implemented | — |
 
@@ -100,9 +101,11 @@ Requirements:
   AAC, `concat`, `overlay`, `fade`, `silencedetect`, `blackdetect`, `drawtext`,
   and preferably the `flite` audio source
 - A local TTS path: Windows SAPI or FFmpeg `flite`
-- For real planning: `GEMINI_API_KEY` and the optional `google-genai` package
-  (`python -m pip install -e ".[google]"`). Without them the artifact mode and
-  all tests still run.
+- For real planning with Groq (default): `GROQ_API_KEY` and the optional `groq`
+  package (`python -m pip install -e ".[groq]"`).
+- For real planning with Gemini instead: `AIVG_LLM_PROVIDER=gemini`,
+  `GEMINI_API_KEY`, and `python -m pip install -e ".[google]"`.
+- Without a provider credential, artifact mode and all tests still run.
 
 ```bash
 python -m venv .venv
@@ -132,7 +135,7 @@ Important defaults:
 | Area | Default |
 | --- | --- |
 | Provider | `deterministic_whiteboard` (local, no credentials) |
-| Planning LLM | `gemini` / `gemini-3.8-flash`, 3 bounded retries; temperature is omitted for Gemini 3.6+/4 |
+| Planning LLM | `groq` / `openai/gpt-oss-120b` (default); `gemini` / `gemini-3.8-flash` alternative; 3 bounded retries |
 | Planning scene duration | 5-120 s per scene |
 | Validation scene duration | 5-120 s per scene; 1.5 s warning / 3 s failure drift |
 | Validation minimums | 640x360, 8 fps, audio required |
@@ -147,17 +150,27 @@ a runtime switch.
 
 ### Full lesson pipeline with live planning
 
+Groq is the default provider:
+
 ```bash
-export GEMINI_API_KEY=...
-python -m pip install -e ".[google]"
+export GROQ_API_KEY=...
+python -m pip install -e ".[groq]"
 python scripts/run_lesson_pipeline.py \
   --lesson-plan examples/demo_lesson/lesson_plan.json \
   --save-planning-dir artifacts/planning/demo \
   --job-id demo-live
 ```
 
+To use Gemini instead, set the provider before running:
+
+```bash
+export AIVG_LLM_PROVIDER=gemini
+export GEMINI_API_KEY=...
+python -m pip install -e ".[google]"
+```
+
 Without `--planning-dir`, the Script, Whiteboard Director, and Example & Visual
-agents call the configured Gemini model. Planning artifacts are persisted when
+agents call the configured model. Planning artifacts are persisted when
 `--save-planning-dir` is set, so later runs can use the credential-free path
 below.
 
@@ -198,13 +211,16 @@ between work units), `--plain-logs`, and `--log-level`.
 ### LLM smoke test (one paid request)
 
 ```bash
-export GEMINI_API_KEY=...
-python scripts/llm_smoke_test.py --json
-python scripts/llm_smoke_test.py --show-request --json   # safe request diagnostics
+export GROQ_API_KEY=...
+python scripts/llm_smoke_test.py --show-request --json
+
+# Gemini alternative
+AIVG_LLM_PROVIDER=gemini python scripts/llm_smoke_test.py --show-request --json
 ```
 
-This sends one minimal structured-output request and validates the response. It
-does not plan a lesson, render video, or run in the test suite.
+This sends one minimal structured-output request through the configured adapter
+and validates the response. It does not plan a lesson, render video, or run in
+the test suite.
 
 ### Optional paid video provider
 
@@ -257,15 +273,20 @@ synthetic clips, and a full lesson-pipeline run through real FFmpeg assembly.
 
 - No document ingestion, lesson planning, or personalization implementation; the
   integrated pipeline starts from an authored `LessonPlan` and planning artifacts.
-- The Gemini planning adapter is implemented but has not been exercised against
-  the live API in this environment. Its schema compatibility with the current
-  Gemini structured-output API is unverified beyond local JSON Schema checks.
-- Gemini 3.6+ and Gemini 4 ignore or reject `temperature`/`top_p`/`top_k`. The
-  adapter omits temperature for those models and sends it only to known legacy
-  families. If a provider rejects another field, the smoke test now prints the
-  sanitized provider message, reason, and invalid field.
-- The default LLM model (`gemini-3.8-flash`) and schema subset may need updating
-  as Gemini model and JSON Schema support evolve; both are configurable.
+- Groq live verification covers one smoke request and one Script/Whiteboard
+  planning pair; a full live lesson-to-video run has not been executed with Groq.
+- Groq Structured Outputs are used in best-effort (`strict: false`) mode because
+  strict mode requires every field to be required and `additionalProperties:
+  false`, which the existing contracts intentionally do not do. Local Draft
+  2020-12 and agent semantic validation remain authoritative; malformed or
+  mismatched responses fail rather than being repaired.
+- Groq reasoning tokens count toward `max_completion_tokens`; very large plans
+  may need a higher `AIVG_LLM_MAX_OUTPUT_TOKENS`.
+- The Gemini planning adapter remains implemented but unverified live in this
+  environment. Gemini 3.6+/4 temperature handling and schema subset limits still
+  apply as documented above.
+- Provider-specific model IDs and schema subsets may need updating as Groq and
+  Gemini APIs evolve; both are configurable.
 - LLM retries are per-call only. Cross-scene planning is not resumable, and no
   cost budget or token accounting is implemented.
 - The planning-to-runtime adapter intentionally flattens narration into one
@@ -318,7 +339,8 @@ data/                   Reserved runtime data directories
 
 ## Documentation
 
-- `docs/llm_adapter_integration_report.md` - production LLM adapter decisions, tests, and limits.
+- `docs/groq_provider.md` - Groq model choice, structured-output mode, switching, and live verification.
+- `docs/llm_adapter_integration_report.md` - Gemini adapter decisions, tests, and limits.
 - `docs/full_team_integration_report.md` - what was integrated, tested, and left open.
 - `docs/system_architecture.md` - layers, dependency direction, storage, configuration.
 - `docs/video_generation_pipeline.md` - planning-to-media stages and checks.

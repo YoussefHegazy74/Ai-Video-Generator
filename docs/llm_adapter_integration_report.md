@@ -6,7 +6,8 @@
 **Adapter commit:** `1cb43c72e27867c13ce270190960b3e4c7a01d8a`
 **HTTP 400 fix commit:** `5a2fb5a22334eabbcc12e7fc7e1c2907ecff3369`
 **Scope:** first production structured-output LLM integration for the planning
-agents.
+agents. Groq was subsequently added as the default provider; see
+[`groq_provider.md`](groq_provider.md).
 
 ## 1. Provider selected and reason
 

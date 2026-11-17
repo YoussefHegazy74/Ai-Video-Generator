@@ -68,8 +68,11 @@ construct absolute paths.
 - `deterministic_whiteboard_provider.py`: default local renderer.
 - `gemini_omni_provider.py`: optional real AI adapter.
 - `narration_synthesizer.py`: local Windows SAPI and FFmpeg `flite` adapters.
-- `gemini_llm_client.py`: production structured-output LLM adapter implementing
-  the planning ``LLMClient`` protocol; lazy SDK import, JSON Schema validation,
+- `groq_llm_client.py`: default production structured-output LLM adapter using
+  Groq Chat Completions JSON Schema mode; lazy SDK import, Draft 2020-12
+  validation, bounded retries, credential redaction.
+- `gemini_llm_client.py`: alternative structured-output LLM adapter implementing
+  the same ``LLMClient`` protocol; lazy SDK import, JSON Schema validation,
   bounded retries, credential redaction.
 - `llm_provider.py`: stable re-export of the LLM boundary and adapter.
 - `provider_factory.py`: configuration-driven construction of video providers,
@@ -109,8 +112,9 @@ Precedence: model defaults < `config/settings.yaml` <
 `config/video_generation.yaml` < `AIVG_*` environment variables. Relative paths
 resolve against the repository root, not the current working directory.
 
-`GEMINI_API_KEY` is the only credential read, shared by the paid video provider
-and the planning LLM adapter. It is stored in a Pydantic `SecretStr` with
+`GEMINI_API_KEY` and `GROQ_API_KEY` are the only credentials read. Gemini is
+shared by the paid video provider and the Gemini planning adapter; Groq is used
+only by the default planning adapter. It is stored in a Pydantic `SecretStr` with
 `exclude=True` and `repr=False`, is absent from `model_dump()` and
 `public_dict()`, and is never logged. Provider metadata and failure details also
 redact secret-like keys. LLM selection, model, temperature, timeout, output
@@ -160,10 +164,13 @@ or resumable.
 - Planning LLM calls retry only timeouts, connection failures, rate limits, and
   transient 5xx statuses, up to `llm.max_attempts`. Authentication and invalid
   requests are never retried, and the SDK retry loop is disabled.
-- Gemini 3.6+/4 reject or ignore sampling parameters; the adapter omits
-  temperature for those models and preserves sanitized provider 400 details
-  (message, reason, invalid field, request parameter names) without logging
-  prompts or keys.
+- Gemini 3.6+/4 reject or ignore sampling parameters; the Gemini adapter omits
+  temperature for those models.
+- Both LLM adapters preserve sanitized provider 4xx/5xx details (message,
+  reason, invalid field, request parameter names) without logging prompts or
+  keys. Groq errors are categorized as authentication, model_not_found,
+  invalid_request, rate_limit, timeout, connection, provider_unavailable, or
+  malformed_response.
 - Provider failures are retried only when marked retryable, with bounded
   exponential backoff and jitter.
 - Validation can request regeneration only through explicitly retryable blocking

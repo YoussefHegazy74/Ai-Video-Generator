@@ -19,10 +19,11 @@ exist in this repository.
 - [x] **Integration.** `SceneRuntimeAdapter`, `LessonPlanningPipeline`,
   `LessonPipeline`, centralized pipeline factories, a full lesson CLI, a
   deterministic demo lesson, and a real local render-to-MP4 integration test.
-- [x] **Production LLM adapter.** Gemini structured output behind the existing
-  `LLMClient`, JSON Schema validation, bounded retries, credential redaction,
-  configuration, factory injection, a live smoke command, and deterministic
-  fake-SDK tests. Live API behavior is not yet verified.
+- [x] **Production LLM adapters.** Groq structured output (default) and Gemini
+  behind the existing `LLMClient`, JSON Schema validation, bounded retries,
+  credential redaction, configuration, factory selection, a live smoke command,
+  and deterministic fake-SDK tests. Groq live smoke and Script/Whiteboard agent
+  calls are verified; Gemini live behavior is not.
 - [x] **Shared foundations.** Typed settings, structured logging, stable
   exceptions, safe identifiers and paths, local storage, and an artifact
   registry.
@@ -62,9 +63,9 @@ adapter and a real lesson planner to run from a document.
 3. **Scripting and personalization.** Produce narration, examples, pacing, and
    audience adaptations without inventing source claims. Exit criterion:
    schema-valid scripts with source links and duration estimates.
-4. **Live LLM verification and cost controls.** Run the smoke test with a real
-   key, then one full lesson plan; add token/cost accounting and a per-job budget.
-   Exit criterion: a verified live planning run with recorded cost.
+4. **Full live lesson and cost controls.** Run a complete lesson plan through
+   Groq and the media pipeline; add token/cost accounting and a per-job budget.
+   Exit criterion: a verified live lesson run with recorded cost.
 5. **Segment-level timing and renderer fidelity.** Return real per-segment TTS
    timings and render whiteboard primitives/handwriting so cues synchronize to
    narration instead of uniform reveal.
@@ -105,7 +106,7 @@ adapter and a real lesson planner to run from a document.
 
 ## Verification baseline
 
-- `python -m pytest -q` from the repository root: 321 tests, no network or paid
+- `python -m pytest -q` from the repository root: 343 tests, no network or paid
   calls (FFmpeg-dependent tests skip when the tools are absent).
 - `python scripts/check_environment.py --json`: local media/TTS capability report
   without a paid Gemini call.
