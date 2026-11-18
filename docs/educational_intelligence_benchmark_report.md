@@ -221,7 +221,10 @@ PYTHONPATH=src python scripts/run_educational_benchmark.py \
 
 Mode is recorded as `offline_render_authored_plan`: authored plans, real local
 deterministic rendering, real flite TTS, real validation/assembly, and real MP4
-inspection. It is **not** a fresh live LLM planning run.
+inspection. It is **not** a fresh live LLM planning run. Every case record also
+contains provider/model, prompt/schema versions, cache status, input hash, mode,
+and start/end timestamps so offline, cached, and future live results remain
+distinguishable.
 
 | Case | Overall | Failed | Warnings | Video |
 | --- | --- | ---: | ---: | --- |
@@ -325,7 +328,7 @@ profiling was added; peak memory was not measured.
 
 ```text
 pytest -q
-528 passed, 3 dependency-deprecation warnings
+529 passed, 3 dependency-deprecation warnings
 ```
 
 New benchmark tests cover:
@@ -448,5 +451,5 @@ See `benchmarks/educational/v1/README.md`. At minimum:
 | Critical errors cannot silently pass | rejected gate on critical failures |
 | Cached/offline/live distinguished | explicit mode labels; live not run |
 | Actual end-to-end cases executed | 9 offline authored renders, real TTS/assembly/MP4 |
-| Full tests pass | 528 passed |
+| Full tests pass | 529 passed |
 | Documentation complete | this report + README/architecture/agent/CLI updates |

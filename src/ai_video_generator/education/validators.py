@@ -188,6 +188,13 @@ class CaseEvaluation:
     evidence_summary: dict[str, Any] = field(default_factory=dict)
     limitations: tuple[str, ...] = ()
     metrics: dict[str, Any] = field(default_factory=dict)
+    started_at: str | None = None
+    finished_at: str | None = None
+    provider: str | None = None
+    model: str | None = None
+    prompt_versions: dict[str, str] = field(default_factory=dict)
+    schema_versions: dict[str, str] = field(default_factory=dict)
+    cache_status: str | None = None
 
     @property
     def critical_failures(self) -> tuple[CheckResult, ...]:
@@ -212,6 +219,13 @@ class CaseEvaluation:
             "evidence_summary": self.evidence_summary,
             "limitations": list(self.limitations),
             "metrics": self.metrics,
+            "started_at": self.started_at,
+            "finished_at": self.finished_at,
+            "provider": self.provider,
+            "model": self.model,
+            "prompt_versions": self.prompt_versions,
+            "schema_versions": self.schema_versions,
+            "cache_status": self.cache_status,
         }
 
 
@@ -1375,6 +1389,7 @@ def evaluate_case(
     evaluation_dir: Path | str | None = None,
     evaluate_video: bool = True,
     metrics: dict[str, Any] | None = None,
+    run_context: Mapping[str, Any] | None = None,
 ) -> CaseEvaluation:
     from .evidence import load_benchmark_evidence
 
@@ -1448,6 +1463,7 @@ def evaluate_case(
             ]
         )
     )
+    context = dict(run_context or {})
     return CaseEvaluation(
         case_id=case.case_id,
         benchmark_version=benchmark_version,
@@ -1469,6 +1485,13 @@ def evaluate_case(
             "artifacts_found": list(evidence.artifacts_found),
             "missing_artifacts": list(evidence.missing_artifacts),
         },
+        started_at=context.get("started_at"),
+        finished_at=context.get("finished_at"),
+        provider=context.get("provider"),
+        model=context.get("model"),
+        prompt_versions=dict(context.get("prompt_versions") or {}),
+        schema_versions=dict(context.get("schema_versions") or {}),
+        cache_status=context.get("cache_status"),
         limitations=(
             "Automated checks do not prove factual correctness beyond the curated "
             "benchmark expectations.",

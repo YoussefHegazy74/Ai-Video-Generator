@@ -285,3 +285,39 @@ def test_equation_chain_verifies_equivalent_transformations():
             "expected": "4",
         }
     ).status == "fail"
+
+
+def test_case_record_includes_reproducibility_context(tmp_path):
+    suite = load_benchmark_suite(default_benchmark_dir())
+    case = suite.case_by_id("fractions-core")
+    lesson = _build_lesson_plan(case)
+    scene_set = _build_scene_set(case, tmp_path)
+    workflow = tmp_path / "workflow"
+    workflow.mkdir()
+    (workflow / "lesson_plan.json").write_text(json.dumps(lesson.to_dict()))
+    job = tmp_path / "job"
+    job.mkdir()
+    (job / "scene_set.json").write_text(
+        json.dumps(scene_set.model_dump(mode="json"))
+    )
+    evaluation = evaluate_case(
+        case,
+        workflow_dir=workflow,
+        job_dir=job,
+        evaluate_video=False,
+        run_context={
+            "started_at": "2026-11-18T00:00:00+00:00",
+            "finished_at": "2026-11-18T00:00:01+00:00",
+            "provider": "test-provider",
+            "model": "test-model",
+            "prompt_versions": {"script": "1.2.0"},
+            "schema_versions": {"benchmark": "1.0"},
+            "cache_status": "disabled",
+        },
+    )
+    payload = evaluation.to_dict()
+    assert payload["provider"] == "test-provider"
+    assert payload["model"] == "test-model"
+    assert payload["prompt_versions"]["script"] == "1.2.0"
+    assert payload["cache_status"] == "disabled"
+    assert payload["started_at"] and payload["finished_at"]

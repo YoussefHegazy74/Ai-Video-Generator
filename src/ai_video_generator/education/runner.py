@@ -445,6 +445,7 @@ def render_case(
         )
 
     started = time.monotonic()
+    started_at = datetime.now(timezone.utc).isoformat()
     components = build_runtime_pipeline(
         settings,
         progress_callback=progress,
@@ -467,6 +468,24 @@ def render_case(
         metrics={
             "render_seconds": round(render_seconds, 4),
             "progress_events": len(progress_events),
+        },
+        run_context={
+            "started_at": started_at,
+            "finished_at": datetime.now(timezone.utc).isoformat(),
+            "provider": settings.provider.id,
+            "model": "local_deterministic_renderer",
+            "prompt_versions": {
+                "lesson_planner": "not_run_authored_plan",
+                "script": "not_run_authored_plan",
+                "whiteboard": "not_run_authored_plan",
+                "visual": "not_run_authored_plan",
+            },
+            "schema_versions": {
+                "benchmark": "1.0",
+                "lesson_plan": "1.0",
+                "scene_spec": "1.0",
+            },
+            "cache_status": "scene_cache_disabled",
         },
     )
     evaluation.metrics.update(
@@ -510,6 +529,7 @@ def evaluate_existing_case(
     evaluation_video: bool = True,
 ) -> CaseRun:
     started = time.monotonic()
+    started_at = datetime.now(timezone.utc).isoformat()
     evaluation = evaluate_case(
         case,
         workflow_dir=workflow_dir,
@@ -519,6 +539,24 @@ def evaluate_existing_case(
         evaluation_dir=evaluation_dir,
         evaluate_video=evaluation_video,
         metrics={"evaluation_seconds": None},
+        run_context={
+            "started_at": started_at,
+            "finished_at": datetime.now(timezone.utc).isoformat(),
+            "provider": "cached_or_supplied_artifacts",
+            "model": None,
+            "prompt_versions": {
+                "lesson_planner": "unknown",
+                "script": "unknown",
+                "whiteboard": "unknown",
+                "visual": "unknown",
+            },
+            "schema_versions": {
+                "benchmark": "1.0",
+                "lesson_plan": "1.0",
+                "scene_spec": "1.0",
+            },
+            "cache_status": mode,
+        },
     )
     evaluation.metrics["evaluation_seconds"] = round(time.monotonic() - started, 4)
     if evaluation_dir:
