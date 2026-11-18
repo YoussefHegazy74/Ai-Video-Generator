@@ -473,6 +473,8 @@ plan and a representative script):
 | Whiteboard | 7,131 | 6,617 | 3,437 |
 | Visual | 5,113 | 875 | 1,497 |
 
+Final measured whiteboard prompt after the changes: 6,835 prompt chars + 6,577 schema chars (~3,353 approximate prompt tokens) without a previous plan; 7,794 prompt chars (~3,592 tokens) with a compact previous-plan summary. Replacing the full previous plan JSON (3,051 chars in the sampled plan) removed about 0.5k prompt tokens from the second scene. The per-stage output budgets also prevent the provider from reserving the old 8,192-token completion allowance on every call.
+
 The whiteboard request was the dominant stage. The follow-up:
 
 - removed duplicate layout-contract text from the whiteboard user prompt;
