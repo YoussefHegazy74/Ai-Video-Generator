@@ -18,6 +18,7 @@ from __future__ import annotations
 import hashlib
 import json
 import random
+import shutil
 import time
 from pathlib import Path
 from typing import Callable
@@ -74,6 +75,7 @@ class SceneGenerationService:
         sync_tolerance_seconds: float = 0.35,
         sleep: Callable[[float], None] = time.sleep,
         random_source: random.Random | None = None,
+        cache_enabled: bool = False,
     ) -> None:
         if max_attempts < 1:
             raise ValueError("max_attempts must be at least 1")
@@ -96,6 +98,7 @@ class SceneGenerationService:
         self.sync_tolerance_seconds = sync_tolerance_seconds
         self._sleep = sleep
         self._random = random_source or random.Random()
+        self._cache_enabled = cache_enabled
 
     # ----------------------------------------------------------------- public API
 
@@ -167,6 +170,7 @@ class SceneGenerationService:
             )
 
         idempotency_key = self._idempotency_key(scene, job_id, selection.selected_seconds)
+        cache_key = self._scene_cache_key(scene, selection.selected_seconds)
         lock_key = (
             f"{self.storage.job_prefix(job_id)}/locks/"
             f"{scene.scene_index:03d}-{safe_component(scene.scene_id, field='scene_id')}.lock"
@@ -186,6 +190,63 @@ class SceneGenerationService:
             scene.transition_to(SceneStatus.GENERATING)
 
             with self.storage.temporary_directory(f"gen-{scene.scene_index:03d}") as work_dir:
+                cached = self._load_cached_clip(
+                    cache_key, scene=scene, work_dir=work_dir
+                )
+                if cached is not None:
+                    clip, cached_meta = cached
+                    try:
+                        video_info, audio_info = self._inspect_clip(
+                            clip, output_dir=work_dir
+                        )
+                    except AppError:
+                        logger.warning(
+                            "Cached scene clip became invalid; regenerating",
+                            extra={
+                                "job_id": job_id,
+                                "scene_id": scene.scene_id,
+                                "cache_key": cache_key,
+                            },
+                        )
+                    else:
+                        clip.provider_metadata = {
+                            **clip.provider_metadata,
+                            "cache_hit": True,
+                            "cache_key": cache_key,
+                        }
+                        self._finalize_success(
+                            scene,
+                            clip=clip,
+                            video_info=video_info,
+                            audio_info=audio_info,
+                            attempts=0,
+                            selection=DurationSelection(
+                                requested_seconds=scene.target_duration_seconds,
+                                selected_seconds=float(
+                                    cached_meta.get(
+                                        "selected_seconds",
+                                        selection.selected_seconds,
+                                    )
+                                ),
+                                duration_control=bool(
+                                    cached_meta.get("duration_control", True)
+                                ),
+                                note=cached_meta.get("duration_note"),
+                            ),
+                            idempotency_key=idempotency_key,
+                            job_id=job_id,
+                        )
+                        logger.info(
+                            "Scene clip reused from verified cache",
+                            extra={
+                                "job_id": job_id,
+                                "scene_id": scene.scene_id,
+                                "cache_key": cache_key,
+                                "provider": clip.provider,
+                            },
+                        )
+                        return scene
+
                 request = GenerationRequest(
                     job_id=job_id,
                     scene=scene,
@@ -223,9 +284,227 @@ class SceneGenerationService:
                     idempotency_key=idempotency_key,
                     job_id=job_id,
                 )
+                self._store_cached_clip(
+                    cache_key,
+                    clip=clip,
+                    scene=scene,
+                    selection=selection,
+                )
         return scene
 
     # ------------------------------------------------------------------ internals
+
+    def _provider_identity(self) -> dict:
+        identity = getattr(self.provider, "cache_identity", None)
+        if callable(identity):
+            try:
+                value = identity()
+            except Exception:
+                value = None
+            if isinstance(value, dict):
+                return value
+        identity = self.provider.capabilities.model_dump(mode="json")
+        for name in ("width", "height", "fps", "preset", "crf", "model"):
+            value = getattr(self.provider, name, None)
+            if value is not None:
+                identity[name] = value
+        return identity
+
+    def _scene_cache_key(
+        self, scene: SceneSpec, selected_seconds: float
+    ) -> str:
+        payload = {
+            "cache_schema": "1.0",
+            "scene": {
+                "schema_version": scene.schema_version,
+                "scene_id": scene.scene_id,
+                "scene_index": scene.scene_index,
+                "title": scene.title,
+                "learning_objective": scene.learning_objective,
+                "section_title": scene.section_title,
+                "narration": scene.narration,
+                "narration_sha256": scene.narration_sha256,
+                "target_duration_seconds": scene.target_duration_seconds,
+                "visual": scene.visual.model_dump(mode="json"),
+            },
+            "provider": self._provider_identity(),
+            "selected_seconds": selected_seconds,
+        }
+        encoded = json.dumps(
+            payload, sort_keys=True, separators=(",", ":")
+        ).encode("utf-8")
+        return hashlib.sha256(encoded).hexdigest()
+
+    def _cache_prefix(self, cache_key: str) -> str:
+        return f"cache/scenes/{cache_key}"
+
+    def _load_cached_clip(
+        self, cache_key: str, *, scene: SceneSpec, work_dir: Path
+    ) -> tuple[GeneratedClip, dict] | None:
+        if not self._cache_enabled:
+            return None
+        prefix = self._cache_prefix(cache_key)
+        metadata_key = f"{prefix}/cache.json"
+        if not self.storage.exists(metadata_key):
+            return None
+        try:
+            metadata = self.storage.read_json(metadata_key)
+        except AppError:
+            logger.warning(
+                "Scene cache metadata is unreadable; regenerating",
+                extra={"scene_id": scene.scene_id, "cache_key": cache_key},
+            )
+            return None
+        if metadata.get("schema_version") != "1.0":
+            return None
+        if metadata.get("scene_id") != scene.scene_id:
+            return None
+        if metadata.get("scene_index") != scene.scene_index:
+            return None
+        files = metadata.get("files") or {}
+        copied: dict[str, Path] = {}
+        for name, suffix in (
+            ("video", ".mp4"),
+            ("manifest", ".json"),
+            ("audio", ".wav"),
+        ):
+            entry = files.get(name)
+            if not entry:
+                continue
+            key = entry.get("key")
+            expected_sha = entry.get("sha256")
+            expected_size = entry.get("size_bytes")
+            try:
+                path = self.storage.absolute_path(key)
+                if not path.is_file() or path.stat().st_size <= 0:
+                    raise OSError("cached artifact is missing or empty")
+                if expected_size is not None and path.stat().st_size != expected_size:
+                    raise OSError("cached artifact size changed")
+                digest = self._sha256_file(path)
+                if digest != expected_sha:
+                    raise OSError("cached artifact hash changed")
+                destination = work_dir / f"cached-{name}{suffix}"
+                shutil.copyfile(path, destination)
+            except (AppError, OSError, TypeError) as exc:
+                logger.warning(
+                    "Cached scene artifact failed integrity checks; regenerating",
+                    extra={
+                        "scene_id": scene.scene_id,
+                        "cache_key": cache_key,
+                        "artifact": name,
+                        "error": f"{type(exc).__name__}: {exc}",
+                    },
+                )
+                return None
+            copied[name] = destination
+        if "video" not in copied:
+            return None
+        clip = GeneratedClip(
+            video_path=copied["video"],
+            manifest_path=copied.get("manifest"),
+            separate_audio_path=copied.get("audio"),
+            provider=str(metadata.get("provider") or self.provider.capabilities.provider_id),
+            model=metadata.get("model"),
+            request_id=metadata.get("request_id"),
+            text_render_mode=metadata.get("text_render_mode", "deterministic"),
+            renderer=metadata.get("renderer"),
+            narration_sha256=scene.narration_sha256,
+            provider_metadata=dict(metadata.get("provider_metadata") or {}),
+            warnings=list(metadata.get("warnings") or []),
+        )
+        return clip, metadata
+
+    @staticmethod
+    def _sha256_file(path: Path) -> str:
+        digest = hashlib.sha256()
+        with path.open("rb") as handle:
+            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                digest.update(chunk)
+        return digest.hexdigest()
+
+    def _store_cached_clip(
+        self,
+        cache_key: str,
+        *,
+        clip: GeneratedClip,
+        scene: SceneSpec,
+        selection: DurationSelection,
+    ) -> None:
+        if not self._cache_enabled:
+            return
+        prefix = self._cache_prefix(cache_key)
+        try:
+            files: dict[str, dict] = {}
+            video_record = self.storage.store_file(
+                clip.video_path,
+                f"{prefix}/video.mp4",
+                ArtifactKind.SCENE_CACHE,
+                metadata={"cache": "true"},
+            )
+            files["video"] = {
+                "key": video_record.key,
+                "sha256": video_record.sha256,
+                "size_bytes": video_record.size_bytes,
+            }
+            if clip.manifest_path is not None:
+                manifest_record = self.storage.store_file(
+                    clip.manifest_path,
+                    f"{prefix}/manifest.json",
+                    ArtifactKind.SCENE_CACHE,
+                    metadata={"cache": "true"},
+                )
+                files["manifest"] = {
+                    "key": manifest_record.key,
+                    "sha256": manifest_record.sha256,
+                    "size_bytes": manifest_record.size_bytes,
+                }
+            if clip.separate_audio_path is not None:
+                audio_record = self.storage.store_file(
+                    clip.separate_audio_path,
+                    f"{prefix}/narration.wav",
+                    ArtifactKind.SCENE_CACHE,
+                    metadata={"cache": "true"},
+                )
+                files["audio"] = {
+                    "key": audio_record.key,
+                    "sha256": audio_record.sha256,
+                    "size_bytes": audio_record.size_bytes,
+                }
+            self.storage.store_json(
+                {
+                    "schema_version": "1.0",
+                    "scene_id": scene.scene_id,
+                    "scene_index": scene.scene_index,
+                    "cache_key": cache_key,
+                    "selected_seconds": selection.selected_seconds,
+                    "duration_control": selection.duration_control,
+                    "duration_note": selection.note,
+                    "provider": clip.provider,
+                    "model": clip.model,
+                    "request_id": clip.request_id,
+                    "renderer": clip.renderer,
+                    "text_render_mode": (
+                        clip.text_render_mode.value
+                        if hasattr(clip.text_render_mode, "value")
+                        else str(clip.text_render_mode)
+                    ),
+                    "provider_metadata": clip.provider_metadata,
+                    "warnings": clip.warnings,
+                    "files": files,
+                },
+                f"{prefix}/cache.json",
+                ArtifactKind.SCENE_CACHE,
+                metadata={"cache": "true"},
+            )
+        except Exception as exc:
+            logger.warning(
+                "Failed to persist scene cache entry; generated clip remains valid",
+                extra={
+                    "scene_id": scene.scene_id,
+                    "cache_key": cache_key,
+                    "error": f"{type(exc).__name__}: {exc}",
+                },
+            )
 
     def _reusable_scene(self, scene: SceneSpec) -> SceneSpec | None:
         if scene.status not in {SceneStatus.GENERATED, SceneStatus.VALIDATED}:
@@ -239,6 +518,19 @@ class SceneGenerationService:
                 attempts=0,
                 retryable=True,
                 failure={"code": "generated_artifact_missing"},
+            )
+        stored = self.storage.absolute_path(scene.media.video.artifact_key)
+        actual_sha = self._sha256_file(stored)
+        if (
+            actual_sha != scene.media.video.sha256
+            or stored.stat().st_size != scene.media.video.size_bytes
+        ):
+            raise SceneGenerationError(
+                "Scene is marked generated but its stored video is corrupt",
+                scene_id=scene.scene_id,
+                attempts=0,
+                retryable=True,
+                failure={"code": "generated_artifact_corrupt"},
             )
         return scene
 

@@ -196,6 +196,13 @@ def evaluate_job(job_dir: Path | str) -> QualityReport:
             len((scene.get("visual") or {}).get("highlight_cues") or [])
             for scene in scenes
         )
+        coverage["scene_cache_hits"] = sum(
+            1
+            for scene in scenes
+            if ((scene.get("generation") or {}).get("provider_metadata") or {})
+            .get("cache_hit")
+            is True
+        )
 
     if not final_path.is_file() or final_path.stat().st_size <= 0:
         checks.append(

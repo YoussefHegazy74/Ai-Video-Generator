@@ -103,6 +103,23 @@ class DeterministicWhiteboardProvider:
         self.preset = preset
         self.crf = crf
 
+    @property
+    def cache_identity(self) -> dict:
+        """Return every provider setting that changes rendered media bytes."""
+        selected = getattr(self.narrator, "selected_name", None)
+        return {
+            "provider": self.capabilities.provider_id,
+            "renderer": _RENDERER_VERSION,
+            "width": self.width,
+            "height": self.height,
+            "fps": self.fps,
+            "preset": self.preset,
+            "crf": self.crf,
+            "narrator": self.narrator.name,
+            "narrator_selected": selected,
+            "narrator_rate": getattr(self.narrator, "rate", None),
+        }
+
     def check_ready(self) -> None:
         self.media_tools.ensure_available()
         if not self.narrator.available():

@@ -184,6 +184,11 @@ def _failure_for(exc: BaseException, *, api_key: str | None) -> _Failure:
             )
         elif category == "rate_limit":
             text = "Groq rate limit or quota exceeded."
+        elif category == "quota_exhausted":
+            text = (
+                "Groq daily quota is exhausted. Wait for the provider quota to "
+                "reset or upgrade the plan; no automatic retry was attempted."
+            )
         elif category == "timeout":
             text = "Groq request timed out."
         elif category == "connection":
@@ -219,7 +224,16 @@ def _failure_for(exc: BaseException, *, api_key: str | None) -> _Failure:
         else:
             category, retryable = "invalid_request", False
     elif status_code == 429:
-        category, retryable = "rate_limit", True
+        lowered = f"{provider_message} {reason or ''}".lower()
+        if (
+            "per day" in lowered
+            or "tpd" in lowered
+            or "daily quota" in lowered
+            or "requests per day" in lowered
+        ):
+            category, retryable = "quota_exhausted", False
+        else:
+            category, retryable = "rate_limit", True
     elif status_code in _RETRYABLE_STATUS_CODES or (
         status_code is not None and status_code >= 500
     ):
@@ -487,7 +501,7 @@ class GroqLLMClient:
                     model=str(getattr(response, "model", None) or self.model),
                     provider=self.provider,
                 )
-            except LLMResponseFormatError as exc:
+            except LLMResponseFormatError:
                 if attempt >= self.max_attempts:
                     logger.error(
                         "LLM structured response failed",

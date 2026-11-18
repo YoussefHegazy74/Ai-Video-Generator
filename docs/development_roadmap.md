@@ -22,6 +22,9 @@ exist in this repository.
 - [x] **Narration pacing calibration and quality evaluation.** Word-count pacing
   calibration for the local narrator, deterministic geometry/semantic warnings,
   persisted-job quality reports, and bounded retries for malformed LLM output.
+- [x] **Cross-job scene cache and reliability.** SHA/size-verified deterministic
+  scene clip reuse, cache invalidation by scene/provider/narrator configuration,
+  partial multi-scene resume, `--force-rebuild`, and Groq daily-quota fail-fast.
 - [x] **Semantic diagram intent and safe layout.** Optional `diagrams`
   declarations, deterministic completeness validation for circle partitions,
   fraction bars, flowcharts, graphs, and geometry, a shared safe-area contract,
@@ -117,7 +120,7 @@ adapter and a real lesson planner to run from a document.
 
 ## Verification baseline
 
-- `python -m pytest -q` from the repository root: 453 tests, no network or paid
+- `python -m pytest -q` from the repository root: 463 tests, no network or paid
   calls (FFmpeg-dependent tests skip when the tools are absent).
 - `python scripts/check_environment.py --json`: local media/TTS capability report
   without a paid Gemini call.

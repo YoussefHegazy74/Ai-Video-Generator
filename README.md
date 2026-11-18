@@ -208,6 +208,16 @@ agents call the configured model. Planning artifacts are persisted when
 `--save-planning-dir` is set, so later runs can use the credential-free path
 below.
 
+### Scene cache and resume
+
+Deterministic whiteboard runs enable a verified cross-job scene cache under
+`artifacts/cache/scenes/`. A rerun with the same scene content and provider
+settings reuses valid clips instead of re-rendering them. Cache entries are
+invalidated by narration, visual plan, duration, provider/renderer, narrator, or
+configuration changes, and corrupted entries are ignored. Use `--force-rebuild`
+on any pipeline CLI for a full media rebuild. Planning reuse remains separate via
+`--reuse-planning` / `--planning-dir`.
+
 ### Full lesson pipeline from planning artifacts
 
 ```bash
@@ -315,8 +325,8 @@ synthetic clips, and a full lesson-pipeline run through real FFmpeg assembly.
   budget/backoff or a paid tier. `AIVG_LLM_MAX_OUTPUT_TOKENS`,
   `AIVG_LLM_MAX_ATTEMPTS`, and the backoff settings are the relevant controls.
 - Lesson-plan and scene-planning caches are verified by input/model/prompt
-  fingerprints. Media generation is not cross-run resumable; rerunning a job
-  regenerates its clips.
+  fingerprints. Deterministic media runs reuse SHA/size-verified scene clips
+  across jobs; `--force-rebuild` bypasses the cache. Assembly still re-runs.
 - Groq Structured Outputs are used in best-effort (`strict: false`) mode because
   strict mode requires every field to be required and `additionalProperties:
   false`, which the existing contracts intentionally do not do. Local Draft
@@ -352,8 +362,8 @@ synthetic clips, and a full lesson-pipeline run through real FFmpeg assembly.
 - No API, database, worker queue, authentication, or human-review workflow.
 - Runtime scene IDs are stricter than planning IDs (64 chars, no `:`); the
   adapter rejects incompatible IDs with a clear error.
-- Media runs are not incrementally resumable. Planning artifacts can be reused
-  safely, but completed scene media is regenerated when a new job starts. A
+- Media resume is scene-level: completed clips are reused, but the final
+  assembly/encode is re-run and a persisted job object is not restored. A
   persisted `scene_set.json` can be fed back to `scripts/run_pipeline.py`.
 - Scene titles, equations, diagrams, and labels now share a deterministic layout
   contract: titles fit above geometry, geometry is shifted below same-region text,
@@ -398,6 +408,7 @@ data/                   Reserved runtime data directories
 - `docs/pdf_to_video_milestone_report.md` - PDF→LessonPlan→MP4 architecture, validation, live run, frames, and remaining work.
 - `docs/semantic_diagram_layout_milestone_report.md` - semantic diagram contracts, safe-area layout, label placement, validation, and live probes.
 - `docs/semantic_diagram_quality_policy_report.md` - highlight/label/fraction quality policies, stronger flow/graph/geometry checks, and policy-1.0/1.1 compatibility.
+- `docs/overnight_reliability_milestone_report.md` - scene cache, resume, failure recovery, multi-scene reliability, and performance measurements.
 - `docs/llm_adapter_integration_report.md` - Gemini adapter decisions, tests, and limits.
 - `docs/full_team_integration_report.md` - what was integrated, tested, and left open.
 - `docs/system_architecture.md` - layers, dependency direction, storage, configuration.

@@ -561,3 +561,33 @@ def test_describe_request_is_safe_and_model_aware():
     assert "Say ok." not in rendered
     assert "Return a test object." not in rendered
     assert "test-secret-key" not in rendered
+
+
+def test_daily_quota_exhaustion_is_not_retried():
+    sleeps: list[float] = []
+    client, sdk = _client(
+        FakeSdkError(
+            "daily quota",
+            status_code=429,
+            body={
+                "error": {
+                    "message": (
+                        "Rate limit reached for model on tokens per day (TPD): "
+                        "Limit 200000, Used 199000"
+                    ),
+                    "code": "rate_limit_exceeded",
+                }
+            },
+        ),
+        sleep=sleeps.append,
+        max_attempts=3,
+        backoff_base_seconds=0.0,
+        backoff_jitter_seconds=0.0,
+    )
+
+    with pytest.raises(LLMProviderError, match="daily quota") as excinfo:
+        client.generate(_request())
+
+    assert len(sdk.chat.completions.calls) == 1
+    assert sleeps == []
+    assert "error_category=quota_exhausted" in excinfo.value.details

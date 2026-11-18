@@ -27,6 +27,7 @@ def _service(
     *,
     max_attempts: int = 3,
     delays: list[float] | None = None,
+    cache_enabled: bool = False,
 ) -> SceneGenerationService:
     recorded = delays if delays is not None else []
     return SceneGenerationService(
@@ -41,6 +42,7 @@ def _service(
         sync_tolerance_seconds=0.35,
         sleep=recorded.append,
         random_source=random.Random(0),
+        cache_enabled=cache_enabled,
     )
 
 
@@ -207,3 +209,174 @@ def test_generation_cancels_before_mutating_scene(
 
     assert provider.requests == []
     assert scene.status == SceneStatus.PENDING
+
+
+def test_cross_job_scene_cache_reuses_verified_clip(
+    artifact_storage: ArtifactStorageService,
+    media_tools: FFmpegTools,
+) -> None:
+    provider = FakeProvider(media_tools, clip_duration=1.0)
+    service = _service(
+        provider,
+        artifact_storage,
+        media_tools,
+        cache_enabled=True,
+    )
+    first_scene = make_scene("cached-scene", target_duration=1.0)
+    first = service.generate_scene(
+        first_scene, job_id="job_cache_1", scene_count=1
+    )
+    assert first.status == SceneStatus.GENERATED
+    assert len(provider.requests) == 1
+
+    second_scene = make_scene("cached-scene", target_duration=1.0)
+    second = service.generate_scene(
+        second_scene, job_id="job_cache_2", scene_count=1
+    )
+
+    assert len(provider.requests) == 1
+    assert second.status == SceneStatus.GENERATED
+    assert second.generation is not None
+    assert second.generation.provider_metadata.get("cache_hit") is True
+    assert second.media.video is not None
+    second_prefix = artifact_storage.scene_prefix(
+        "job_cache_2", second.scene_index, second.scene_id
+    )
+    assert artifact_storage.exists(f"{second_prefix}/video.mp4")
+
+
+def test_scene_cache_is_invalidated_by_narration_change(
+    artifact_storage: ArtifactStorageService,
+    media_tools: FFmpegTools,
+) -> None:
+    provider = FakeProvider(media_tools, clip_duration=1.0)
+    service = _service(
+        provider,
+        artifact_storage,
+        media_tools,
+        cache_enabled=True,
+    )
+    service.generate_scene(
+        make_scene("cache-key", narration="First narration.", target_duration=1.0),
+        job_id="job_cache_a",
+        scene_count=1,
+    )
+    service.generate_scene(
+        make_scene("cache-key", narration="Different narration.", target_duration=1.0),
+        job_id="job_cache_b",
+        scene_count=1,
+    )
+    assert len(provider.requests) == 2
+
+
+def test_corrupt_scene_cache_falls_back_to_generation(
+    artifact_storage: ArtifactStorageService,
+    media_tools: FFmpegTools,
+) -> None:
+    provider = FakeProvider(media_tools, clip_duration=1.0)
+    service = _service(
+        provider,
+        artifact_storage,
+        media_tools,
+        cache_enabled=True,
+    )
+    service.generate_scene(
+        make_scene("corrupt-cache", target_duration=1.0),
+        job_id="job_corrupt_1",
+        scene_count=1,
+    )
+    cache_keys = [
+        key
+        for key in artifact_storage.list_keys("cache/scenes")
+        if key.endswith("/video.mp4")
+    ]
+    assert cache_keys
+    artifact_storage.storage.put_bytes(b"corrupt", cache_keys[0])
+
+    service.generate_scene(
+        make_scene("corrupt-cache", target_duration=1.0),
+        job_id="job_corrupt_2",
+        scene_count=1,
+    )
+    assert len(provider.requests) == 2
+
+
+def test_force_rebuild_bypasses_scene_cache(
+    artifact_storage: ArtifactStorageService,
+    media_tools: FFmpegTools,
+) -> None:
+    provider = FakeProvider(media_tools, clip_duration=1.0)
+    enabled = _service(
+        provider,
+        artifact_storage,
+        media_tools,
+        cache_enabled=True,
+    )
+    enabled.generate_scene(
+        make_scene("force-cache", target_duration=1.0),
+        job_id="job_force_1",
+        scene_count=1,
+    )
+    forced = _service(
+        provider,
+        artifact_storage,
+        media_tools,
+        cache_enabled=False,
+    )
+    forced.generate_scene(
+        make_scene("force-cache", target_duration=1.0),
+        job_id="job_force_2",
+        scene_count=1,
+    )
+    assert len(provider.requests) == 2
+
+
+def test_reusing_scene_record_detects_corrupt_stored_video(
+    artifact_storage: ArtifactStorageService,
+    media_tools: FFmpegTools,
+) -> None:
+    provider = FakeProvider(media_tools, clip_duration=1.0)
+    service = _service(provider, artifact_storage, media_tools)
+    scene = service.generate_scene(
+        make_scene("reuse-corrupt", target_duration=1.0),
+        job_id="job_reuse_corrupt",
+        scene_count=1,
+    )
+    assert scene.media.video is not None
+    artifact_storage.storage.put_bytes(b"corrupt", scene.media.video.artifact_key)
+
+    with pytest.raises(SceneGenerationError, match="corrupt"):
+        service.generate_scene(scene, job_id="job_reuse_corrupt", scene_count=1)
+
+
+def test_scene_cache_invalidates_when_provider_configuration_changes(
+    artifact_storage: ArtifactStorageService,
+    media_tools: FFmpegTools,
+) -> None:
+    first_provider = FakeProvider(media_tools, clip_duration=1.0, width=320, height=180)
+    first = _service(
+        first_provider,
+        artifact_storage,
+        media_tools,
+        cache_enabled=True,
+    )
+    first.generate_scene(
+        make_scene("config-cache", target_duration=1.0),
+        job_id="job_config_1",
+        scene_count=1,
+    )
+
+    second_provider = FakeProvider(media_tools, clip_duration=1.0, width=640, height=360)
+    second = _service(
+        second_provider,
+        artifact_storage,
+        media_tools,
+        cache_enabled=True,
+    )
+    second.generate_scene(
+        make_scene("config-cache", target_duration=1.0),
+        job_id="job_config_2",
+        scene_count=1,
+    )
+    assert len(first_provider.requests) == 1
+    assert len(second_provider.requests) == 1

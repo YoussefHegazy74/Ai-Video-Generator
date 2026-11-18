@@ -68,6 +68,14 @@ failures print the sanitized provider message, status/reason, and invalid field
 when reported. Exit code `0` on a valid response, `1` on configuration, provider,
 or format failure. This command is never part of the automated test suite.
 
+## Scene cache and `--force-rebuild`
+
+Deterministic runs verify and reuse completed scene clips in
+`artifacts/cache/scenes/`. Cache keys include scene content, narration, visual
+plan, duration, provider/renderer settings, and narrator configuration. Corrupt
+entries are ignored. Pass `--force-rebuild` to `run_pipeline.py`,
+`run_lesson_pipeline.py`, or `run_pdf_to_video.py` to bypass the cache.
+
 ## `run_pdf_to_video.py`
 
 Runs the complete PDF→LessonPlan→MP4 workflow: extraction, source excerpts,

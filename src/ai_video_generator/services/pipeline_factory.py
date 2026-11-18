@@ -172,6 +172,7 @@ def build_runtime_pipeline(
     progress_callback: JobProgressCallback | None = None,
     cancellation_check: CancellationCheck | None = None,
     sleep: Callable[[float], None] = time.sleep,
+    scene_cache_enabled: bool | None = None,
 ) -> RuntimePipelineComponents:
     """Construct storage, provider, generation, validation, and assembly."""
     media_tools = FFmpegTools(
@@ -187,6 +188,11 @@ def build_runtime_pipeline(
     )
     active_provider = provider or build_provider(settings, media_tools)
 
+    effective_scene_cache = (
+        settings.provider.id == "deterministic_whiteboard"
+        if scene_cache_enabled is None
+        else scene_cache_enabled
+    )
     generation_service = SceneGenerationService(
         active_provider,
         artifact_storage,
@@ -198,6 +204,7 @@ def build_runtime_pipeline(
         backoff_jitter_seconds=settings.generation.backoff_jitter_seconds,
         sync_tolerance_seconds=settings.generation.sync_tolerance_seconds,
         sleep=sleep,
+        cache_enabled=effective_scene_cache,
     )
     validator = SceneValidator(
         media_tools,

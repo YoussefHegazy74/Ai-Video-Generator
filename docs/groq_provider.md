@@ -122,7 +122,7 @@ and schema size. API keys and prompt/document content are never included.
 
 ## Tests
 
-- `python -m pytest -q`: **453 passed** (21 Groq adapter/agent tests plus
+- `python -m pytest -q`: **463 passed** (21 Groq adapter/agent tests plus
   provider-selection and renderer regressions).
 - Groq unit tests mock the SDK at the network boundary; no paid or network call
   is made by the suite.

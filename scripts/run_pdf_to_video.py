@@ -183,6 +183,11 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
         default=None,
         help="Cancellation flag file; creating it requests a cooperative stop",
     )
+    parser.add_argument(
+        "--force-rebuild",
+        action="store_true",
+        help="Ignore verified scene clips in the cross-job render cache",
+    )
     args = parser.parse_args(argv)
     if args.reuse_planning and args.dry_run:
         parser.error("--reuse-planning cannot be combined with --dry-run")
@@ -268,6 +273,7 @@ def main(argv: list[str] | None = None) -> int:
             progress_callback=progress_callback,
             cancellation_check=cancellation_check,
             sleep=time.sleep,
+            scene_cache_enabled=(False if args.force_rebuild else None),
         )
         job_id = (
             None

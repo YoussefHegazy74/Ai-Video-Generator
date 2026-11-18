@@ -103,6 +103,7 @@ class ArtifactKind(str, Enum):
     ASSEMBLY_MANIFEST = "assembly_manifest"
     JOB_MANIFEST = "job_manifest"
     LOG = "log"
+    SCENE_CACHE = "scene_cache"
 
 
 class TransitionStyle(str, Enum):

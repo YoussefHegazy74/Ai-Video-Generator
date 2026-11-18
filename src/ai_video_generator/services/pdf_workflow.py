@@ -275,6 +275,7 @@ class PDFWorkflow:
         progress_callback: Callable[..., None] | None = None,
         cancellation_check: Callable[[], bool] | None = None,
         sleep: Callable[[float], None] = time.sleep,
+        scene_cache_enabled: bool | None = None,
     ) -> None:
         self.request = request
         self.settings = settings
@@ -286,6 +287,7 @@ class PDFWorkflow:
         self._progress_callback = progress_callback
         self._cancellation_check = cancellation_check
         self._sleep = sleep
+        self._scene_cache_enabled = scene_cache_enabled
         self._ingested: IngestedPDF | None = None
         self._planner_request: LessonPlannerRequest | None = None
         self._lesson_result: LessonPlanningResult | None = None
@@ -827,6 +829,7 @@ class PDFWorkflow:
                 progress_callback=self._progress_callback,
                 cancellation_check=self._cancellation_check,
                 sleep=self._sleep,
+                scene_cache_enabled=self._scene_cache_enabled,
             )
             components.media_tools.ensure_available()
             job = components.orchestrator.run(scene_set, job_id=job_id)

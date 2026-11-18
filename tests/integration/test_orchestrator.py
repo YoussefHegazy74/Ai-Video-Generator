@@ -49,6 +49,7 @@ def _orchestrator(
     *,
     max_validation_attempts: int = 2,
     cancellation_check=None,
+    cache_enabled: bool = False,
 ) -> WorkflowOrchestrator:
     generation = SceneGenerationService(
         provider,
@@ -61,6 +62,7 @@ def _orchestrator(
         backoff_jitter_seconds=0.0,
         sync_tolerance_seconds=0.35,
         sleep=lambda _: None,
+        cache_enabled=cache_enabled,
     )
     validation = SceneValidationAgent(
         SceneValidator(media_tools, artifact_storage, policy=policy),
@@ -210,3 +212,104 @@ def test_orchestrator_honors_cancellation_before_generation(
     assert job.status == JobStatus.CANCELLED
     assert provider.requests == []
     assert scene_set.ordered_scenes[0].status == SceneStatus.PENDING
+
+
+def test_orchestrator_reuses_verified_scene_cache_when_lesson_grows(
+    artifact_storage: ArtifactStorageService,
+    media_tools: FFmpegTools,
+    validation_policy: ValidationPolicy,
+) -> None:
+    provider = FakeProvider(media_tools, clip_duration=1.0)
+    orchestrator = _orchestrator(
+        provider,
+        artifact_storage,
+        media_tools,
+        validation_policy,
+        cache_enabled=True,
+    )
+    first_scenes = [
+        make_scene(f"scene-{index}", scene_index=index, target_duration=1.0)
+        for index in range(3)
+    ]
+    first_job = orchestrator.run(
+        make_scene_set(first_scenes), job_id="orch_cache_first"
+    )
+    assert first_job.status == JobStatus.COMPLETED
+    assert len(provider.requests) == 3
+
+    expanded_scenes = [
+        make_scene(f"scene-{index}", scene_index=index, target_duration=1.0)
+        for index in range(5)
+    ]
+    expanded_job = orchestrator.run(
+        make_scene_set(expanded_scenes), job_id="orch_cache_expanded"
+    )
+
+    assert expanded_job.status == JobStatus.COMPLETED
+    assert len(provider.requests) == 5
+    assert expanded_job.completed_scenes == 5
+    assert expanded_job.final_video_key is not None
+    manifest = artifact_storage.read_json(
+        expanded_job.assembly_manifest_key
+    )
+    assert manifest["scene_order"] == [
+        "scene-0",
+        "scene-1",
+        "scene-2",
+        "scene-3",
+        "scene-4",
+    ]
+
+
+def test_orchestrator_resumes_after_partial_scene_failure_using_cache(
+    artifact_storage: ArtifactStorageService,
+    media_tools: FFmpegTools,
+    validation_policy: ValidationPolicy,
+) -> None:
+    from ai_video_generator.core.exceptions import ProviderError
+
+    failed_provider = FakeProvider(
+        media_tools,
+        clip_duration=1.0,
+        failure_plan={2: ProviderError("scene two failed", provider="fake_provider", retryable=False)},
+    )
+    failed_orchestrator = _orchestrator(
+        failed_provider,
+        artifact_storage,
+        media_tools,
+        validation_policy,
+        cache_enabled=True,
+    )
+    failed_job = failed_orchestrator.run(
+        make_scene_set(
+            [
+                make_scene("resume-1", scene_index=0, target_duration=1.0),
+                make_scene("resume-2", scene_index=1, target_duration=1.0),
+            ]
+        ),
+        job_id="orch_partial_fail",
+    )
+    assert failed_job.status == JobStatus.FAILED
+
+    resumed_provider = FakeProvider(media_tools, clip_duration=1.0)
+    resumed_orchestrator = _orchestrator(
+        resumed_provider,
+        artifact_storage,
+        media_tools,
+        validation_policy,
+        cache_enabled=True,
+    )
+    resumed_job = resumed_orchestrator.run(
+        make_scene_set(
+            [
+                make_scene("resume-1", scene_index=0, target_duration=1.0),
+                make_scene("resume-2", scene_index=1, target_duration=1.0),
+            ]
+        ),
+        job_id="orch_partial_resume",
+    )
+
+    assert resumed_job.status == JobStatus.COMPLETED
+    assert len(resumed_provider.requests) == 1
+    assert resumed_provider.requests[0].scene.scene_id == "resume-2"
+    assert resumed_job.completed_scenes == 2

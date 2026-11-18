@@ -154,7 +154,7 @@ New/expanded deterministic fixtures cover:
 Test results:
 
 ```text
-python -m pytest -q                 454 passed in 16.30s
+python -m pytest -q                 463 passed in 26.99s
 python -m compileall -q ...         passed
 import walk                         passed (126 modules)
 pyflakes                            passed
