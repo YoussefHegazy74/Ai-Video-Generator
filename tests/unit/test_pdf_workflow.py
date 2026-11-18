@@ -9,8 +9,12 @@ from pathlib import Path
 
 import pytest
 
+from PIL import Image, ImageDraw
+from pypdf import PdfReader, PdfWriter
+
 from ai_video_generator.agents.scene_planning.llm import LLMRequest, LLMResponse
 from ai_video_generator.core.settings import load_settings
+from ai_video_generator.ingestion.figure_usage import FigureUsageDecision
 from ai_video_generator.models.source import PageRange
 from ai_video_generator.services.pdf_workflow import (
     PDFWorkflow,
@@ -506,3 +510,93 @@ def test_pdf_cli_planning_only_and_verified_reuse(tmp_path, monkeypatch, capsys)
     assert reused["reused_lesson_plan"] is True
     assert reused["reused_planning"] is True
     assert no_llm.requests == []
+
+
+def _pdf_with_figure(path: Path) -> Path:
+    """Merge a real raster figure into the first page of the text fixture."""
+    image_path = path.parent / "figure.png"
+    image = Image.new("RGB", (280, 360), (214, 92, 48))
+    draw = ImageDraw.Draw(image)
+    draw.ellipse((50, 80, 230, 260), fill=(247, 241, 227))
+    image.save(image_path)
+    image_pdf = path.parent / "figure-page.pdf"
+    image.save(image_pdf, "PDF")
+
+    base = PdfReader(str(FIXTURE))
+    overlay = PdfReader(str(image_pdf)).pages[0]
+    first = base.pages[0]
+    first.merge_page(overlay)
+    writer = PdfWriter()
+    writer.add_page(first)
+    for page in base.pages[1:]:
+        writer.add_page(page)
+    writer.write(str(path))
+    return path
+
+
+def test_pdf_workflow_attaches_only_reviewed_source_figures(tmp_path):
+    pdf_path = _pdf_with_figure(tmp_path / "figured.pdf")
+    output = tmp_path / "workflow"
+    llm = FakeWorkflowLLM(_planner_payload(), *_planning_responses())
+    request = _request(
+        pdf_path=pdf_path,
+        figure_decisions=(
+            FigureUsageDecision(
+                figure_id="fig-p1-1",
+                usage="source_with_explanation",
+                layout="auto",
+                reviewed=True,
+                reason="Reviewed the probable association against the lesson section.",
+            ),
+        ),
+    )
+    workflow = PDFWorkflow(
+        request, _settings(tmp_path), output, llm_client=llm
+    )
+
+    result = workflow.run(planning_only=True)
+
+    ingestion = json.loads((output / "ingestion.json").read_text())
+    assert ingestion["figures"][0]["figure_id"] == "fig-p1-1"
+    scene_figures = result.scenes[0]["source_figures"]
+    assert len(scene_figures) == 1
+    figure = scene_figures[0]
+    assert figure["figure_id"] == "fig-p1-1"
+    assert figure["page_number"] == 1
+    assert figure["association_confidence"] == "probable"
+    assert figure["reviewed"] is True
+    assert figure["layout"] == "side_by_side"
+    assert figure["source_pdf_sha256"] == ingestion["source"]["sha256"]
+    assert figure["figure_sha256"] == ingestion["figures"][0]["sha256"]
+    assert len(figure["source_pdf_sha256"]) == 64
+
+    decisions = json.loads(
+        (output / "figures" / "figure_decisions.json").read_text()
+    )
+    assert decisions["decisions"][0]["reviewed"] is True
+    associations = json.loads(
+        (output / "figures" / "figure_associations.json").read_text()
+    )
+    assert associations["source_pdf_sha256"] == ingestion["source"]["sha256"]
+    assert associations["associations"][0]["figure_sha256"] == (
+        ingestion["figures"][0]["sha256"]
+    )
+
+
+def test_pdf_workflow_does_not_render_unreviewed_probable_figures(tmp_path):
+    pdf_path = _pdf_with_figure(tmp_path / "figured.pdf")
+    output = tmp_path / "workflow"
+    llm = FakeWorkflowLLM(_planner_payload(), *_planning_responses())
+    result = PDFWorkflow(
+        _request(pdf_path=pdf_path),
+        _settings(tmp_path),
+        output,
+        llm_client=llm,
+    ).run(planning_only=True)
+
+    assert result.scenes[0]["source_figures"] == []
+    decisions = json.loads(
+        (output / "figures" / "figure_decisions.json").read_text()
+    )
+    assert decisions["decisions"][0]["usage"] == "preserve_for_review"
+    assert decisions["decisions"][0]["reviewed"] is False

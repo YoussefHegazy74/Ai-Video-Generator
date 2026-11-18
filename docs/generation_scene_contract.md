@@ -44,6 +44,25 @@ A valid `SceneSpec` requires:
 
 `SourceReference` page numbers are positive and unique.
 
+## Source figures
+
+`VisualSpec.source_figures` is an optional list (maximum one per scene) of
+`SourceFigureSpec` values. A rendered figure carries:
+
+- `figure_id`, `page_number`, source PDF SHA-256, figure SHA-256, and relative
+  `artifact_key`;
+- caption, extraction method, source/visual origin, association confidence,
+  section/source excerpt, review flag, and decision reason;
+- `usage` (`source_only` or `source_with_explanation`), `layout`
+  (`full_width`, `source_with_caption`, `side_by_side`, `highlight`), and an
+  optional reviewed `highlight_box`.
+
+A probable or unmapped figure is rejected by the contract unless `reviewed` is
+true. A highlight layout without reliable coordinates is rejected rather than
+fabricated. Scenes without figures serialize exactly as before; old scene plans
+remain valid because the field defaults to an empty list. The renderer resolves
+`artifact_key` only under the job's source root and verifies its SHA-256.
+
 ## Requested versus measured truth
 
 `SceneSpec.target_duration_seconds` and

@@ -54,6 +54,7 @@ class GenerationRequest(BaseModel):
     selected_duration_seconds: float = Field(gt=0)
     scene_count: int = Field(ge=1)
     output_dir: Path
+    source_root: Path | None = None
     timeout_seconds: float = Field(gt=0)
     idempotency_key: str
 

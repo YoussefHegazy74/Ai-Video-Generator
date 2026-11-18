@@ -232,6 +232,103 @@ class HighlightSpec(BaseModel):
         return self
 
 
+class FigureBox(BaseModel):
+    """Normalized rectangle inside a source figure or the video frame."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    x: float = Field(ge=0.0, le=1.0)
+    y: float = Field(ge=0.0, le=1.0)
+    width: float = Field(gt=0.0, le=1.0)
+    height: float = Field(gt=0.0, le=1.0)
+
+    @model_validator(mode="after")
+    def _inside_unit_square(self) -> Self:
+        if self.x + self.width > 1.000001:
+            raise ValueError("figure box x + width must not exceed 1.0")
+        if self.y + self.height > 1.000001:
+            raise ValueError("figure box y + height must not exceed 1.0")
+        return self
+
+
+class SourceFigureSpec(BaseModel):
+    """A grounded original/extracted PDF figure permitted to appear on screen.
+
+    This contract deliberately distinguishes the extracted source image from an
+    AI interpretation or a generated whiteboard diagram. The ``artifact_key`` is
+    resolved relative to the workflow's ``figures`` root by the renderer, never
+    treated as an absolute path.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    figure_id: str = Field(min_length=1, max_length=64)
+    page_number: int = Field(ge=1)
+    source_pdf_sha256: str
+    figure_sha256: str
+    artifact_key: str
+    mime_type: str = Field(pattern=r"^image/(png|jpeg|gif)$")
+    width: int | None = Field(default=None, gt=0)
+    height: int | None = Field(default=None, gt=0)
+    caption: str | None = Field(default=None, max_length=1_000)
+    bounding_box: FigureBox | None = None
+    extraction_method: str = Field(default="pdf_embedded_image", min_length=1, max_length=80)
+    source_origin: Literal["pdf_embedded_figure", "pdf_page_crop"] = "pdf_embedded_figure"
+    visual_origin: Literal["original_source_figure", "extracted_image"] = "extracted_image"
+    ai_interpretation: bool = False
+    generated_whiteboard_diagram: Literal[False] = False
+    association_confidence: Literal["confirmed", "probable", "unmapped"]
+    association_source: str | None = Field(default=None, max_length=500)
+    source_excerpt: str | None = Field(default=None, max_length=2_000)
+    usage: Literal["source_only", "source_with_explanation"]
+    layout: Literal["full_width", "source_with_caption", "side_by_side", "highlight"]
+    highlight_box: FigureBox | None = None
+    reviewed: bool = False
+    decision_reason: str = Field(default="", max_length=600)
+
+    @field_validator("figure_id")
+    @classmethod
+    def _valid_figure_id(cls, value: str) -> str:
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", value):
+            raise ValueError("figure_id must be a safe 1-64 character identifier")
+        return value
+
+    @field_validator("artifact_key")
+    @classmethod
+    def _valid_artifact_key(cls, value: str) -> str:
+        return normalize_artifact_key(value)
+
+    @field_validator("source_pdf_sha256", "figure_sha256")
+    @classmethod
+    def _valid_figure_hash(cls, value: str) -> str:
+        value = value.lower()
+        if not _SHA256_RE.fullmatch(value):
+            raise ValueError("figure hashes must be SHA-256 hexadecimal digests")
+        return value
+
+    @field_validator("caption", "association_source", "source_excerpt")
+    @classmethod
+    def _clean_optional_text(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        return value or None
+
+    @model_validator(mode="after")
+    def _reviewed_when_uncertain(self) -> Self:
+        if self.association_confidence in {"probable", "unmapped"} and not self.reviewed:
+            raise ValueError(
+                "probable or unmapped source figures require explicit review"
+            )
+        if self.layout == "highlight" and self.highlight_box is None:
+            raise ValueError("highlight layout requires a reliable highlight_box")
+        if self.highlight_box is not None and self.bounding_box is None:
+            # A highlight is a region of the extracted image itself, so no source
+            # page bounding box is required; this branch documents that choice.
+            pass
+        return self
+
+
 class VisualSpec(BaseModel):
     """Whiteboard style and deterministic visual instructions."""
 
@@ -245,6 +342,7 @@ class VisualSpec(BaseModel):
     drawing_steps: list[str] = Field(default_factory=list)
     drawing_actions: list[DrawingActionSpec] = Field(default_factory=list)
     highlight_cues: list[HighlightSpec] = Field(default_factory=list)
+    source_figures: list[SourceFigureSpec] = Field(default_factory=list)
     show_scene_title: bool = True
     allow_presenter: Literal[False] = False
 
@@ -258,6 +356,13 @@ class VisualSpec(BaseModel):
                 raise ValueError(
                     "highlight target_action_id must reference a drawing action"
                 )
+        figure_ids = [figure.figure_id for figure in self.source_figures]
+        if len(figure_ids) != len(set(figure_ids)):
+            raise ValueError("source figure IDs must be unique within a scene")
+        if len(self.source_figures) > 1:
+            raise ValueError(
+                "a scene may render at most one source figure to protect layout"
+            )
         return self
 
     @field_validator("whiteboard_style", "instructions", "drawing_steps")
@@ -611,9 +716,21 @@ class SceneSpec(BaseModel):
 
     @property
     def expected_visible_texts(self) -> list[str]:
-        texts = [element.text for element in self.visual.text_elements]
+        texts = (
+            [element.text for element in self.visual.text_elements]
+            if not any(
+                figure.layout != "side_by_side"
+                for figure in self.visual.source_figures
+            )
+            else []
+        )
         if self.visual.show_scene_title:
             texts.insert(0, self.title)
+        texts.extend(
+            figure.caption
+            for figure in self.visual.source_figures
+            if figure.caption
+        )
         return texts
 
     @property
@@ -665,6 +782,7 @@ class SceneSet(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     schema_version: Literal["1.0"] = SCENE_SCHEMA_VERSION
+    owner_id: str | None = None
     project_id: str | None = None
     course_title: str | None = None
     expected_style: str | None = None
@@ -679,6 +797,15 @@ class SceneSet(BaseModel):
             return None
         value = value.strip()
         return value or None
+
+    @field_validator("owner_id")
+    @classmethod
+    def _valid_owner(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", value):
+            raise ValueError("owner_id must be a safe 1-64 character identifier")
+        return value
 
     @model_validator(mode="after")
     def _unique_and_ordered(self) -> Self:

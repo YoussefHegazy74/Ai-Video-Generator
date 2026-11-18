@@ -28,6 +28,9 @@ class PdfFigure:
     sha256: str
     width: int | None = None
     height: int | None = None
+    # Normalized (x, y, width, height) on the source page when a reliable
+    # extractor can supply it. Never synthesized from guessed geometry.
+    bounding_box: tuple[float, float, float, float] | None = None
 
     @property
     def size_bytes(self) -> int:
@@ -44,6 +47,7 @@ class PdfFigure:
             "size_bytes": self.size_bytes,
             "width": self.width,
             "height": self.height,
+            "bounding_box": list(self.bounding_box) if self.bounding_box else None,
             "source": "pdf_embedded_figure",
         }
 

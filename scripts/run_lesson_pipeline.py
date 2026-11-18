@@ -113,6 +113,11 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     )
     parser.add_argument("--job-id", default=None, help="Optional job identifier")
     parser.add_argument(
+        "--owner-id",
+        default="local",
+        help="Immutable owner identifier persisted in job manifests",
+    )
+    parser.add_argument(
         "--provider",
         choices=["deterministic_whiteboard", "gemini_omni"],
         default=None,
@@ -249,8 +254,14 @@ def main(argv: list[str] | None = None) -> int:
             cancellation_check=cancellation_check,
             sleep=time.sleep,
             scene_cache_enabled=(False if args.force_rebuild else None),
+            source_root=(
+                settings.storage_root / "jobs" / args.job_id
+                if args.job_id
+                else None
+            ),
         )
         components.media_tools.ensure_available()
+        scene_set.owner_id = args.owner_id
         job = components.orchestrator.run(scene_set, job_id=args.job_id)
         summary = build_summary(job, scene_set, components.storage)
         summary["lesson_id"] = lesson_plan.lesson_id

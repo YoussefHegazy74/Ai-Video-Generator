@@ -101,6 +101,8 @@ def create_backup(
     job_id: str,
     web_job_id: str | None = None,
     include_source_upload: bool = True,
+    include_workflow: bool = True,
+    owner_id: str | None = None,
 ) -> dict[str, Any]:
     root = Path(storage_root).expanduser().resolve()
     destination = Path(backup_dir).expanduser().resolve()
@@ -119,6 +121,9 @@ def create_backup(
         record_path = root / "web" / "jobs" / f"{web_job_id}.json"
         if record_path.is_file():
             web_record = json.loads(record_path.read_text(encoding="utf-8"))
+            record_owner = str(web_record.get("owner_id") or "local")
+            if owner_id is not None and record_owner != owner_id:
+                raise BackupError("job does not belong to this owner")
             sources.append(
                 (
                     record_path,
@@ -135,6 +140,23 @@ def create_backup(
                             _safe_relative(Path("uploads") / "web" / upload_path.name),
                         )
                     )
+            if include_workflow and web_record.get("workflow_dir"):
+                workflow_dir = Path(str(web_record["workflow_dir"])).resolve()
+                try:
+                    workflow_relative = workflow_dir.relative_to(root)
+                except ValueError:
+                    workflow_relative = None
+                if workflow_relative is not None and workflow_dir.is_dir():
+                    for path in workflow_dir.rglob("*"):
+                        if path.is_file():
+                            sources.append(
+                                (
+                                    path,
+                                    _safe_relative(
+                                        workflow_relative / path.relative_to(workflow_dir)
+                                    ),
+                                )
+                            )
     entries = []
     for source, relative in sources:
         target = destination / relative
@@ -147,14 +169,18 @@ def create_backup(
                 "sha256": _sha256(target),
             }
         )
+    manifest_owner = owner_id
+    if web_record is not None:
+        manifest_owner = str(web_record.get("owner_id") or "local")
     manifest = {
         "schema_version": BACKUP_SCHEMA_VERSION,
         "created_at": datetime.now(timezone.utc).isoformat(),
         "job_id": job_id,
         "web_job_id": web_job_id,
+        "owner_id": manifest_owner or "local",
         "entries": entries,
         "notes": [
-            "Backup contains only the selected job, optional web record, and optional source upload.",
+            "Backup contains only the selected job, optional web record, optional source upload, and optional PDF workflow review artifacts.",
             "Environment files and credentials are never included.",
         ],
     }
@@ -168,6 +194,7 @@ def restore_backup(
     target_storage_root: Path | str,
     dry_run: bool = True,
     overwrite: bool = False,
+    owner_id: str | None = None,
 ) -> dict[str, Any]:
     source = Path(backup_dir).expanduser().resolve()
     target = Path(target_storage_root).expanduser().resolve()
@@ -180,6 +207,24 @@ def restore_backup(
             f"unsafe={list(verification.unsafe)}"
         )
     manifest = json.loads((source / MANIFEST_NAME).read_text(encoding="utf-8"))
+    manifest_owner = str(manifest.get("owner_id") or "local")
+    if owner_id is not None and manifest_owner != owner_id:
+        raise BackupError("backup does not belong to this owner")
+    # Restore must never overwrite a web record owned by another account, even
+    # when overwrite=True was requested for ordinary file conflicts.
+    web_job_id = manifest.get("web_job_id")
+    if web_job_id:
+        existing_path = target / "web" / "jobs" / f"{web_job_id}.json"
+        if existing_path.is_file():
+            try:
+                existing = json.loads(existing_path.read_text(encoding="utf-8"))
+            except Exception:
+                existing = {}
+            existing_owner = str(existing.get("owner_id") or "local")
+            if existing_owner != manifest_owner:
+                raise BackupError(
+                    "restore would overwrite a job owned by another user"
+                )
     conflicts = [
         entry["path"]
         for entry in manifest.get("entries") or []

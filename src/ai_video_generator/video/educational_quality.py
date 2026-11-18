@@ -33,6 +33,221 @@ def _check(name: str, status: str, message: str) -> QualityCheck:
     return QualityCheck(name, status, message)
 
 
+def _source_figure_dimensions(
+    *, workflow: Path | None, job_dir: Path | None
+) -> tuple[tuple[QualityCheck, ...], dict[str, Any]]:
+    checks: list[QualityCheck] = []
+    coverage: dict[str, Any] = {}
+    if workflow is None:
+        return (), {}
+    decisions_payload = _load(workflow / "figures" / "figure_decisions.json")
+    associations_payload = _load(workflow / "figures" / "figure_associations.json")
+    if not isinstance(decisions_payload, dict) and not isinstance(
+        associations_payload, dict
+    ):
+        return (), {}
+    associations = (
+        associations_payload.get("associations") or []
+        if isinstance(associations_payload, dict)
+        else []
+    )
+    decisions = (
+        decisions_payload.get("decisions") or []
+        if isinstance(decisions_payload, dict)
+        else []
+    )
+    decision_by_id = {
+        str(item.get("figure_id")): item
+        for item in decisions
+        if isinstance(item, dict)
+    }
+    provenance_failures = [
+        str(item.get("figure_id"))
+        for item in associations
+        if not item.get("page_number") or not item.get("figure_sha256")
+    ]
+    if provenance_failures:
+        checks.append(
+            _check(
+                "figure.provenance",
+                "fail",
+                "figure(s) missing page or content hash: "
+                + ", ".join(provenance_failures),
+            )
+        )
+        coverage["source_figure_provenance"] = "fail"
+    elif associations:
+        checks.append(
+            _check(
+                "figure.provenance",
+                "pass",
+                f"{len(associations)} figure association(s) retain page and hash "
+                "provenance",
+            )
+        )
+        coverage["source_figure_provenance"] = "pass"
+
+    uncertain = [
+        str(item.get("figure_id"))
+        for item in associations
+        if item.get("status") in {"probable", "unmapped"}
+    ]
+    checks.append(
+        _check(
+            "figure.association",
+            "pass" if not uncertain else "warning",
+            "all figure associations are confirmed"
+            if not uncertain
+            else "figure(s) require review: " + ", ".join(uncertain),
+        )
+    )
+    coverage["figure_association"] = "pass" if not uncertain else "warning"
+
+    missing = [
+        str(item.get("figure_id"))
+        for item in associations
+        if str(item.get("figure_id")) not in decision_by_id
+    ]
+    unjustified = [
+        str(figure_id)
+        for figure_id, decision in decision_by_id.items()
+        if not str(decision.get("reason") or "").strip()
+    ]
+    if missing or unjustified:
+        checks.append(
+            _check(
+                "figure.usage_justification",
+                "fail",
+                "missing figure decisions: "
+                + ", ".join(missing + unjustified),
+            )
+        )
+        coverage["figure_usage_justification"] = "fail"
+    elif associations:
+        checks.append(
+            _check(
+                "figure.usage_justification",
+                "pass",
+                "every figure has an explicit decision and reason",
+            )
+        )
+        coverage["figure_usage_justification"] = "pass"
+
+    if not job_dir:
+        return tuple(checks), coverage
+    scene_set = _load(job_dir / "scene_set.json")
+    scenes = (scene_set or {}).get("scenes") or []
+    rendered: list[tuple[dict[str, Any], dict[str, Any]]] = []
+    for scene in scenes:
+        for figure in (scene.get("visual") or {}).get("source_figures") or []:
+            if isinstance(figure, dict):
+                rendered.append((scene, figure))
+    coverage["figures_rendered"] = len(rendered)
+    integrity_errors: list[str] = []
+    caption_errors: list[str] = []
+    relevance_warnings: list[str] = []
+    for scene, figure in rendered:
+        figure_id = str(figure.get("figure_id") or "?")
+        if figure.get("association_confidence") == "unmapped" and not figure.get(
+            "reviewed"
+        ):
+            integrity_errors.append(f"{figure_id}: unmapped figure rendered")
+        if figure.get("association_confidence") == "probable" and not figure.get(
+            "reviewed"
+        ):
+            integrity_errors.append(f"{figure_id}: probable figure rendered unreviewed")
+        candidate = (workflow / str(figure.get("artifact_key") or "")).resolve()
+        try:
+            candidate.relative_to(workflow.resolve())
+        except ValueError:
+            integrity_errors.append(f"{figure_id}: asset escaped workflow root")
+        else:
+            if not candidate.is_file():
+                integrity_errors.append(f"{figure_id}: asset missing")
+            else:
+                import hashlib
+
+                if hashlib.sha256(candidate.read_bytes()).hexdigest() != figure.get(
+                    "figure_sha256"
+                ):
+                    integrity_errors.append(f"{figure_id}: hash mismatch")
+        if figure.get("layout") == "highlight" and not figure.get("highlight_box"):
+            caption_errors.append(f"{figure_id}: highlight without coordinates")
+        if figure.get("caption") and not figure.get("association_source"):
+            caption_errors.append(f"{figure_id}: caption without section provenance")
+        caption_words = {
+            word.casefold()
+            for word in re.findall(
+                r"[A-Za-z\u0600-\u06FF]{4,}", str(figure.get("caption") or "")
+            )
+        }
+        excerpt_words = {
+            word.casefold()
+            for word in re.findall(
+                r"[A-Za-z\u0600-\u06FF]{4,}", str(figure.get("source_excerpt") or "")
+            )
+        }
+        narration_words = {
+            word.casefold()
+            for word in re.findall(
+                r"[A-Za-z\u0600-\u06FF]{4,}", str(scene.get("narration") or "")
+            )
+        }
+        anchors = caption_words or excerpt_words
+        if anchors and not (anchors & narration_words):
+            relevance_warnings.append(
+                f"{figure_id}: no shared content word with narration"
+            )
+    if integrity_errors:
+        checks.append(_check("figure.rendering_integrity", "fail", "; ".join(integrity_errors)))
+        coverage["figure_rendering_integrity"] = "fail"
+    else:
+        checks.append(
+            _check(
+                "figure.rendering_integrity",
+                "pass",
+                f"{len(rendered)} rendered source figure(s) have verified assets and "
+                "review state",
+            )
+        )
+        coverage["figure_rendering_integrity"] = "pass"
+    if caption_errors:
+        checks.append(
+            _check("figure.caption_layout", "fail", "; ".join(caption_errors))
+        )
+        coverage["figure_caption_layout"] = "fail"
+    else:
+        checks.append(
+            _check(
+                "figure.caption_layout",
+                "pass",
+                "figure captions and layout declarations are coherent",
+            )
+        )
+        coverage["figure_caption_layout"] = "pass"
+    if relevance_warnings:
+        checks.append(
+            _check(
+                "figure.narration_relevance",
+                "warning",
+                "; ".join(relevance_warnings),
+            )
+        )
+        coverage["figure_narration_relevance"] = "warning"
+    else:
+        checks.append(
+            _check(
+                "figure.narration_relevance",
+                "pass",
+                "figure captions/excerpts share vocabulary with narration"
+                if rendered
+                else "no source figures were rendered",
+            )
+        )
+        coverage["figure_narration_relevance"] = "pass"
+    return tuple(checks), coverage
+
+
 def evaluate_educational_quality(
     *,
     workflow_dir: Path | str | None = None,
@@ -233,6 +448,14 @@ def evaluate_educational_quality(
                 )
             )
             coverage["narration"] = "pass"
+
+    # Source-figure dimensions are reported separately, never folded into one
+    # aggregate score. Rendering evidence comes from the persisted scene set.
+    figure_checks, figure_coverage = _source_figure_dimensions(
+        workflow=workflow, job_dir=Path(job_dir) if job_dir else None
+    )
+    checks.extend(figure_checks)
+    coverage.update(figure_coverage)
 
     # Media scene narration lengths, when available.
     if job_dir:

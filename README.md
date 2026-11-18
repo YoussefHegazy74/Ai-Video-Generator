@@ -7,8 +7,9 @@
 > the existing scene planning and local media pipeline. Both the PDF workflow and the authored
 > `LessonPlan` JSON workflow are implemented. A persistent queued worker,
 > owned-process cancellation, job recovery, backup/restore, optional OCR,
-> embedded-figure provenance, and the FastAPI/web studio are implemented.
-> Personalization and multi-user authentication remain incomplete.
+> embedded-figure provenance, real authenticated accounts with enforced job and
+> artifact ownership, source-figure review/rendering, and the FastAPI/web studio
+> are implemented. Personalization agents remain placeholders.
 >
 > The default renderer is a **local deterministic whiteboard renderer**, not an
 > AI video model. Groq (`openai/gpt-oss-120b`) is the default structured-output
@@ -27,8 +28,11 @@ python scripts/run_web_studio.py --host 127.0.0.1 --port 8000
 
 Open `http://127.0.0.1:8000/`. The studio supports PDF upload and inspection, a
 project wizard, real job progress, persistent history, MP4 playback/download,
-quality reports, resume/rebuild, and a cached real-engine demo. See
-[`docs/web_api.md`](docs/web_api.md) for endpoints and security assumptions.
+quality reports, source-figure review, resume/rebuild, and a cached real-engine
+demo. Accounts are optional in local mode; when enabled, registration, login,
+logout, CSRF, session expiry, and per-user project isolation are enforced. See
+[`docs/web_api.md`](docs/web_api.md) and
+[`docs/multi_user_and_source_figure_rendering_report.md`](docs/multi_user_and_source_figure_rendering_report.md).
 
 | Workspace | Results |
 | --- | --- |
@@ -64,12 +68,13 @@ silently replaced, and OCR-derived pages are marked explicitly.
 | Generation service | Implemented: provider capabilities, retries, locks, measured probing | `services/scene_generation_service.py` |
 | Deterministic whiteboard renderer | Implemented: geometry, labels, highlights, Pillow frames, local TTS, FFmpeg mux | `integrations/deterministic_whiteboard_provider.py` |
 | Gemini Omni adapter (optional) | Contract-tested only; no live call; paid; no duration control | `integrations/gemini_omni_provider.py` |
-| Scene validation | Implemented: streams, codecs, duration, audio, black/blank frames, exact-text manifest, semantic diagram/layout checks | `video/audio_video_validation.py`, `whiteboard/diagram_validation.py` |
+| Scene validation | Implemented: streams, codecs, duration, audio, black/blank frames, exact-text manifest, source-figure provenance/layout/caption checks, semantic diagram checks | `video/audio_video_validation.py`, `whiteboard/diagram_validation.py` |
 | Final assembly | Implemented: normalization, title cards, overlays, cuts/fades, FFprobe verification | `video/assembly.py` |
 | Storage | Implemented: atomic local storage, artifact registry, locks, job temp dirs | `storage/`, `services/storage_service.py` |
 | Configuration | Implemented: YAML + `AIVG_*` overrides, typed settings | `core/settings.py`, `config/` |
-| PDF ingestion | Implemented: native text, page ranges, excerpts, headings, empty-page warnings, optional local OCR adapter, embedded figures and grounded associations | `ingestion/` |
-| Web studio + API | Implemented: upload wizard, real progress, persistent history, MP4 playback/download, quality, cancel/resume/rebuild, figure preview, Arabic shell/body UI | `api/`, `web/`, `services/web_jobs.py` |
+| PDF ingestion and figures | Implemented: native text, page ranges, excerpts, headings, empty-page warnings, optional OCR, embedded-figure extraction, grounded associations, reviewed render decisions | `ingestion/`, `video/figure_integration.py` |
+| Web studio + API | Implemented: accounts/login/CSRF, per-user projects, upload wizard, real progress, MP4 playback/download, quality, figure review/render decisions, cancel/resume/rebuild, complete Arabic UI | `api/`, `web/`, `services/auth.py`, `services/web_jobs.py` |
+| Authentication and ownership | Implemented: SQLite accounts, PBKDF2-SHA256, opaque hashed sessions, CSRF, login throttling, owner-scoped jobs/uploads/artifacts, legacy migration | `services/auth.py`, `services/ownership_migration.py`, `api/app.py` |
 | Persistent worker | Implemented: FIFO queue, concurrency limit, restart recovery, owned-process cancellation, duplicate protection | `services/web_jobs.py` |
 | Job recovery | Implemented: persisted job/scene validation, corrupt-media reset, validated-scene reuse, assembly continuation | `services/job_recovery.py` |
 | Backup/restore | Implemented: SHA manifest, verification, dry-run restore, conflict checks | `services/backup.py` |
@@ -78,8 +83,8 @@ silently replaced, and OCR-derived pages are marked explicitly.
 | PDF → MP4 workflow | Implemented: ingestion, planning cache/reuse, existing pipeline, quality report | `services/pdf_workflow.py`, `scripts/run_pdf_to_video.py` |
 | Personalization agents | Not implemented (placeholders) | `agents/personalization/` |
 | Live LLM provider adapters | Groq live-verified; Gemini implemented but not live-verified here | `integrations/groq_llm_client.py`, `integrations/gemini_llm_client.py` |
-| HTTP API | Not implemented (placeholder routes/schemas) | `api/` |
-| Distributed workers / database | Not implemented | — |
+| HTTP API | Implemented in `api/app.py`; see `docs/web_api.md` | `api/` |
+| Distributed workers / database | Not implemented (local SQLite auth store only) | — |
 
 ## Integrated pipeline
 
@@ -152,6 +157,41 @@ python scripts/check_environment.py
 The scripts also insert `src/` on `sys.path`, so a source checkout works without
 installation. Use `python -m pytest` when `pytest` is not on `PATH`.
 
+## Accounts, ownership, and source figures
+
+Local single-user mode remains the default: no credentials are required and
+legacy records without an owner resolve to `"local"`. To enable real accounts:
+
+```bash
+AIVG_WEB_AUTH_MODE=accounts \
+AIVG_WEB_REGISTRATION_ENABLED=false \
+python scripts/run_web_studio.py --host 127.0.0.1 --port 8000
+
+# Create accounts while public registration is disabled
+python scripts/create_user.py --email teacher@example.org
+```
+
+Passwords use PBKDF2-HMAC-SHA256 with per-user salts; sessions are opaque tokens
+hashed at rest, expire by default after 12 hours, and use CSRF double-submit
+cookies. Every job, upload, video, log, figure, quality report, and control is
+owner-scoped on the server. Another user's identifiers return a generic 404.
+
+Legacy single-user data can be assigned safely with a dry run first:
+
+```bash
+python scripts/migrate_ownership.py --owner local
+python scripts/migrate_ownership.py --owner local --apply
+```
+
+Embedded PDF figures are extracted with page/figure hashes and associated to
+lesson sections. Confirmed associations may render automatically; probable and
+unmapped associations are preserved for review and are not rendered until a user
+approves them. A scene can render the original source figure with a caption,
+full-width, side-by-side with generated whiteboard explanation, or with a
+reviewed highlight region. See
+`docs/multi_user_and_source_figure_rendering_report.md` for the architecture,
+validation checks, quality dimensions, and migration details.
+
 ## Configuration
 
 Precedence, lowest to highest:
@@ -200,6 +240,12 @@ python scripts/run_pdf_to_video.py --pdf examples/mini_lesson.pdf --pages 1-2 \
 # Reuse a matching cached LessonPlan and planning artifacts (no LLM calls)
 python scripts/run_pdf_to_video.py --pdf examples/mini_lesson.pdf --pages 1-2 \
   --duration 30 --max-scenes 2 --job-id pdf-demo-r2 --reuse-planning
+
+# Apply reviewed source-figure decisions
+export AIVG_WEB_AUTH_MODE=accounts
+python scripts/run_pdf_to_video.py --pdf examples/mini_lesson.pdf --pages 1-2 \
+  --duration 30 --max-scenes 2 --owner-id usr_example \
+  --figure-decisions artifacts/pdf_runs/pdf-demo/figures/figure_decisions.json
 ```
 
 `--output-dir` controls the workflow cache (`ingestion.json`, `lesson_plan.json`,

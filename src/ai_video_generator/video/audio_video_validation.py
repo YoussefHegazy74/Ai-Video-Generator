@@ -23,6 +23,7 @@ from ai_video_generator.core.constants import (
     TextRenderMode,
 )
 from ai_video_generator.core.exceptions import MediaProbeError, StorageError
+from ai_video_generator.utils.paths import resolve_within
 from ai_video_generator.video.media_probe import (
     FFmpegTools,
     MediaInfo,
@@ -208,16 +209,44 @@ def _normalize_texts(values: list[str]) -> list[str]:
     return [" ".join(value.split()) for value in values]
 
 
+def _valid_rect(value: Any) -> bool:
+    if not isinstance(value, (list, tuple)) or len(value) != 4:
+        return False
+    try:
+        left, top, right, bottom = (float(item) for item in value)
+    except (TypeError, ValueError):
+        return False
+    return (
+        0.0 <= left < right <= 1.000001
+        and 0.0 <= top < bottom <= 1.000001
+    )
+
+
+def _rect_contains(outer: Any, inner: Any) -> bool:
+    if not _valid_rect(outer) or not _valid_rect(inner):
+        return False
+    return (
+        float(outer[0]) - 0.000001 <= float(inner[0])
+        and float(outer[1]) - 0.000001 <= float(inner[1])
+        and float(inner[2]) <= float(outer[2]) + 0.000001
+        and float(inner[3]) <= float(outer[3]) + 0.000001
+    )
+
+
 class SceneValidator:
     def __init__(
         self,
         media_tools: FFmpegTools,
         storage: ValidationStorage,
         policy: ValidationPolicy | None = None,
+        source_root: Path | str | None = None,
     ) -> None:
         self.media_tools = media_tools
         self.storage = storage
         self.policy = policy or ValidationPolicy()
+        self.source_root = (
+            Path(source_root).expanduser().resolve() if source_root else None
+        )
 
     def validate(
         self,
@@ -229,6 +258,7 @@ class SceneValidator:
     ) -> ValidationReport:
         checks = _Checks()
         self._structural_checks(checks, scene, scene_ids, total_scenes)
+        self._figure_contract_checks(checks, scene)
 
         video_info: MediaInfo | None = None
         audio_info: MediaInfo | None = None
@@ -305,6 +335,7 @@ class SceneValidator:
             self._duration_checks(checks, scene, video_info)
             self._visual_checks(checks, scene, video_info, video_path)
             self._text_checks(checks, scene)
+            self._figure_manifest_checks(checks, scene)
             self._style_checks(checks, scene, expected_style)
             self._safety_checks(checks, scene, video_info, video_path)
 
@@ -1061,6 +1092,291 @@ class SceneValidator:
                 expected=expected,
                 observed=actual,
             )
+
+    def _figure_contract_checks(self, checks: _Checks, scene: SceneSpec) -> None:
+        figures = scene.visual.source_figures
+        if not figures:
+            checks.pass_(
+                "figure.reference",
+                "source_figure",
+                "Scene does not reference a source figure.",
+            )
+            return
+        for figure in figures:
+            problems: list[str] = []
+            if not figure.source_pdf_sha256:
+                problems.append("missing source PDF hash")
+            if not figure.figure_sha256:
+                problems.append("missing figure hash")
+            if not figure.page_number:
+                problems.append("missing page number")
+            if not figure.extraction_method:
+                problems.append("missing extraction method")
+            if figure.association_confidence in {"probable", "unmapped"} and not figure.reviewed:
+                problems.append("uncertain association is not reviewed")
+            if problems:
+                checks.fail(
+                    "figure.contract",
+                    "source_figure",
+                    "Source figure provenance is incomplete or unauthorized: "
+                    + "; ".join(problems),
+                    observed=figure.figure_id,
+                )
+            else:
+                checks.pass_(
+                    "figure.contract",
+                    "source_figure",
+                    "Source figure provenance and review state are complete.",
+                    observed={
+                        "figure_id": figure.figure_id,
+                        "page_number": figure.page_number,
+                        "association_confidence": figure.association_confidence,
+                    },
+                )
+
+            if self.source_root is None:
+                checks.unavailable(
+                    "figure.asset",
+                    "source_figure",
+                    "Source figure asset integrity cannot be checked without a "
+                    "configured source root.",
+                    observed=figure.figure_id,
+                )
+            else:
+                try:
+                    path = resolve_within(self.source_root, figure.artifact_key)
+                except Exception as exc:
+                    checks.fail(
+                        "figure.asset",
+                        "source_figure",
+                        "Source figure path is unsafe or invalid.",
+                        observed=str(exc),
+                    )
+                else:
+                    if not path.is_file():
+                        checks.fail(
+                            "figure.asset",
+                            "source_figure",
+                            "Source figure asset is missing.",
+                            expected=figure.artifact_key,
+                            observed="missing",
+                            retryable=True,
+                        )
+                    elif file_sha256(path) != figure.figure_sha256:
+                        checks.fail(
+                            "figure.hash",
+                            "source_figure",
+                            "Source figure bytes do not match the recorded SHA-256.",
+                            expected=figure.figure_sha256,
+                            observed=file_sha256(path),
+                        )
+                    else:
+                        checks.pass_(
+                            "figure.asset",
+                            "source_figure",
+                            "Source figure asset exists and matches its SHA-256.",
+                            observed=figure.figure_id,
+                        )
+
+            caption_words = {
+                word.casefold()
+                for word in re.findall(r"[A-Za-z\u0600-\u06FF]{4,}", figure.caption or "")
+            }
+            source_words = {
+                word.casefold()
+                for word in re.findall(r"[A-Za-z\u0600-\u06FF]{4,}", figure.source_excerpt or "")
+            }
+            narration_words = {
+                word.casefold()
+                for word in re.findall(r"[A-Za-z\u0600-\u06FF]{4,}", scene.narration)
+            }
+            anchor_words = caption_words or source_words
+            if not anchor_words:
+                checks.unavailable(
+                    "figure.narration_relevance",
+                    "source_figure",
+                    "No caption or section excerpt is available for a deterministic "
+                    "narration/figure relevance check.",
+                    observed=figure.figure_id,
+                )
+            elif anchor_words & narration_words:
+                checks.pass_(
+                    "figure.narration_relevance",
+                    "source_figure",
+                    "Narration shares source-figure vocabulary; word-level "
+                    "synchronization is not claimed.",
+                    observed=figure.figure_id,
+                )
+            else:
+                checks.warn(
+                    "figure.narration_relevance",
+                    "source_figure",
+                    "Narration does not share a content word with the figure "
+                    "caption/excerpt; review relevance before trusting the scene.",
+                    observed=figure.figure_id,
+                )
+
+    def _figure_manifest_checks(self, checks: _Checks, scene: SceneSpec) -> None:
+        figures = scene.visual.source_figures
+        if not figures:
+            return
+        if scene.media.manifest is None:
+            checks.unavailable(
+                "figure.rendering_integrity",
+                "source_figure",
+                "Renderer manifest is missing; source-figure layout cannot be verified.",
+            )
+            return
+        try:
+            manifest = self.storage.read_json(scene.media.manifest.artifact_key)
+        except StorageError as exc:
+            checks.fail(
+                "figure.rendering_integrity",
+                "source_figure",
+                "Renderer manifest could not be read for figure validation.",
+                observed=exc.message,
+            )
+            return
+        renders = manifest.get("source_figure_renders") if isinstance(manifest, dict) else None
+        if not isinstance(renders, list) or not renders:
+            checks.fail(
+                "figure.rendering_integrity",
+                "source_figure",
+                "Scene references a source figure but the renderer manifest contains "
+                "no figure placement.",
+            )
+            return
+        if len(renders) != len(figures):
+            checks.fail(
+                "figure.rendering_integrity",
+                "source_figure",
+                "Renderer manifest figure count does not match the scene contract.",
+                expected=len(figures),
+                observed=len(renders),
+            )
+            return
+        for figure, render in zip(figures, renders):
+            if not isinstance(render, dict):
+                checks.fail(
+                    "figure.rendering_integrity",
+                    "source_figure",
+                    "Renderer figure placement is malformed.",
+                )
+                continue
+            if render.get("figure_id") != figure.figure_id:
+                checks.fail(
+                    "figure.rendering_integrity",
+                    "source_figure",
+                    "Renderer figure ID does not match the scene contract.",
+                    expected=figure.figure_id,
+                    observed=render.get("figure_id"),
+                )
+                continue
+            if render.get("figure_sha256") != figure.figure_sha256:
+                checks.fail(
+                    "figure.rendering_integrity",
+                    "source_figure",
+                    "Renderer figure hash does not match the scene contract.",
+                )
+                continue
+            image_rect = render.get("image_rect")
+            card_rect = render.get("card_rect")
+            if not _valid_rect(image_rect) or not _valid_rect(card_rect):
+                checks.fail(
+                    "figure.layout_bounds",
+                    "source_figure",
+                    "Source figure placement is outside the frame or malformed.",
+                    observed={"image_rect": image_rect, "card_rect": card_rect},
+                )
+                continue
+            if not _rect_contains(card_rect, image_rect):
+                checks.fail(
+                    "figure.layout_bounds",
+                    "source_figure",
+                    "Source figure image overflows its card bounds.",
+                )
+            else:
+                checks.pass_(
+                    "figure.layout_bounds",
+                    "source_figure",
+                    "Source figure card and image stay inside the frame.",
+                )
+            caption_rect = render.get("caption_rect")
+            if figure.caption:
+                if not _valid_rect(caption_rect):
+                    checks.fail(
+                        "figure.caption_layout",
+                        "source_figure",
+                        "Figure caption is missing or outside the frame.",
+                        observed=caption_rect,
+                    )
+                elif not _rect_contains(card_rect, caption_rect):
+                    checks.fail(
+                        "figure.caption_collision",
+                        "source_figure",
+                        "Figure caption extends outside the figure card.",
+                    )
+                elif caption_rect[1] < image_rect[3] - 0.001:
+                    checks.fail(
+                        "figure.caption_collision",
+                        "source_figure",
+                        "Figure caption overlaps the image area.",
+                    )
+                else:
+                    checks.pass_(
+                        "figure.caption_layout",
+                        "source_figure",
+                        "Figure caption is inside the card below the image.",
+                    )
+            source_width = render.get("source_width")
+            source_height = render.get("source_height")
+            rendered_width = render.get("rendered_width")
+            rendered_height = render.get("rendered_height")
+            if all(
+                isinstance(value, (int, float)) and value > 0
+                for value in (
+                    source_width,
+                    source_height,
+                    rendered_width,
+                    rendered_height,
+                )
+            ):
+                source_ratio = float(source_width) / float(source_height)
+                rendered_ratio = float(rendered_width) / float(rendered_height)
+                if abs(source_ratio - rendered_ratio) > max(0.01, source_ratio * 0.01):
+                    checks.fail(
+                        "figure.aspect_ratio",
+                        "source_figure",
+                        "Source figure aspect ratio was not preserved.",
+                        expected=round(source_ratio, 6),
+                        observed=round(rendered_ratio, 6),
+                    )
+                else:
+                    checks.pass_(
+                        "figure.aspect_ratio",
+                        "source_figure",
+                        "Source figure aspect ratio is preserved.",
+                    )
+            highlight_rect = render.get("highlight_rect")
+            if highlight_rect is not None:
+                if not _valid_rect(highlight_rect):
+                    checks.fail(
+                        "figure.highlight",
+                        "source_figure",
+                        "Highlight region is invalid.",
+                    )
+                elif not _rect_contains(image_rect, highlight_rect):
+                    checks.fail(
+                        "figure.highlight",
+                        "source_figure",
+                        "Highlight region extends outside the source image.",
+                    )
+                else:
+                    checks.pass_(
+                        "figure.highlight",
+                        "source_figure",
+                        "Highlight region stays inside the source image.",
+                    )
 
     def _style_checks(
         self,

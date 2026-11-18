@@ -34,6 +34,7 @@ class GenerationJob(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     job_id: str
+    owner_id: str = "local"
     project_id: str | None = None
     course_title: str | None = None
     scene_ids: list[str] = Field(min_length=1)
@@ -63,11 +64,21 @@ class GenerationJob(BaseModel):
             raise ValueError("job_id must be a safe identifier")
         return value
 
+    @field_validator("owner_id")
+    @classmethod
+    def _valid_owner_id(cls, value: str) -> str:
+        import re
+
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", value):
+            raise ValueError("owner_id must be a safe identifier")
+        return value
+
     @classmethod
     def for_scene_set(cls, job_id: str, scene_set: SceneSet) -> "GenerationJob":
         scenes = scene_set.ordered_scenes
         return cls(
             job_id=job_id,
+            owner_id=scene_set.owner_id or "local",
             project_id=scene_set.project_id,
             course_title=scene_set.course_title,
             scene_ids=[scene.scene_id for scene in scenes],

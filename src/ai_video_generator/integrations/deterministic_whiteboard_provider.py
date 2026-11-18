@@ -8,6 +8,7 @@ whiteboard style and synchronized audio/video.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import subprocess
@@ -17,7 +18,7 @@ import uuid
 from pathlib import Path
 from typing import Iterator
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageOps
 
 from ai_video_generator.core.constants import TextRenderMode
 from ai_video_generator.core.exceptions import (
@@ -38,7 +39,7 @@ from ai_video_generator.integrations.narration_synthesizer import (
     NarrationSynthesizer,
 )
 from ai_video_generator.video.media_probe import FFmpegTools
-from ai_video_generator.video.generation_contract import SceneSpec
+from ai_video_generator.video.generation_contract import SceneSpec, SourceFigureSpec
 from ai_video_generator.video.text_rendering import (
     contrasting_text_color,
     draw_grid,
@@ -47,9 +48,10 @@ from ai_video_generator.video.text_rendering import (
     parse_color,
     wrap_text,
 )
+from ai_video_generator.utils.paths import resolve_within
 from ai_video_generator.whiteboard.layout_contract import SAFE_BOTTOM
 
-_RENDERER_VERSION = "deterministic-whiteboard-2"
+_RENDERER_VERSION = "deterministic-whiteboard-3"
 _MAX_SUPERSAMPLE_WIDTH = 960
 _BOTTOM_SAFE_FRACTION = 1.0 - SAFE_BOTTOM
 
@@ -97,6 +99,10 @@ class DeterministicWhiteboardProvider:
             raise ValueError("crf must be between 0 and 51")
         self.media_tools = media_tools
         self.narrator = narrator
+        self.source_root: Path | None = None
+        self._figure_images: dict[str, Image.Image] = {}
+        self._figure_layouts: dict[str, list[dict[str, object]]] = {}
+        self._figure_lock = threading.Lock()
         self.width = width
         self.height = height
         self.fps = fps
@@ -171,6 +177,11 @@ class DeterministicWhiteboardProvider:
         self.check_ready()
         deadline = time.monotonic() + request.timeout_seconds
         scene = request.scene
+        self.source_root = (
+            Path(request.source_root).expanduser().resolve()
+            if request.source_root is not None
+            else None
+        )
         output_dir = Path(request.output_dir).resolve()
         output_dir.mkdir(parents=True, exist_ok=True)
         narration_path = output_dir / "narration.wav"
@@ -244,6 +255,7 @@ class DeterministicWhiteboardProvider:
             "scene_id": scene.scene_id,
             "scene_index": scene.scene_index,
             "rendered_texts": rendered_texts,
+            "source_figure_renders": self._figure_layouts.get(scene.scene_id, []),
             "background_color": scene.visual.background_color,
             "accent_color": scene.visual.accent_color,
             "whiteboard_style": scene.visual.whiteboard_style,
@@ -319,8 +331,305 @@ class DeterministicWhiteboardProvider:
         texts: list[str] = []
         if scene.visual.show_scene_title:
             texts.append(scene.title)
-        texts.extend(element.text for element in scene.visual.text_elements)
+        if not any(
+            figure.layout != "side_by_side"
+            for figure in scene.visual.source_figures
+        ):
+            texts.extend(element.text for element in scene.visual.text_elements)
+        texts.extend(
+            figure.caption
+            for figure in scene.visual.source_figures
+            if figure.caption
+        )
         return texts
+
+    def _source_figure_image(self, figure: SourceFigureSpec) -> Image.Image:
+        cached = self._figure_images.get(figure.figure_sha256)
+        if cached is not None:
+            return cached
+        if self.source_root is None:
+            raise ProviderOutputError(
+                "Scene references a source figure but no source root was supplied",
+                provider=self.capabilities.provider_id,
+                details={"figure_id": figure.figure_id},
+            )
+        try:
+            path = resolve_within(self.source_root, figure.artifact_key)
+        except Exception as exc:
+            raise ProviderOutputError(
+                "Source figure path is unsafe or missing",
+                provider=self.capabilities.provider_id,
+                details={"figure_id": figure.figure_id},
+                cause=exc,
+            ) from exc
+        if not path.is_file():
+            raise ProviderOutputError(
+                "Source figure asset is missing",
+                provider=self.capabilities.provider_id,
+                details={
+                    "figure_id": figure.figure_id,
+                    "artifact_key": figure.artifact_key,
+                },
+            )
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        if digest != figure.figure_sha256:
+            raise ProviderOutputError(
+                "Source figure asset hash does not match the scene contract",
+                provider=self.capabilities.provider_id,
+                details={
+                    "figure_id": figure.figure_id,
+                    "expected_sha256": figure.figure_sha256,
+                    "observed_sha256": digest,
+                },
+            )
+        try:
+            with Image.open(path) as opened:
+                # Bound decode memory for very large textbook figures while
+                # preserving the aspect ratio. The LANCZOS resize below still
+                # produces a high-quality display copy.
+                max_decode = (max(320, self.width * 2), max(180, self.height * 2))
+                if hasattr(opened, "draft"):
+                    opened.draft("RGB", max_decode)
+                rendered = ImageOps.exif_transpose(opened)
+                if rendered.width > max_decode[0] or rendered.height > max_decode[1]:
+                    rendered.thumbnail(max_decode, Image.LANCZOS)
+                rendered = rendered.convert("RGB")
+        except Exception as exc:
+            raise ProviderOutputError(
+                "Source figure image could not be decoded",
+                provider=self.capabilities.provider_id,
+                details={"figure_id": figure.figure_id},
+                cause=exc,
+            ) from exc
+        with self._figure_lock:
+            self._figure_images[figure.figure_sha256] = rendered
+        return rendered
+
+    @staticmethod
+    def _fit_image(
+        source: Image.Image, max_width: int, max_height: int
+    ) -> tuple[int, int]:
+        if source.width <= 0 or source.height <= 0:
+            raise ProviderOutputError("Source figure has invalid pixel dimensions")
+        ratio = min(max_width / source.width, max_height / source.height)
+        ratio = max(ratio, 0.000001)
+        width = max(1, int(round(source.width * ratio)))
+        height = max(1, int(round(source.height * ratio)))
+        return width, height
+
+    def _draw_source_figure(
+        self,
+        image: Image.Image,
+        draw: ImageDraw.ImageDraw,
+        figure: SourceFigureSpec,
+        *,
+        box: tuple[int, int, int, int],
+        render_width: int,
+        render_height: int,
+        scale: float,
+        accent: tuple[int, int, int],
+        text_color: tuple[int, int, int],
+        body_font,
+    ) -> dict[str, object]:
+        """Draw one figure inside a reserved pane, preserving aspect ratio."""
+        left, top, right, bottom = box
+        if right <= left or bottom <= top:
+            raise ProviderOutputError("Source figure pane has no usable area")
+        source_image = self._source_figure_image(figure)
+        pad = max(8, int(12 * scale))
+        caption_font = load_font(max(11, int(22 * scale)), "regular")
+        caption_lines: list[str] = []
+        caption_line_height = max(14, int(28 * scale))
+        caption_height = 0
+        caption_text = (figure.caption or "").strip()
+        if caption_text:
+            max_caption_width = max(40, right - left - 2 * pad)
+            caption_font, caption_lines, caption_line_height = self._fit_text(
+                draw,
+                caption_text,
+                base_size=max(11, int(22 * scale)),
+                weight="regular",
+                max_width=max_caption_width,
+                max_height=max(24, int(78 * scale)),
+                scale=scale,
+            )
+            caption_height = (
+                len(caption_lines) * caption_line_height + max(10, int(16 * scale))
+            )
+        image_area_width = max(20, right - left - 2 * pad)
+        image_area_height = max(20, bottom - top - 2 * pad - caption_height)
+        image_width, image_height = self._fit_image(
+            source_image, image_area_width, image_area_height
+        )
+        card_width = image_width + 2 * pad
+        card_height = image_height + 2 * pad + caption_height
+        card_left = left + max(0, (right - left - card_width) // 2)
+        card_top = top + max(0, (bottom - top - card_height) // 2)
+        card_right = card_left + card_width
+        card_bottom = card_top + card_height
+
+        shadow_offset = max(2, int(4 * scale))
+        draw.rounded_rectangle(
+            [
+                (card_left + shadow_offset, card_top + shadow_offset),
+                (card_right + shadow_offset, card_bottom + shadow_offset),
+            ],
+            radius=max(6, int(14 * scale)),
+            fill=(0, 0, 0, 24),
+        )
+        draw.rounded_rectangle(
+            [(card_left, card_top), (card_right, card_bottom)],
+            radius=max(6, int(14 * scale)),
+            fill=(255, 255, 255, 255),
+            outline=tuple(int(c * 0.72 + 255 * 0.28) for c in accent),
+            width=max(1, int(2 * scale)),
+        )
+        image_left = card_left + pad
+        image_top = card_top + pad
+        image_right = image_left + image_width
+        image_bottom = image_top + image_height
+        resized = source_image.resize(
+            (image_width, image_height), Image.LANCZOS
+        )
+        image.paste(resized, (image_left, image_top))
+
+        highlight_rect = None
+        if figure.highlight_box is not None:
+            box_spec = figure.highlight_box
+            highlight_rect = (
+                image_left + int(box_spec.x * image_width),
+                image_top + int(box_spec.y * image_height),
+                image_left + int((box_spec.x + box_spec.width) * image_width),
+                image_top + int((box_spec.y + box_spec.height) * image_height),
+            )
+            overlay = Image.new("RGBA", image.size, (0, 0, 0, 0))
+            overlay_draw = ImageDraw.Draw(overlay)
+            overlay_draw.rectangle(
+                highlight_rect, fill=(245, 158, 11, 45)
+            )
+            overlay_draw.rectangle(
+                highlight_rect,
+                outline=(194, 65, 12, 255),
+                width=max(2, int(4 * scale)),
+            )
+            image.alpha_composite(overlay)
+
+        caption_rect = None
+        if caption_lines:
+            caption_top = image_bottom + max(4, int(8 * scale))
+            caption_left = card_left + pad
+            caption_right = card_right - pad
+            caption_rect = (
+                caption_left,
+                caption_top,
+                caption_right,
+                min(card_bottom - pad, caption_top + len(caption_lines) * caption_line_height),
+            )
+            text_y = caption_top
+            for line in caption_lines:
+                text_width = draw.textlength(line, font=caption_font)
+                draw.text(
+                    (caption_left + max(0, (caption_right - caption_left - text_width) / 2), text_y),
+                    line,
+                    font=caption_font,
+                    fill=text_color,
+                )
+                text_y += caption_line_height
+
+        def norm(rect: tuple[int, int, int, int] | None) -> list[float] | None:
+            if rect is None:
+                return None
+            return [
+                round(rect[0] / render_width, 6),
+                round(rect[1] / render_height, 6),
+                round(rect[2] / render_width, 6),
+                round(rect[3] / render_height, 6),
+            ]
+
+        return {
+            "figure_id": figure.figure_id,
+            "figure_sha256": figure.figure_sha256,
+            "page_number": figure.page_number,
+            "layout": figure.layout,
+            "caption": figure.caption,
+            "image_rect": norm((image_left, image_top, image_right, image_bottom)),
+            "card_rect": norm((card_left, card_top, card_right, card_bottom)),
+            "caption_rect": norm(caption_rect),
+            "highlight_rect": norm(highlight_rect),
+            "source_width": source_image.width,
+            "source_height": source_image.height,
+            "rendered_width": image_width,
+            "rendered_height": image_height,
+        }
+
+    @staticmethod
+    def _explanation_pane_scene(
+        scene: SceneSpec,
+        *,
+        pane: tuple[int, int, int, int],
+        render_width: int,
+        render_height: int,
+    ) -> SceneSpec:
+        clone = scene.model_copy(deep=True)
+        clone.visual.source_figures = []
+        left, top, right, bottom = pane
+        pane_width = max(1, right - left)
+        pane_height = max(1, bottom - top)
+
+        def point_x(value: float) -> float:
+            return max(0.0, min(1.0, (left + value * pane_width) / render_width))
+
+        def point_y(value: float) -> float:
+            return max(0.0, min(1.0, (top + value * pane_height) / render_height))
+
+        for action in clone.visual.drawing_actions:
+            for point in action.points:
+                point.x = point_x(point.x)
+                point.y = point_y(point.y)
+            if action.region is not None:
+                region = action.region
+                old_x, old_y = region.x, region.y
+                old_w, old_h = region.width, region.height
+                region.x = point_x(old_x)
+                region.y = point_y(old_y)
+                region.width = max(0.000001, old_w * pane_width / render_width)
+                region.height = max(0.000001, old_h * pane_height / render_height)
+                if region.x + region.width > 1.0:
+                    region.width = max(0.000001, 1.0 - region.x)
+                if region.y + region.height > 1.0:
+                    region.height = max(0.000001, 1.0 - region.y)
+        return clone
+
+    def _figure_rects(
+        self,
+        scene: SceneSpec,
+        *,
+        render_width: int,
+        render_height: int,
+        top: int,
+        safe_bottom: int,
+        margin: int,
+        scale: float,
+    ) -> tuple[tuple[int, int, int, int], tuple[int, int, int, int] | None]:
+        figure = scene.visual.source_figures[0]
+        gap = max(16, int(34 * scale))
+        if figure.layout == "side_by_side":
+            body_width = render_width - 2 * margin
+            explanation_width = int(body_width * 0.52)
+            pane = (
+                margin,
+                top,
+                margin + explanation_width,
+                safe_bottom,
+            )
+            figure_box = (
+                pane[2] + gap,
+                top,
+                render_width - margin,
+                safe_bottom,
+            )
+            return figure_box, pane
+        return (margin, top, render_width - margin, safe_bottom), None
 
     def _frames(
         self, scene: SceneSpec, frame_count: int, duration: float
@@ -373,14 +682,16 @@ class DeterministicWhiteboardProvider:
             geometry_tops = [
                 int(point.y * render_height)
                 for action in scene.visual.drawing_actions
-                if action.action_type
+                if not scene.visual.source_figures
+                and action.action_type
                 not in {"write_text", "write_equation"}
                 for point in action.points
             ]
             content_tops = [
                 int(action.region.y * render_height)
                 for action in scene.visual.drawing_actions
-                if action.region is not None
+                if not scene.visual.source_figures
+                and action.region is not None
             ]
             title_band_bottom = (
                 min(geometry_tops)
@@ -443,7 +754,106 @@ class DeterministicWhiteboardProvider:
         body_width = render_width - 2 * margin
         safe_bottom = render_height - int(_BOTTOM_SAFE_FRACTION * render_height)
         bboxes: dict[str, tuple[float, float, float, float]] = {}
-        if scene.visual.drawing_actions:
+        cursor_area: tuple[int, int, int, int] | None = None
+        if scene.visual.source_figures:
+            figure = scene.visual.source_figures[0]
+            figure_box, pane = self._figure_rects(
+                scene,
+                render_width=render_width,
+                render_height=render_height,
+                top=y,
+                safe_bottom=safe_bottom,
+                margin=margin,
+                scale=scale,
+            )
+            render_record = self._draw_source_figure(
+                image,
+                draw,
+                figure,
+                box=figure_box,
+                render_width=render_width,
+                render_height=render_height,
+                scale=scale,
+                accent=accent,
+                text_color=text_color,
+                body_font=body_font,
+            )
+            with self._figure_lock:
+                self._figure_layouts[scene.scene_id] = [render_record]
+            draw = ImageDraw.Draw(image)
+            if pane is not None:
+                pane_scene = self._explanation_pane_scene(
+                    scene,
+                    pane=pane,
+                    render_width=render_width,
+                    render_height=render_height,
+                )
+                pane_width = pane[2] - pane[0]
+                y, bboxes = self._draw_actions(
+                    draw,
+                    pane_scene,
+                    progress,
+                    render_width=render_width,
+                    render_height=render_height,
+                    scale=scale,
+                    margin=pane[0],
+                    start_y=pane[1],
+                    body_width=pane_width,
+                    text_color=text_color,
+                    accent=accent,
+                    background=background,
+                    body_font=body_font,
+                    code_font=code_font,
+                    label_font=label_font,
+                    body_size=body_size,
+                    code_size=code_size,
+                    safe_bottom=pane[3],
+                    min_x=pane[0],
+                    max_x=pane[2],
+                )
+                y = self._draw_supplementary_text(
+                    draw,
+                    pane_scene,
+                    progress,
+                    render_width=render_width,
+                    render_height=render_height,
+                    scale=scale,
+                    margin=pane[0],
+                    start_y=y,
+                    body_width=pane_width,
+                    text_color=text_color,
+                    accent=accent,
+                    background=background,
+                    body_font=body_font,
+                    code_font=code_font,
+                    body_size=body_size,
+                    code_size=code_size,
+                    safe_bottom=pane[3],
+                    right_bound=pane[2],
+                )
+                if pane_scene.visual.highlight_cues:
+                    overlay = Image.new("RGBA", image.size, (0, 0, 0, 0))
+                    overlay_draw = ImageDraw.Draw(overlay)
+                    self._draw_highlights(
+                        overlay_draw,
+                        pane_scene.visual.highlight_cues,
+                        progress,
+                        bboxes=bboxes,
+                        actions={
+                            action.action_id: action
+                            for action in pane_scene.visual.drawing_actions
+                        },
+                        scale=scale,
+                        accent=accent,
+                        text_color=text_color,
+                        render_width=render_width,
+                        render_height=render_height,
+                        margin=pane[0],
+                    )
+                    image.alpha_composite(overlay)
+                    draw = ImageDraw.Draw(image)
+                cursor_area = pane
+        elif scene.visual.drawing_actions:
             y, bboxes = self._draw_actions(
                 draw,
                 scene,
@@ -506,6 +916,7 @@ class DeterministicWhiteboardProvider:
                 )
                 image = Image.alpha_composite(image, overlay)
                 draw = ImageDraw.Draw(image)
+            cursor_area = (margin, y, margin + body_width, safe_bottom)
         else:
             y = self._draw_legacy_text(
                 draw,
@@ -526,18 +937,22 @@ class DeterministicWhiteboardProvider:
                 body_size=body_size,
                 code_size=code_size,
             )
+            cursor_area = (margin, y, margin + body_width, safe_bottom)
 
-        cursor_x = margin + int(
-            progress * max(1, body_width - int(30 * scale))
-        )
-        cursor_y = min(safe_bottom - int(6 * scale), y + int(8 * scale))
-        draw.ellipse(
-            [
-                (cursor_x, cursor_y),
-                (cursor_x + int(12 * scale), cursor_y + int(12 * scale)),
-            ],
-            fill=accent,
-        )
+        if cursor_area is not None:
+            cursor_left, cursor_top, cursor_right, cursor_bottom = cursor_area
+            cursor_x = cursor_left + int(
+                progress * max(1, (cursor_right - cursor_left) - int(30 * scale))
+            )
+            cursor_y = min(cursor_bottom - int(6 * scale), y + int(8 * scale))
+            if cursor_y >= cursor_top:
+                draw.ellipse(
+                    [
+                        (cursor_x, cursor_y),
+                        (cursor_x + int(12 * scale), cursor_y + int(12 * scale)),
+                    ],
+                    fill=accent,
+                )
         bar_y = render_height - int(38 * scale)
         draw.rounded_rectangle(
             [
@@ -1143,6 +1558,8 @@ class DeterministicWhiteboardProvider:
         body_size: int,
         code_size: int,
         safe_bottom: int,
+        min_x: int | None = None,
+        max_x: int | None = None,
     ) -> tuple[int, dict[str, tuple[float, float, float, float]]]:
         bboxes: dict[str, tuple[float, float, float, float]] = {}
         label_obstacles: list[tuple[float, float, float, float]] = []
@@ -1343,6 +1760,8 @@ class DeterministicWhiteboardProvider:
                         max_y=safe_bottom,
                         obstacles=label_obstacles,
                         preferred_position=action.label_position,
+                        min_x=min_x,
+                        max_x=max_x,
                     )
                     if label_rect is not None:
                         label_obstacles.append(label_rect)
@@ -1364,11 +1783,21 @@ class DeterministicWhiteboardProvider:
         text_color: tuple[int, int, int],
         min_y: int | None = None,
         max_y: int | None = None,
+        min_x: int | None = None,
+        max_x: int | None = None,
         obstacles: list[tuple[float, float, float, float]] | None = None,
         preferred_position: str | None = None,
     ) -> tuple[int, int, int, int] | None:
+        x_floor = margin if min_x is None else max(margin, min_x)
+        x_ceiling = (
+            render_width - margin if max_x is None else min(render_width - margin, max_x)
+        )
+        available_width = max(40, x_ceiling - x_floor)
         lines = wrap_text(
-            draw, label, font, max(40, min(int(320 * scale), render_width - 2 * margin))
+            draw,
+            label,
+            font,
+            max(40, min(int(320 * scale), available_width)),
         )
         line_height = font.size + max(3, int(5 * scale))
         text_width = max([draw.textlength(line, font=font) for line in lines] or [0])
@@ -1381,7 +1810,7 @@ class DeterministicWhiteboardProvider:
             if max_y is None
             else min(render_height - margin, max_y)
         )
-        if label_width > render_width - 2 * margin:
+        if label_width > available_width:
             return None
 
         candidate_positions = {
@@ -1402,7 +1831,7 @@ class DeterministicWhiteboardProvider:
         candidates = [preferred, *candidate_positions.values()]
         occupied = list(obstacles or ())
         for raw_x, raw_y in candidates:
-            x = max(margin, min(raw_x, render_width - margin - label_width))
+            x = max(x_floor, min(raw_x, x_ceiling - label_width))
             y = max(raw_y, floor)
             rect = (x, y, x + label_width, y + label_height)
             if y + label_height > ceiling:
@@ -1538,7 +1967,9 @@ class DeterministicWhiteboardProvider:
         body_size: int,
         code_size: int,
         safe_bottom: int,
+        right_bound: int | None = None,
     ) -> int:
+        right_limit = right_bound if right_bound is not None else render_width - margin
         action_texts = {
             action.text
             for action in scene.visual.drawing_actions
@@ -1580,7 +2011,7 @@ class DeterministicWhiteboardProvider:
             budget = int(math.ceil(total * local))
             if is_equation:
                 draw.rounded_rectangle(
-                    [(margin, y), (render_width - margin, y + line_height * len(lines) + int(12 * scale))],
+                    [(margin, y), (right_limit, y + line_height * len(lines) + int(12 * scale))],
                     radius=max(4, int(8 * scale)),
                     fill=(15, 23, 42),
                     outline=accent,

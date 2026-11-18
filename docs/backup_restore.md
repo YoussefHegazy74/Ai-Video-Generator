@@ -1,7 +1,8 @@
 # Backup and Restore
 
 Backups are portable directories with a SHA-256 manifest. They include only a
-selected job, optional web-job manifest, and optional source PDF. `.env`,
+selected job, optional web-job manifest, optional source PDF, and optional PDF
+workflow review artifacts (including unrendered extracted figures). `.env`,
 credentials, unrelated uploads, and arbitrary files are never included.
 
 ## Create
@@ -10,8 +11,16 @@ credentials, unrelated uploads, and arbitrary files are never included.
 python scripts/backup_jobs.py create \
   --job-id <media-job-id> \
   --web-job-id <web-job-id> \
-  --backup-dir backups/<name>
+  --backup-dir backups/<name> \
+  --owner <owner-id>
+
+# skip PDF workflow review artifacts
+python scripts/backup_jobs.py create --job-id <id> --web-job-id <id> \
+  --backup-dir backups/<name> --no-workflow
 ```
+
+The manifest records the owner. When `--owner` is supplied, creation refuses a
+job owned by a different account.
 
 ## Verify
 
@@ -27,12 +36,17 @@ and SHA-256 hashes.
 ```bash
 # dry run: shows conflicts and does not write
 python scripts/backup_jobs.py restore \
-  --backup-dir backups/<name> --target-root /tmp/restored
+  --backup-dir backups/<name> --target-root /tmp/restored \
+  --owner <owner-id>
 
 # apply (refuses to overwrite existing files unless --overwrite)
 python scripts/backup_jobs.py restore \
-  --backup-dir backups/<name> --target-root /tmp/restored --apply
+  --backup-dir backups/<name> --target-root /tmp/restored --apply \
+  --owner <owner-id>
 ```
+
+Restore refuses a backup whose recorded owner differs from `--owner`, and it
+refuses to overwrite an existing web-job record owned by another user.
 
 Restore places files under `jobs/<job-id>`, `web/jobs/`, and `uploads/web/` as
 appropriate. It never uses paths outside the target root.

@@ -111,16 +111,39 @@ def _checks_for_scene(scene: dict[str, Any]) -> list[QualityCheck]:
     actions = visual.get("drawing_actions") or []
     text_elements = visual.get("text_elements") or []
     highlights = visual.get("highlight_cues") or []
+    figures = visual.get("source_figures") or []
     checks.append(
         QualityCheck(
             f"{scene_id}.coverage",
             "pass",
             (
                 f"{len(text_elements)} text element(s), {len(actions)} drawing "
-                f"action(s), {len(highlights)} highlight(s)"
+                f"action(s), {len(highlights)} highlight(s), {len(figures)} "
+                f"source figure(s)"
             ),
         )
     )
+    if figures:
+        invalid = [
+            figure.get("figure_id")
+            for figure in figures
+            if not figure.get("figure_sha256")
+            or not figure.get("source_pdf_sha256")
+            or (
+                figure.get("association_confidence") in {"probable", "unmapped"}
+                and not figure.get("reviewed")
+            )
+        ]
+        checks.append(
+            QualityCheck(
+                f"{scene_id}.source_figure_provenance",
+                "fail" if invalid else "pass",
+                "invalid source figure provenance: "
+                + ", ".join(str(item) for item in invalid)
+                if invalid
+                else f"{len(figures)} source figure(s) retain hashes and review state",
+            )
+        )
     return checks
 
 
@@ -194,6 +217,10 @@ def evaluate_job(job_dir: Path | str) -> QualityReport:
         )
         coverage["highlights"] = sum(
             len((scene.get("visual") or {}).get("highlight_cues") or [])
+            for scene in scenes
+        )
+        coverage["source_figures"] = sum(
+            len((scene.get("visual") or {}).get("source_figures") or [])
             for scene in scenes
         )
         coverage["scene_cache_hits"] = sum(
@@ -272,6 +299,318 @@ __all__ = ["QualityCheck", "QualityReport", "evaluate_job"]
 
 def _pdf_check(name: str, status: str, message: str) -> QualityCheck:
     return QualityCheck(name, status, message)
+
+
+def _word_set(text: str) -> set[str]:
+    import re
+
+    return {
+        word.casefold()
+        for word in re.findall(r"[A-Za-z\u0600-\u06FF]{4,}", text or "")
+    }
+
+
+def _quality_rect(value: Any) -> bool:
+    if not isinstance(value, (list, tuple)) or len(value) != 4:
+        return False
+    try:
+        left, top, right, bottom = (float(item) for item in value)
+    except (TypeError, ValueError):
+        return False
+    return 0 <= left < right <= 1.000001 and 0 <= top < bottom <= 1.000001
+
+
+def _figure_quality_checks(
+    *,
+    root: Path,
+    job_dir: Path | None,
+    ingestion: dict[str, Any],
+    coverage: dict[str, Any],
+) -> list[QualityCheck]:
+    checks: list[QualityCheck] = []
+    association_path = root / "figures" / "figure_associations.json"
+    if not association_path.is_file():
+        return checks
+    try:
+        association_payload = _load_json(association_path)
+    except Exception as exc:
+        checks.append(
+            _pdf_check(
+                "figure.provenance",
+                "fail",
+                f"figure association artifact is unreadable: {exc}",
+            )
+        )
+        return checks
+    associations = association_payload.get("associations") or []
+    figures = {
+        str(item.get("figure_id")): item
+        for item in ingestion.get("figures") or []
+        if isinstance(item, dict)
+    }
+    source_sha = str((ingestion.get("source") or {}).get("sha256") or "")
+    association_sha = str(association_payload.get("source_pdf_sha256") or "")
+    provenance_errors: list[str] = []
+    for item in associations:
+        figure_id = str(item.get("figure_id") or "")
+        extracted = figures.get(figure_id)
+        if extracted is None:
+            provenance_errors.append(f"{figure_id}: missing ingestion metadata")
+            continue
+        if association_sha != source_sha:
+            provenance_errors.append(f"{figure_id}: source PDF hash mismatch")
+        if extracted.get("sha256") != item.get("figure_sha256"):
+            # Older association files did not repeat the figure hash; compare
+            # only when the field is present.
+            if item.get("figure_sha256") is not None:
+                provenance_errors.append(f"{figure_id}: figure hash mismatch")
+    if provenance_errors:
+        checks.append(
+            _pdf_check(
+                "figure.provenance",
+                "fail",
+                "source-figure provenance is incomplete: "
+                + "; ".join(provenance_errors[:8]),
+            )
+        )
+        coverage["figure_provenance"] = "fail"
+    else:
+        checks.append(
+            _pdf_check(
+                "figure.provenance",
+                "pass",
+                f"{len(associations)} figure association(s) retain page and source-PDF "
+                "provenance",
+            )
+        )
+        coverage["figure_provenance"] = "pass"
+
+    statuses = [str(item.get("status") or "unmapped") for item in associations]
+    if associations:
+        checks.append(
+            _pdf_check(
+                "figure.association",
+                "pass",
+                f"figure associations: {statuses.count('confirmed')} confirmed, "
+                f"{statuses.count('probable')} probable, "
+                f"{statuses.count('unmapped')} unmapped",
+            )
+        )
+        coverage["figure_association"] = "pass"
+
+    decisions_path = root / "figures" / "figure_decisions.json"
+    decisions: dict[str, dict[str, Any]] = {}
+    if decisions_path.is_file():
+        try:
+            payload = _load_json(decisions_path)
+            decisions = {
+                str(item.get("figure_id")): item
+                for item in payload.get("decisions") or []
+                if isinstance(item, dict)
+            }
+        except Exception as exc:
+            checks.append(
+                _pdf_check(
+                    "figure.usage_justification",
+                    "fail",
+                    f"figure decision artifact is unreadable: {exc}",
+                )
+            )
+            coverage["figure_usage_justification"] = "fail"
+            decisions = {}
+    missing_decisions = [
+        str(item.get("figure_id"))
+        for item in associations
+        if str(item.get("figure_id")) not in decisions
+    ]
+    bad_justification: list[str] = []
+    for figure_id, decision in decisions.items():
+        usage = str(decision.get("usage") or "")
+        if not str(decision.get("reason") or "").strip():
+            bad_justification.append(f"{figure_id}: missing reason")
+        if usage in {"display_source_figure", "source_with_explanation"}:
+            association = next(
+                (
+                    item
+                    for item in associations
+                    if str(item.get("figure_id")) == figure_id
+                ),
+                None,
+            )
+            if association is None:
+                bad_justification.append(f"{figure_id}: unknown association")
+            elif (
+                association.get("status") != "confirmed"
+                and not decision.get("reviewed")
+            ):
+                bad_justification.append(
+                    f"{figure_id}: uncertain association rendered without review"
+                )
+    if bad_justification or (associations and missing_decisions):
+        checks.append(
+            _pdf_check(
+                "figure.usage_justification",
+                "fail",
+                "figure usage is not fully justified: "
+                + "; ".join(bad_justification + [
+                    f"{item}: missing decision" for item in missing_decisions
+                ])[:1000],
+            )
+        )
+        coverage["figure_usage_justification"] = "fail"
+    elif associations:
+        checks.append(
+            _pdf_check(
+                "figure.usage_justification",
+                "pass",
+                f"{len(decisions)} explicit figure usage decision(s) have reasons",
+            )
+        )
+        coverage["figure_usage_justification"] = "pass"
+
+    if job_dir is None:
+        rendered = 0
+        for decision in decisions.values():
+            if decision.get("usage") in {
+                "display_source_figure",
+                "source_with_explanation",
+            }:
+                rendered += 1
+        if rendered:
+            checks.append(
+                _pdf_check(
+                    "figure.rendering_integrity",
+                    "warning",
+                    f"{rendered} source figure(s) approved for rendering, but no "
+                    "media job exists yet",
+                )
+            )
+            coverage["figure_rendering_integrity"] = "warning"
+        return checks
+
+    scene_set_path = job_dir / "scene_set.json"
+    try:
+        scene_set = _load_json(scene_set_path)
+    except Exception as exc:
+        checks.append(
+            _pdf_check(
+                "figure.rendering_integrity",
+                "fail",
+                f"scene set is unavailable for figure verification: {exc}",
+            )
+        )
+        coverage["figure_rendering_integrity"] = "fail"
+        return checks
+    scenes = scene_set.get("scenes") or []
+    rendered_figures: list[dict[str, Any]] = []
+    for scene in scenes:
+        visual = scene.get("visual") or {}
+        for figure in visual.get("source_figures") or []:
+            if isinstance(figure, dict):
+                rendered_figures.append({"scene": scene, "figure": figure})
+    coverage["figures_rendered"] = len(rendered_figures)
+    integrity_errors: list[str] = []
+    caption_errors: list[str] = []
+    layout_errors: list[str] = []
+    relevance_warnings: list[str] = []
+    for item in rendered_figures:
+        scene = item["scene"]
+        figure = item["figure"]
+        figure_id = str(figure.get("figure_id") or "")
+        if figure.get("association_confidence") == "unmapped" and not figure.get("reviewed"):
+            integrity_errors.append(f"{figure_id}: unmapped figure rendered")
+        asset_key = str(figure.get("artifact_key") or "")
+        candidate = (root / asset_key).resolve()
+        try:
+            candidate.relative_to(root.resolve())
+        except ValueError:
+            integrity_errors.append(f"{figure_id}: asset path escapes workflow root")
+        else:
+            if not candidate.is_file():
+                integrity_errors.append(f"{figure_id}: asset missing")
+            else:
+                import hashlib
+
+                if hashlib.sha256(candidate.read_bytes()).hexdigest() != figure.get(
+                    "figure_sha256"
+                ):
+                    integrity_errors.append(f"{figure_id}: asset hash mismatch")
+        manifest_path = job_dir / "scenes" / str(scene.get("scene_id"))
+        # Renderer manifests are recorded through the scene media metadata, and
+        # validator checks already inspect them. Here we verify the scene
+        # contract's layout/caption metadata remains coherent.
+        if figure.get("caption") and not figure.get("association_source"):
+            caption_errors.append(f"{figure_id}: caption without section provenance")
+        if figure.get("layout") == "highlight" and not figure.get("highlight_box"):
+            layout_errors.append(f"{figure_id}: highlight layout without coordinates")
+        if figure.get("association_confidence") == "probable" and not figure.get("reviewed"):
+            integrity_errors.append(f"{figure_id}: probable figure rendered unreviewed")
+        caption_words = _word_set(str(figure.get("caption") or ""))
+        excerpt_words = _word_set(str(figure.get("source_excerpt") or ""))
+        narration_words = _word_set(str(scene.get("narration") or ""))
+        anchors = caption_words or excerpt_words
+        if anchors and not (anchors & narration_words):
+            relevance_warnings.append(
+                f"{figure_id}: no shared content word between caption/excerpt and narration"
+            )
+    if integrity_errors:
+        checks.append(
+            _pdf_check(
+                "figure.rendering_integrity",
+                "fail",
+                "; ".join(integrity_errors[:8]),
+            )
+        )
+        coverage["figure_rendering_integrity"] = "fail"
+    else:
+        checks.append(
+            _pdf_check(
+                "figure.rendering_integrity",
+                "pass",
+                f"{len(rendered_figures)} rendered source figure(s) retain verified "
+                "assets, review state, and provenance",
+            )
+        )
+        coverage["figure_rendering_integrity"] = "pass"
+    if caption_errors or layout_errors:
+        checks.append(
+            _pdf_check(
+                "figure.caption_layout",
+                "fail",
+                "; ".join(caption_errors + layout_errors)[:1000],
+            )
+        )
+        coverage["figure_caption_layout"] = "fail"
+    else:
+        checks.append(
+            _pdf_check(
+                "figure.caption_layout",
+                "pass",
+                "rendered figure captions and layout declarations are coherent",
+            )
+        )
+        coverage["figure_caption_layout"] = "pass"
+    if relevance_warnings:
+        checks.append(
+            _pdf_check(
+                "figure.narration_relevance",
+                "warning",
+                "; ".join(relevance_warnings[:8]),
+            )
+        )
+        coverage["figure_narration_relevance"] = "warning"
+    else:
+        checks.append(
+            _pdf_check(
+                "figure.narration_relevance",
+                "pass",
+                "rendered figure captions/excerpts share vocabulary with narration"
+                if rendered_figures
+                else "no source figures were rendered",
+            )
+        )
+        coverage["figure_narration_relevance"] = "pass"
+    return checks
 
 
 def evaluate_pdf_workflow(
@@ -441,7 +780,7 @@ def evaluate_pdf_workflow(
                     "source.figures",
                     "pass",
                     f"{len(figures)} embedded source figure(s) extracted with "
-                    "page provenance; figure-to-lesson mapping is not implemented",
+                    "page provenance; usage is decided separately after review",
                 )
             )
         for warning in ingestion.get("figure_warnings") or []:
@@ -483,6 +822,14 @@ def evaluate_pdf_workflow(
                         f"figure association artifact is invalid: {exc}",
                     )
                 )
+        checks.extend(
+            _figure_quality_checks(
+                root=root,
+                job_dir=Path(job_dir) if job_dir is not None else None,
+                ingestion=ingestion,
+                coverage=coverage,
+            )
+        )
         warnings = list(document.get("warnings") or [])
         coverage["ingestion_warnings"] = warnings
         if warnings:

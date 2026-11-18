@@ -76,6 +76,7 @@ class SceneGenerationService:
         sleep: Callable[[float], None] = time.sleep,
         random_source: random.Random | None = None,
         cache_enabled: bool = False,
+        source_root: Path | str | None = None,
     ) -> None:
         if max_attempts < 1:
             raise ValueError("max_attempts must be at least 1")
@@ -99,6 +100,7 @@ class SceneGenerationService:
         self._sleep = sleep
         self._random = random_source or random.Random()
         self._cache_enabled = cache_enabled
+        self.source_root = Path(source_root).expanduser().resolve() if source_root else None
 
     # ----------------------------------------------------------------- public API
 
@@ -254,6 +256,7 @@ class SceneGenerationService:
                     selected_duration_seconds=selection.selected_seconds,
                     scene_count=scene_count,
                     output_dir=work_dir,
+                    source_root=self.source_root,
                     timeout_seconds=self.timeout_seconds,
                     idempotency_key=idempotency_key,
                 )

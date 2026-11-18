@@ -11,6 +11,11 @@
     lang: localStorage.getItem("lecture-lang") || "en",
     currentJob: null,
     jobFilter: "",
+    authMode: "local",
+    user: null,
+    csrf: null,
+    authResolved: false,
+    registrationEnabled: false,
   };
 
   const STAGES = [
@@ -76,17 +81,77 @@
   }
 
   async function api(path, options = {}) {
-    const response = await fetch(path, options);
+    const init = { credentials: "same-origin", ...options };
+    const method = String(init.method || "GET").toUpperCase();
+    if (!["GET", "HEAD", "OPTIONS"].includes(method) && state.csrf) {
+      init.headers = { ...(init.headers || {}), "x-csrf-token": state.csrf };
+    }
+    const response = await fetch(path, init);
     const text = await response.text();
     let payload = null;
     try { payload = text ? JSON.parse(text) : null; } catch (_) { payload = text; }
     if (!response.ok) {
+      if (response.status === 401 && state.authMode === "accounts" && !path.startsWith("/api/auth/")) {
+        state.user = null;
+        state.csrf = null;
+        renderAccountNav();
+        if (!["#/login", "#/register"].includes(location.hash)) {
+          location.hash = "#/login?expired=1";
+        }
+      }
       const message = payload && typeof payload === "object"
         ? payload.error || payload.detail || JSON.stringify(payload)
         : payload || response.statusText;
       throw new Error(message);
     }
     return payload;
+  }
+
+  async function loadAuth() {
+    if (!state.config) {
+      try { state.config = await api("/api/config"); } catch (_) { state.config = {}; }
+    }
+    state.authMode = state.config?.auth_mode || "local";
+    state.registrationEnabled = Boolean(state.config?.registration_enabled);
+    try {
+      const me = await api("/api/auth/me");
+      state.user = me?.authenticated ? me.user : null;
+      state.csrf = me?.csrf_token || null;
+    } catch (_) {
+      state.user = null;
+      state.csrf = null;
+    }
+    state.authResolved = true;
+    renderAccountNav();
+    return state.user;
+  }
+
+  function renderAccountNav() {
+    const nav = document.getElementById("account-nav");
+    if (!nav) return;
+    if (state.authMode !== "accounts") {
+      nav.innerHTML = "";
+      return;
+    }
+    if (state.user) {
+      nav.innerHTML = `<span class="account-email">${esc(state.user.email || state.user.user_id)}</span><button class="btn btn-ghost" id="logout-btn" type="button">Log out</button>`;
+      document.getElementById("logout-btn")?.addEventListener("click", logout);
+    } else {
+      nav.innerHTML = `<a class="account-link" href="#/login">Log in</a>${state.registrationEnabled ? `<a class="account-link" href="#/register">Register</a>` : ""}`;
+    }
+    applyTranslations(nav);
+  }
+
+  async function logout() {
+    try {
+      await api("/api/auth/logout", { method: "POST" });
+    } catch (_) {
+      // The local session is cleared client-side even if the server already expired it.
+    }
+    state.user = null;
+    state.csrf = null;
+    renderAccountNav();
+    location.hash = "#/login";
   }
 
   function fmtDate(value) {
@@ -119,6 +184,70 @@
 
   function pageHead(eyebrow, title, lede, actions = "") {
     return `<div class="page-head"><div><p class="eyebrow">${esc(eyebrow)}</p><h1 style="font-size:clamp(38px,5vw,64px)">${esc(title)}</h1>${lede ? `<p>${esc(lede)}</p>` : ""}</div><div class="actions">${actions}</div></div>`;
+  }
+
+  function authView(mode = "login", expired = false) {
+    const accounts = state.authMode === "accounts";
+    const register = mode === "register";
+    if (!accounts) {
+      app.innerHTML = pageHead("Account", "Accounts are not enabled", "This deployment runs in local single-user mode. No login is required.", `<a class="btn btn-primary" href="#/workspace">Open the studio</a>`);
+      applyTranslations(app);
+      return;
+    }
+    if (register && !state.registrationEnabled) {
+      app.innerHTML = pageHead("Account", "Registration is closed", "Ask the operator to create an account with the local account tool.", `<a class="btn btn-secondary" href="#/login">Back to login</a>`);
+      applyTranslations(app);
+      return;
+    }
+    app.innerHTML = `
+      <section class="auth-shell">
+        <div class="auth-card">
+          <p class="eyebrow">${register ? "New account" : "Welcome back"}</p>
+          <h1>${register ? "Create your studio" : "Log in to Lecture"}</h1>
+          <p class="muted small">${register ? "Accounts keep each project, PDF, job, and generated video private." : "Your projects and source documents are visible only to your account."}</p>
+          ${expired ? `<div class="notice" style="margin:16px 0">Your session expired. Log in again to continue.</div>` : ""}
+          <form id="auth-form" autocomplete="on">
+            <div class="field"><label for="auth-email">Email</label><input id="auth-email" name="email" type="email" autocomplete="username" required></div>
+            <div class="field"><label for="auth-password">Password</label><input id="auth-password" name="password" type="password" autocomplete="${register ? "new-password" : "current-password"}" minlength="${register ? 10 : 1}" required></div>
+            ${register ? `<div class="field"><label for="auth-confirm">Confirm password</label><input id="auth-confirm" name="confirm" type="password" autocomplete="new-password" minlength="10" required></div>` : ""}
+            <div id="auth-error"></div>
+            <div class="actions"><button class="btn btn-primary" id="auth-submit" type="submit">${register ? "Create account" : "Log in"}</button><a class="btn btn-secondary" href="#/${register ? "login" : "register"}">${register ? "I already have an account" : "Create an account"}</a></div>
+          </form>
+          <p class="auth-note">${register ? "Passwords are hashed with PBKDF2-SHA256; plaintext is never stored." : "Login errors are intentionally generic to avoid revealing whether an account exists."}</p>
+        </div>
+      </section>`;
+    applyTranslations(app);
+    document.getElementById("auth-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const email = document.getElementById("auth-email").value.trim();
+      const password = document.getElementById("auth-password").value;
+      const errorBox = document.getElementById("auth-error");
+      const button = document.getElementById("auth-submit");
+      errorBox.innerHTML = "";
+      if (register) {
+        const confirm = document.getElementById("auth-confirm").value;
+        if (password !== confirm) {
+          errorBox.innerHTML = `<div class="error-box">Passwords do not match.</div>`;
+          return;
+        }
+      }
+      button.disabled = true;
+      button.textContent = register ? "Creating…" : "Logging in…";
+      try {
+        if (register) {
+          await api("/api/auth/register", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, password }) });
+        }
+        const session = await api("/api/auth/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, password }) });
+        state.user = session.user;
+        state.csrf = session.csrf_token;
+        renderAccountNav();
+        location.hash = "#/workspace";
+      } catch (error) {
+        errorBox.innerHTML = `<div class="error-box">${esc(error.message)}</div>`;
+        button.disabled = false;
+        button.textContent = register ? "Create account" : "Log in";
+      }
+    });
   }
 
   function landing() {
@@ -191,12 +320,14 @@
       state.jobFilter = event.target.value.trim().toLowerCase();
       renderJobs();
     });
+    applyTranslations(app);
     try {
       const data = await api("/api/jobs");
       state.jobs = data.jobs || [];
       renderJobs();
     } catch (error) {
-      document.getElementById("jobs-region").innerHTML = `<div class="error-box">${esc(error.message)}</div>`;
+      const region = document.getElementById("jobs-region");
+      if (region) region.innerHTML = `<div class="error-box">${esc(error.message)}</div>`;
     }
   }
 
@@ -392,6 +523,88 @@
     return 0;
   }
 
+  function figureUsageLabel(usage) {
+    return ({
+      display_source_figure: "Show source figure",
+      source_with_explanation: "Source + explanation",
+      explain_with_generated_diagram: "Generated diagram only",
+      preserve_for_review: "Keep for review",
+      ignore: "Ignore",
+    })[usage] || usage || "Keep for review";
+  }
+
+  function defaultFigureUsage(figure) {
+    if (figure.usage) return figure.usage;
+    if (figure.status === "confirmed") return "display_source_figure";
+    if (figure.status === "probable") return "preserve_for_review";
+    return "ignore";
+  }
+
+  function figureReviewCards(job) {
+    const figures = job.figures || [];
+    if (!figures.length) return `<p class="small muted">No embedded source figures were extracted from the selected pages.</p>`;
+    const active = ["queued", "starting", "running", "cancelling"].includes(job.status);
+    return `<div class="figure-review">${figures.map((figure) => {
+      const usage = defaultFigureUsage(figure);
+      const confidence = figure.status || "unmapped";
+      const included = (job.scenes || []).filter(scene => (scene.source_figures || []).some(item => item.figure_id === figure.figure_id));
+      const scenes = figure.scene_ids || [];
+      const layout = figure.layout && figure.layout !== "auto" ? figure.layout : "";
+      const highlight = Array.isArray(figure.highlight_box) ? figure.highlight_box.join(", ") : "";
+      return `<article class="figure-review-card" data-figure-id="${esc(figure.figure_id)}">
+        <img src="${esc(figure.image_url)}" alt="${esc(figure.caption || "Extracted source figure")}" loading="lazy">
+        <div>
+          <div class="figure-meta"><span class="confidence ${esc(confidence)}">${esc(confidence)}</span><span><span>Page</span> ${esc(figure.page_number)}</span>${figure.section_title ? `<span>${esc(figure.section_title)}</span>` : ""}${included.length ? `<span class="usage-chip">Included · ${esc(included.map(scene => scene.title || scene.scene_id).join(", "))}</span>` : ""}</div>
+          <h3>${esc(figure.caption || `Figure on page ${figure.page_number}`)}</h3>
+          ${figure.source_excerpt ? `<p class="small muted">${esc(figure.source_excerpt.slice(0, 220))}${figure.source_excerpt.length > 220 ? "…" : ""}</p>` : ""}
+          ${(figure.evidence || []).length ? `<p class="figure-evidence">${esc((figure.evidence || []).join(" · "))}</p>` : ""}
+          <div class="figure-controls">
+            <div class="field"><label for="usage-${esc(figure.figure_id)}">Usage</label><select id="usage-${esc(figure.figure_id)}" data-figure-usage>${["display_source_figure","source_with_explanation","explain_with_generated_diagram","preserve_for_review","ignore"].map(value => `<option value="${value}" ${value === usage ? "selected" : ""}>${esc(figureUsageLabel(value))}</option>`).join("")}</select></div>
+            <div class="field"><label for="layout-${esc(figure.figure_id)}">Layout</label><select id="layout-${esc(figure.figure_id)}" data-figure-layout>${["auto","source_with_caption","full_width","side_by_side","highlight"].map(value => `<option value="${value}" ${value === layout ? "selected" : ""}>${esc(value)}</option>`).join("")}</select></div>
+            <div class="field"><label for="scene-${esc(figure.figure_id)}">Lesson scene</label><select id="scene-${esc(figure.figure_id)}" data-figure-scene><option value="">Use grounded scene</option>${scenes.map(id => `<option value="${esc(id)}" ${figure.decision_scene_id === id ? "selected" : ""}>${esc(id)}</option>`).join("")}</select></div>
+            <div class="field"><label><input type="checkbox" data-figure-reviewed ${figure.reviewed ? "checked" : ""}> I reviewed this association</label></div>
+            <div class="field figure-reason"><label for="reason-${esc(figure.figure_id)}">Decision note</label><input id="reason-${esc(figure.figure_id)}" maxlength="600" value="${esc(figure.decision_reason || "")}" placeholder="Why should this figure be shown or hidden?"></div>
+            <div class="field figure-reason"><label for="highlight-${esc(figure.figure_id)}">Highlight box (x, y, w, h — only with reliable coordinates)</label><input id="highlight-${esc(figure.figure_id)}" value="${esc(highlight)}" placeholder="e.g. 0.2, 0.3, 0.4, 0.2"></div>
+          </div>
+          <div class="figure-review-actions"><button class="btn btn-secondary" type="button" data-save-figure ${active ? "disabled" : ""}>Save decision</button>${active ? `<span class="small muted">Available after the active job stops.</span>` : ""}</div>
+        </div>
+      </article>`;
+    }).join("")}</div>`;
+  }
+
+  async function saveFigureDecision(jobId, figureId) {
+    const card = document.querySelector(`[data-figure-id="${CSS.escape(figureId)}"]`);
+    if (!card) return;
+    const highlightRaw = card.querySelector("[data-figure-highlight], #highlight-" + figureId)?.value?.trim() || "";
+    let highlight = null;
+    if (highlightRaw) {
+      const values = highlightRaw.split(",").map(value => Number(value.trim()));
+      if (values.length !== 4 || values.some(value => !Number.isFinite(value))) {
+        toast("Highlight box must contain four numbers: x, y, width, height.");
+        return;
+      }
+      highlight = values;
+    }
+    try {
+      await api(`/api/jobs/${encodeURIComponent(jobId)}/figures/${encodeURIComponent(figureId)}/decision`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          usage: card.querySelector("[data-figure-usage]").value,
+          layout: card.querySelector("[data-figure-layout]").value || "auto",
+          reviewed: card.querySelector("[data-figure-reviewed]").checked,
+          scene_id: card.querySelector("[data-figure-scene]").value || null,
+          reason: card.querySelector(".figure-reason input").value.trim(),
+          highlight_box: highlight,
+        }),
+      });
+      toast("Figure decision saved. Rebuild to apply it to a new video.");
+      route();
+    } catch (error) {
+      toast(error.message);
+    }
+  }
+
   function jobView(job) {
     const active = stageIndex(job);
     const done = job.status === "completed";
@@ -429,11 +642,12 @@
           </section>
           ${(job.figures || []).length ? `<section class="panel">
             <p class="eyebrow">Source figures</p>
-            <div class="figure-grid">${(job.figures || []).map(figure => `<figure class="figure-card"><img src="${esc(figure.image_url)}" alt="${esc(figure.caption || 'Extracted source figure')}" loading="lazy"><figcaption><strong>${esc(figure.caption || `Figure on page ${figure.page_number}`)}</strong><span class="small muted">${esc(figure.status)} · ${esc(figure.recommended_use)}</span></figcaption></figure>`).join("")}</div>
+            <p class="small muted" style="margin-bottom:12px">Confirmed figures may render automatically. Probable and unmapped figures stay out of the video until you review them.</p>
+            ${figureReviewCards(job)}
           </section>` : ""}
           <section class="panel">
             <p class="eyebrow">Scenes</p>
-            ${scenes.length ? `<table class="scene-table"><thead><tr><th>#</th><th>Scene</th><th>Status</th><th>Duration</th></tr></thead><tbody>${scenes.map(s => `<tr><td>${Number(s.scene_index) + 1}</td><td>${esc(s.title || s.scene_id)}</td><td>${esc(s.status || "—")}</td><td>${fmtDuration(s.measured_duration_seconds ?? s.target_duration_seconds)}</td></tr>`).join("")}</tbody></table>` : `<p class="muted small">Scene data appears after scene planning and generation.</p>`}
+            ${scenes.length ? `<table class="scene-table"><thead><tr><th>#</th><th>Scene</th><th>Status</th><th>Duration</th><th>Figure</th></tr></thead><tbody>${scenes.map(s => `<tr><td>${Number(s.scene_index) + 1}</td><td>${esc(s.title || s.scene_id)}</td><td>${esc(s.status || "—")}</td><td>${fmtDuration(s.measured_duration_seconds ?? s.target_duration_seconds)}</td><td>${(s.source_figures || []).length ? `<span class="usage-chip">${esc((s.source_figures || []).map(item => item.figure_id).join(", "))}</span>` : `<span class="muted small">—</span>`}</td></tr>`).join("")}</tbody></table>` : `<p class="muted small">Scene data appears after scene planning and generation.</p>`}
           </section>
         </div>
         <aside>
@@ -460,6 +674,10 @@
     document.getElementById("resume-btn")?.addEventListener("click", () => resumeJob(job.web_job_id));
     document.getElementById("rebuild-btn")?.addEventListener("click", () => rebuildJob(job.web_job_id));
     applyTranslations(app);
+    app.querySelectorAll("[data-save-figure]").forEach((button) => button.addEventListener("click", () => {
+      const card = button.closest("[data-figure-id]");
+      if (card) saveFigureDecision(job.web_job_id, card.dataset.figureId);
+    }));
     document.getElementById("log-details")?.addEventListener("toggle", async (event) => {
       if (!event.target.open) return;
       try { document.getElementById("log-content").textContent = await api(`/api/jobs/${encodeURIComponent(job.web_job_id)}/log`); } catch (error) { document.getElementById("log-content").textContent = error.message; }
@@ -500,19 +718,37 @@
         state.pollTimer = setTimeout(() => jobPage(id), 2500);
       }
     } catch (error) {
+      if (state.authMode === "accounts" && !state.user) return;
       app.innerHTML = `<div class="page-head"><div><p class="eyebrow">Project</p><h1>Not found</h1><p>${esc(error.message)}</p></div><div class="actions"><a class="btn btn-secondary" href="#/workspace">Back to studio</a></div></div>`;
+      applyTranslations(app);
     }
   }
 
   async function route() {
     clearTimeout(state.pollTimer);
     const hash = location.hash.replace(/^#/, "") || "/";
-    const parts = hash.split("/").filter(Boolean);
+    const [pathPart, queryPart] = hash.split("?");
+    const parts = pathPart.split("/").filter(Boolean);
     if (!state.config) {
       try { state.config = await api("/api/config"); } catch (_) { state.config = {}; }
     }
+    if (!state.authResolved) await loadAuth();
     if (parts[0] !== "how") window.scrollTo(0, 0);
-    if (parts.length === 0) { document.title = "Lecture — Educational Video Studio"; landing(); }
+    if (state.authMode === "accounts" && !state.user && !["login", "register"].includes(parts[0])) {
+      document.title = "Log in — Lecture";
+      authView("login", false);
+      return;
+    }
+    if (state.authMode === "accounts" && state.user && ["login", "register"].includes(parts[0])) {
+      location.hash = "#/workspace";
+      return;
+    }
+    if (parts[0] === "login" || parts[0] === "register") {
+      document.title = `${parts[0] === "login" ? "Log in" : "Register"} — Lecture`;
+      const expired = new URLSearchParams(queryPart || "").get("expired") === "1";
+      authView(parts[0], expired);
+    }
+    else if (parts.length === 0) { document.title = "Lecture — Educational Video Studio"; landing(); }
     else if (parts[0] === "how") { document.title = "Workflow — Lecture"; landing(); document.getElementById("workflow")?.scrollIntoView({ behavior: "smooth" }); }
     else if (parts[0] === "workspace") { document.title = "Studio — Lecture"; workspace(); }
     else if (parts[0] === "new") { document.title = "New video — Lecture"; newProject(); }
@@ -540,5 +776,5 @@
 
   window.addEventListener("hashchange", () => route());
   applyLanguage();
-  route();
+  loadAuth().finally(() => route());
 })();

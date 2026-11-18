@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Callable
 
 from ai_video_generator.agents.assembly.video_assembly_agent import (
@@ -173,6 +174,7 @@ def build_runtime_pipeline(
     cancellation_check: CancellationCheck | None = None,
     sleep: Callable[[float], None] = time.sleep,
     scene_cache_enabled: bool | None = None,
+    source_root: Path | str | None = None,
 ) -> RuntimePipelineComponents:
     """Construct storage, provider, generation, validation, and assembly."""
     media_tools = FFmpegTools(
@@ -205,11 +207,13 @@ def build_runtime_pipeline(
         sync_tolerance_seconds=settings.generation.sync_tolerance_seconds,
         sleep=sleep,
         cache_enabled=effective_scene_cache,
+        source_root=source_root,
     )
     validator = SceneValidator(
         media_tools,
         storage,
         policy=settings.validation,
+        source_root=source_root,
     )
     validation_agent = SceneValidationAgent(validator, artifact_storage)
     assembler = FFmpegAssembler(media_tools, settings.assembly)

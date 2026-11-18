@@ -48,7 +48,11 @@ from ..ingestion.figure_extractor import (
     extract_page_figures,
     save_figures,
 )
-from ..ingestion.figure_mapping import associate_figures
+from ..ingestion.figure_mapping import FigureAssociation, associate_figures
+from ..ingestion.figure_usage import (
+    FigureUsageDecision,
+    build_figure_decisions,
+)
 from ..ingestion.page_extractor import select_pages
 from ..ingestion.pdf_parser import PdfDocument
 from ..models.lesson_plan import AudienceLevel, LessonPlan
@@ -64,6 +68,10 @@ from ..services.pipeline_factory import (
     build_llm_client,
     build_planning_pipeline,
     build_runtime_pipeline,
+)
+from ..video.figure_integration import (
+    attach_source_figures,
+    rendered_source_figures,
 )
 from ..video.generation_contract import SceneSet
 from ..video.scene_timing import DurationLimits
@@ -120,6 +128,9 @@ class PDFWorkflowRequest:
     max_scenes: int = 5
     max_chars_per_page: int = 4_000
     ocr_language: str | None = None
+    render_source_figures: bool = True
+    figure_decisions: tuple[FigureUsageDecision | dict[str, Any], ...] = ()
+    owner_id: str | None = None
 
     def __post_init__(self) -> None:
         path = Path(self.pdf_path)
@@ -147,6 +158,19 @@ class PDFWorkflowRequest:
             raise PDFWorkflowError("max_chars_per_page must be positive")
         if self.ocr_language is not None and not self.ocr_language.strip():
             raise PDFWorkflowError("ocr_language must not be blank")
+        if not isinstance(self.render_source_figures, bool):
+            raise PDFWorkflowError("render_source_figures must be a boolean")
+        if self.owner_id is not None:
+            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", self.owner_id):
+                raise PDFWorkflowError("owner_id must be a safe identifier")
+        decisions = tuple(self.figure_decisions)
+        for decision in decisions:
+            if not isinstance(decision, (FigureUsageDecision, dict)):
+                raise PDFWorkflowError(
+                    "figure_decisions must contain FigureUsageDecision values "
+                    "or mappings"
+                )
+        object.__setattr__(self, "figure_decisions", decisions)
         if (
             self.min_scene_duration_seconds is not None
             and self.max_scene_duration_seconds is not None
@@ -303,6 +327,8 @@ class PDFWorkflow:
         self._lesson_result: LessonPlanningResult | None = None
         self._reused_lesson_plan = False
         self._reused_planning = False
+        self._figure_associations: tuple[FigureAssociation, ...] = ()
+        self._figure_decisions: tuple[FigureUsageDecision, ...] = ()
         self.cache_warnings: list[str] = []
 
     # --------------------------------------------------------------- ingestion
@@ -385,8 +411,8 @@ class PDFWorkflow:
                     for figure in figures
                 ]
                 figure_warnings.append(
-                    f"Extracted {len(figures)} embedded figure(s); figure-to-lesson "
-                    "mapping is not implemented."
+                    f"Extracted {len(figures)} embedded figure(s); source-figure "
+                    "usage is decided after lesson planning and review."
                 )
         except Exception as exc:
             figure_warnings.append(
@@ -705,11 +731,14 @@ class PDFWorkflow:
 
     def _adapt(self, packages: list[Any], lesson_plan: LessonPlan) -> SceneSet:
         try:
-            return SceneRuntimeAdapter().adapt_lesson(
+            scene_set = SceneRuntimeAdapter().adapt_lesson(
                 packages,
                 lesson_plan,
                 options=self._runtime_options(),
             )
+            if self.request.owner_id is not None:
+                scene_set.owner_id = self.request.owner_id
+            return scene_set
         except Exception as exc:
             raise PDFWorkflowStageError("runtime_adaptation", exc) from exc
 
@@ -780,22 +809,81 @@ class PDFWorkflow:
                 for page_range in self._ingested.selected_ranges
             )
         }
-        associations = associate_figures(
+        self._figure_associations = associate_figures(
             self._ingested.figures,
             page_texts=selected_pages,
             excerpts=self._ingested.excerpts,
             lesson_plan=lesson_plan,
         )
+        if self.request.render_source_figures:
+            self._figure_decisions = build_figure_decisions(
+                self._figure_associations,
+                overrides=tuple(self.request.figure_decisions),
+            )
+        else:
+            self._figure_decisions = tuple(
+                FigureUsageDecision(
+                    figure_id=association.figure_id,
+                    usage="preserve_for_review",
+                    reviewed=False,
+                    reason="Source-figure rendering is disabled for this job.",
+                )
+                for association in self._figure_associations
+            )
+        figures_root = self.output_dir / "figures"
+        association_payload = {
+            "schema_version": "1.1",
+            "lesson_id": lesson_plan.lesson_id,
+            "source_pdf_sha256": self._ingested.source_sha256,
+            "associations": [
+                {
+                    **association.to_dict(),
+                    "decision": (
+                        next(
+                            (
+                                decision.to_dict()
+                                for decision in self._figure_decisions
+                                if decision.figure_id == association.figure_id
+                            ),
+                            None,
+                        )
+                    ),
+                }
+                for association in self._figure_associations
+            ],
+        }
+        _write_json(figures_root / "figure_associations.json", association_payload)
         _write_json(
-            self.output_dir / "figures" / "figure_associations.json",
+            figures_root / "figure_decisions.json",
             {
                 "schema_version": "1.0",
                 "lesson_id": lesson_plan.lesson_id,
-                "associations": [
-                    association.to_dict() for association in associations
+                "source_pdf_sha256": self._ingested.source_sha256,
+                "decisions": [
+                    decision.to_dict() for decision in self._figure_decisions
                 ],
             },
         )
+
+    def _attach_source_figures(self, scene_set: SceneSet) -> SceneSet:
+        if (
+            not self._ingested
+            or not self._ingested.figures
+            or not self._figure_decisions
+            or not self.request.render_source_figures
+        ):
+            return scene_set
+        try:
+            return attach_source_figures(
+                scene_set,
+                figures=self._ingested.figures,
+                associations=self._figure_associations,
+                decisions=self._figure_decisions,
+                figures_root=self.output_dir / "figures",
+                source_pdf_sha256=self._ingested.source_sha256,
+            )
+        except Exception as exc:
+            raise PDFWorkflowStageError("source_figure_attachment", exc) from exc
 
     # ------------------------------------------------------------------- run
     def run(
@@ -850,6 +938,7 @@ class PDFWorkflow:
             lesson_plan, reuse=reuse_planning
         )
         scene_set = self._adapt(packages, lesson_plan)
+        scene_set = self._attach_source_figures(scene_set)
         warnings = tuple(
             dict.fromkeys(
                 (
@@ -860,6 +949,13 @@ class PDFWorkflow:
             )
         )
         provenance = self._provenance(lesson_plan, result)
+        provenance["rendered_source_figures"] = rendered_source_figures(scene_set)
+        provenance["figure_associations"] = [
+            association.to_dict() for association in self._figure_associations
+        ]
+        provenance["figure_decisions"] = [
+            decision.to_dict() for decision in self._figure_decisions
+        ]
         scene_summaries = tuple(
             {
                 "scene_id": package.scene_id,
@@ -868,8 +964,14 @@ class PDFWorkflow:
                     excerpt.source_id for excerpt in package.source_excerpts
                 ],
                 "planned_duration_seconds": package.timeline.total_duration_seconds,
+                "source_figures": [
+                    figure.model_dump(mode="json")
+                    for figure in scene_set.scenes[index].visual.source_figures
+                ],
             }
-            for package, brief in zip(packages, lesson_plan.scenes)
+            for index, (package, brief) in enumerate(
+                zip(packages, lesson_plan.scenes)
+            )
         )
         if planning_only:
             quality = self._quality_report(
@@ -896,6 +998,26 @@ class PDFWorkflow:
                 reused_planning=self._reused_planning,
             )
 
+        # Persist approved source figures beside the media job so resume can
+        # load the exact same assets without absolute paths in the scene contract.
+        media_job_dir = self.settings.storage_root / "jobs" / job_id
+        for scene in scene_set.scenes:
+            for figure in scene.visual.source_figures:
+                source = (self.output_dir / figure.artifact_key).resolve()
+                target = (media_job_dir / figure.artifact_key).resolve()
+                try:
+                    target.relative_to(media_job_dir.resolve())
+                except ValueError as exc:
+                    raise PDFWorkflowError(
+                        "source figure artifact would escape the job directory"
+                    ) from exc
+                if not source.is_file():
+                    raise PDFWorkflowError(
+                        f"source figure asset is missing: {figure.figure_id}"
+                    )
+                target.parent.mkdir(parents=True, exist_ok=True)
+                if not target.is_file():
+                    target.write_bytes(source.read_bytes())
         try:
             components = build_runtime_pipeline(
                 self.settings,
@@ -903,6 +1025,7 @@ class PDFWorkflow:
                 cancellation_check=self._cancellation_check,
                 sleep=self._sleep,
                 scene_cache_enabled=self._scene_cache_enabled,
+                source_root=media_job_dir,
             )
             components.media_tools.ensure_available()
             job = components.orchestrator.run(scene_set, job_id=job_id)

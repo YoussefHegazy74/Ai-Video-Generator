@@ -31,6 +31,8 @@ def _args(argv: list[str] | None) -> argparse.Namespace:
     create.add_argument("--backup-dir", required=True)
     create.add_argument("--config-dir", default=None)
     create.add_argument("--no-source-upload", action="store_true")
+    create.add_argument("--no-workflow", action="store_true")
+    create.add_argument("--owner", default=None, help="Required owner ID for verification")
     verify = sub.add_parser("verify")
     verify.add_argument("--backup-dir", required=True)
     restore = sub.add_parser("restore")
@@ -38,6 +40,7 @@ def _args(argv: list[str] | None) -> argparse.Namespace:
     restore.add_argument("--target-root", required=True)
     restore.add_argument("--apply", action="store_true")
     restore.add_argument("--overwrite", action="store_true")
+    restore.add_argument("--owner", default=None, help="Require this owner ID")
     return parser.parse_args(argv)
 
 
@@ -52,6 +55,8 @@ def main(argv: list[str] | None = None) -> int:
                 job_id=args.job_id,
                 web_job_id=args.web_job_id,
                 include_source_upload=not args.no_source_upload,
+                include_workflow=not args.no_workflow,
+                owner_id=args.owner,
             )
         elif args.command == "verify":
             verification = verify_backup(args.backup_dir)
@@ -68,6 +73,7 @@ def main(argv: list[str] | None = None) -> int:
                 target_storage_root=args.target_root,
                 dry_run=not args.apply,
                 overwrite=args.overwrite,
+                owner_id=args.owner,
             )
         print(json.dumps(result, indent=2, ensure_ascii=False))
         return 0 if result.get("valid", True) else 1

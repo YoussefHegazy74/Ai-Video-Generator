@@ -127,6 +127,40 @@ construct absolute paths.
 - `agents/orchestration/workflow_orchestrator.py`: synchronous job state machine,
   progress, cancellation, retry/reject, and assembly integration.
 
+## Authentication and ownership
+
+`services/auth.py` provides an optional local account layer: SQLite users,
+PBKDF2-HMAC-SHA256 password hashes with per-user salts, opaque session tokens
+stored only as SHA-256 hashes, expiry, CSRF tokens, and login throttling.
+`api/app.py` supports four explicit modes (`local`, `accounts`, `token`,
+`proxy`). In accounts mode, the session cookie is HttpOnly and the CSRF cookie is
+a double-submit value required on non-GET API calls.
+
+Every persisted web job and upload sidecar contains an immutable `owner_id`; new
+media job and scene-set records also persist it. `WebJobManager` filters and
+checks owner IDs for lists, details, logs, quality, figures, video, uploads,
+cancellation, resume, and rebuild. Cross-user access raises the same
+`WebJobNotFound` as a missing record and is returned as HTTP 404. Legacy records
+without an owner resolve to `local`; `services/ownership_migration.py` provides
+a dry-run, conflict-detecting, backup-before-apply migration.
+
+## Source-figure rendering
+
+Extracted PDF figures retain page number, figure SHA-256, source PDF SHA-256,
+caption, extraction method, association confidence, section/source excerpt, and
+original/extracted/generated distinctions. `ingestion/figure_usage.py` turns
+associations into explicit usage decisions. Only confirmed or explicitly
+reviewed figures are attached by `video/figure_integration.py` to
+`SceneSpec.visual.source_figures`; probable/unmapped figures stay in the review
+artifact.
+
+The existing deterministic renderer reserves a pane and renders the source
+image with aspect preservation, a caption band, safe-area bounds, optional
+reviewed highlight, and a side-by-side generated explanation. There is no second
+video pipeline. Validation checks provenance, asset hash, layout overflow,
+caption collision, aspect ratio, highlight containment, and narration/figure
+vocabulary. Quality reports expose separate figure dimensions.
+
 ## Configuration and secrets
 
 Precedence: model defaults < `config/settings.yaml` <

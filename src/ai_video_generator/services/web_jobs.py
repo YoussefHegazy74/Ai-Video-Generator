@@ -34,6 +34,12 @@ from ..ingestion.page_extractor import parse_page_ranges
 from ..ingestion.pdf_parser import PdfParseError
 from ..ingestion.document_loader import load_pdf_document
 from ..ingestion.ocr import detect_ocr_backend
+from ..ingestion.figure_usage import (
+    FIGURE_LAYOUT_VALUES,
+    FIGURE_USAGE_VALUES,
+    FigureDecisionError,
+    FigureUsageDecision,
+)
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
@@ -41,6 +47,10 @@ _SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 
 class WebJobError(ValueError):
     pass
+
+
+class WebJobNotFound(WebJobError):
+    """Resource is missing or belongs to another user; never leak which."""
 
 
 class ProcessLike(Protocol):
@@ -108,7 +118,11 @@ class WebJobManager:
             "llm_model": self.settings.llm.selected_model,
         }
 
-    def list_jobs(self) -> list[dict[str, Any]]:
+    @staticmethod
+    def _record_owner(record: dict[str, Any]) -> str:
+        return str(record.get("owner_id") or "local")
+
+    def list_jobs(self, owner_id: str | None = None) -> list[dict[str, Any]]:
         records: list[dict[str, Any]] = []
         for path in sorted(
             self.jobs_dir.glob("*.json"),
@@ -119,16 +133,24 @@ class WebJobManager:
                 record = json.loads(path.read_text(encoding="utf-8"))
             except Exception:
                 continue
+            if owner_id is not None and self._record_owner(record) != owner_id:
+                continue
             records.append(self._decorate(record))
         return records
 
-    def get_job(self, web_job_id: str) -> dict[str, Any]:
+    def _owned_record(self, web_job_id: str, owner_id: str | None) -> dict[str, Any]:
         self._safe_id(web_job_id, "web_job_id")
         record = self._read_record(web_job_id)
+        if owner_id is not None and self._record_owner(record) != owner_id:
+            raise WebJobNotFound("job not found")
+        return record
+
+    def get_job(self, web_job_id: str, owner_id: str | None = None) -> dict[str, Any]:
+        record = self._owned_record(web_job_id, owner_id)
         return self._decorate(record)
 
-    def get_log(self, web_job_id: str, *, tail: int = 200) -> str:
-        self.get_job(web_job_id)
+    def get_log(self, web_job_id: str, *, tail: int = 200, owner_id: str | None = None) -> str:
+        self.get_job(web_job_id, owner_id=owner_id)
         path = self.logs_dir / f"{web_job_id}.log"
         if not path.is_file():
             return ""
@@ -138,10 +160,10 @@ class WebJobManager:
             return ""
         return self.public_text("\n".join(lines[-max(1, min(tail, 1000)):]))
 
-    def cancel_job(self, web_job_id: str) -> dict[str, Any]:
+    def cancel_job(self, web_job_id: str, owner_id: str | None = None) -> dict[str, Any]:
         self._safe_id(web_job_id, "web_job_id")
         with self._lock:
-            record = self._read_record(web_job_id)
+            record = self._owned_record(web_job_id, owner_id)
             status = record.get("status")
             if status in {"completed", "failed", "cancelled", "interrupted"}:
                 raise WebJobError("job is not actively cancellable")
@@ -189,8 +211,11 @@ class WebJobManager:
         level: str,
         ocr_language: str | None = None,
         rebuild: bool = False,
+        owner_id: str = "local",
+        figure_decisions_path: Path | None = None,
     ) -> dict[str, Any]:
         self._safe_id(upload_id, "upload_id")
+        self.upload_path(upload_id, owner_id=owner_id)
         if not pdf_path.is_file():
             raise WebJobError("uploaded PDF is no longer available")
         ranges = parse_page_ranges(page_ranges)
@@ -226,7 +251,7 @@ class WebJobManager:
             }
         )
         with self._lock:
-            for record in self.list_jobs():
+            for record in self.list_jobs(owner_id=owner_id):
                 if (
                     record.get("status") in {"queued", "running"}
                     and record.get("fingerprint") == fingerprint
@@ -261,6 +286,8 @@ class WebJobManager:
                 "--fps",
                 "12",
                 "--plain-logs",
+                "--owner-id",
+                owner_id,
             ]
             if title and title.strip():
                 command.extend(["--title", title.strip()[:500]])
@@ -268,10 +295,16 @@ class WebJobManager:
                 command.extend(["--ocr-language", ocr_language])
             if rebuild:
                 command.append("--force-rebuild")
+            if figure_decisions_path is not None and figure_decisions_path.is_file():
+                target = workflow_dir / "figures" / "figure_decisions.json"
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(figure_decisions_path.read_bytes())
+                command.extend(["--figure-decisions", str(target)])
             record = {
                 "schema_version": "1.0",
                 "web_job_id": web_job_id,
                 "kind": "pdf",
+                "owner_id": owner_id,
                 "title": (title or pdf_path.stem).strip()[:500] or "PDF lesson",
                 "status": "queued",
                 "stage": "queued",
@@ -301,7 +334,7 @@ class WebJobManager:
             self._dispatch()
             return self.get_job(web_job_id)
 
-    def create_demo_job(self) -> dict[str, Any]:
+    def create_demo_job(self, owner_id: str = "local") -> dict[str, Any]:
         if not self.demo_available:
             raise WebJobError("cached demo lesson is not available")
         web_job_id = self._new_web_job_id("demo-fractions")
@@ -322,11 +355,14 @@ class WebJobManager:
             "--fps",
             "12",
             "--plain-logs",
+            "--owner-id",
+            owner_id,
         ]
         record = {
             "schema_version": "1.0",
             "web_job_id": web_job_id,
             "kind": "demo",
+            "owner_id": owner_id,
             "title": "Fractions: A Cached Demo Lesson",
             "status": "queued",
             "stage": "queued",
@@ -353,8 +389,8 @@ class WebJobManager:
         self._dispatch()
         return self.get_job(web_job_id)
 
-    def resume_job(self, web_job_id: str) -> dict[str, Any]:
-        record = self._read_record(web_job_id)
+    def resume_job(self, web_job_id: str, owner_id: str | None = None) -> dict[str, Any]:
+        record = self._owned_record(web_job_id, owner_id)
         if record.get("status") == "completed":
             return self._decorate(record)
         media_job_id = record.get("media_job_id")
@@ -389,10 +425,10 @@ class WebJobManager:
         self._dispatch()
         return self._decorate(record)
 
-    def rebuild_job(self, web_job_id: str) -> dict[str, Any]:
-        record = self._read_record(web_job_id)
+    def rebuild_job(self, web_job_id: str, owner_id: str | None = None) -> dict[str, Any]:
+        record = self._owned_record(web_job_id, owner_id)
         if record.get("kind") == "demo":
-            return self.create_demo_job()
+            return self.create_demo_job(owner_id=self._record_owner(record))
         config = record.get("config") or {}
         source = record.get("source") or {}
         upload_id = config.get("upload_id")
@@ -400,6 +436,9 @@ class WebJobManager:
         if not upload_id or not filename:
             raise WebJobError("original upload metadata is unavailable")
         pdf_path = self.settings.storage_root / "uploads" / "web" / f"{upload_id}.pdf"
+        decisions_path = self.figure_decisions_path(
+            web_job_id, owner_id=self._record_owner(record)
+        )
         return self.create_pdf_job(
             upload_id=upload_id,
             pdf_path=pdf_path,
@@ -411,11 +450,13 @@ class WebJobManager:
             level=str(config.get("level") or "beginner"),
             ocr_language=config.get("ocr_language"),
             rebuild=True,
+            owner_id=self._record_owner(record),
+            figure_decisions_path=decisions_path,
         )
 
     # ------------------------------------------------------------------ uploads
 
-    def save_upload(self, filename: str, data: bytes) -> dict[str, Any]:
+    def save_upload(self, filename: str, data: bytes, owner_id: str = "local") -> dict[str, Any]:
         if len(data) <= 0:
             raise WebJobError("uploaded file is empty")
         if len(data) > 25 * 1024 * 1024:
@@ -429,6 +470,22 @@ class WebJobManager:
         temporary = directory / f".{upload_id}.tmp"
         temporary.write_bytes(data)
         os.replace(temporary, path)
+        sidecar = directory / f"{upload_id}.json"
+        sidecar.write_text(
+            json.dumps(
+                {
+                    "schema_version": "1.0",
+                    "upload_id": upload_id,
+                    "owner_id": owner_id,
+                    "filename": Path(filename or "document.pdf").name,
+                    "created_at": _utc_now(),
+                },
+                indent=2,
+                sort_keys=True,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
         try:
             document = load_pdf_document(path)
         except PdfParseError as exc:
@@ -450,9 +507,18 @@ class WebJobManager:
             ],
         }
 
-    def upload_path(self, upload_id: str) -> Path:
+    def upload_path(self, upload_id: str, owner_id: str | None = None) -> Path:
         self._safe_id(upload_id, "upload_id")
-        path = (self.settings.storage_root / "uploads" / "web" / f"{upload_id}.pdf").resolve()
+        directory = self.settings.storage_root / "uploads" / "web"
+        sidecar = directory / f"{upload_id}.json"
+        if owner_id is not None:
+            try:
+                metadata = json.loads(sidecar.read_text(encoding="utf-8"))
+            except Exception:
+                metadata = {"owner_id": "local"}
+            if str(metadata.get("owner_id") or "local") != owner_id:
+                raise WebJobNotFound("upload not found")
+        path = (directory / f"{upload_id}.pdf").resolve()
         self._safe_under(path, self.settings.storage_root / "uploads" / "web")
         if not path.is_file():
             raise WebJobError("uploaded PDF was not found")
@@ -460,11 +526,11 @@ class WebJobManager:
 
     # ------------------------------------------------------------------ video
 
-    def figure_path(self, web_job_id: str, figure_id: str) -> Path:
+    def figure_path(self, web_job_id: str, figure_id: str, owner_id: str | None = None) -> Path:
         self._safe_id(web_job_id, "web_job_id")
         if not re.fullmatch(r"fig-p[0-9]+-[0-9]+", figure_id):
             raise WebJobError("invalid figure id")
-        record = self._read_record(web_job_id)
+        record = self._owned_record(web_job_id, owner_id)
         workflow_dir = record.get("workflow_dir")
         if not workflow_dir:
             raise WebJobError("job has no figure artifacts")
@@ -502,28 +568,167 @@ class WebJobManager:
             }
         except Exception:
             pass
+        decisions: dict[str, dict[str, Any]] = {}
+        try:
+            payload = json.loads(
+                (root / "figure_decisions.json").read_text(encoding="utf-8")
+            )
+            decisions = {
+                str(item.get("figure_id")): item
+                for item in payload.get("decisions") or []
+                if isinstance(item, dict)
+            }
+        except Exception:
+            pass
         figures = []
         for entry in manifest.get("figures") or []:
             figure_id = str(entry.get("figure_id") or "")
             metadata = associations.get(figure_id, {})
+            decision = decisions.get(figure_id) or metadata.get("decision") or {}
             figures.append(
                 {
                     "figure_id": figure_id,
                     "page_number": entry.get("page_number"),
                     "width": entry.get("width"),
                     "height": entry.get("height"),
+                    "sha256": entry.get("sha256"),
                     "status": metadata.get("status", "unmapped"),
                     "caption": metadata.get("caption"),
                     "section_title": metadata.get("section_title"),
+                    "scene_ids": metadata.get("scene_ids") or [],
+                    "evidence": metadata.get("evidence") or [],
+                    "source_excerpt": metadata.get("source_excerpt"),
                     "recommended_use": metadata.get("recommended_use", "ignore"),
+                    "usage": decision.get("usage"),
+                    "layout": decision.get("layout"),
+                    "reviewed": bool(decision.get("reviewed")),
+                    "decision_reason": decision.get("reason"),
+                    "decision_scene_id": decision.get("scene_id"),
+                    "highlight_box": decision.get("highlight_box"),
                     "image_url": f"/api/jobs/{web_job_id}/figures/{figure_id}",
                 }
             )
         return figures
 
-    def video_path(self, web_job_id: str) -> Path:
+    def figure_decisions_path(self, web_job_id: str, owner_id: str | None = None) -> Path | None:
+        record = self._owned_record(web_job_id, owner_id)
+        workflow_dir = record.get("workflow_dir")
+        if not workflow_dir:
+            return None
+        path = Path(workflow_dir) / "figures" / "figure_decisions.json"
+        return path if path.is_file() else None
+
+    def update_figure_decision(
+        self,
+        web_job_id: str,
+        figure_id: str,
+        *,
+        usage: str,
+        layout: str = "auto",
+        reviewed: bool = False,
+        reason: str = "",
+        scene_id: str | None = None,
+        highlight_box: tuple[float, float, float, float] | list[float] | None = None,
+        owner_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Persist one review decision for a future rebuild.
+
+        Active jobs are rejected so a decision cannot race with a render that
+        already read the decision file.
+        """
+        with self._lock:
+            record = self._owned_record(web_job_id, owner_id)
+            if record.get("status") in {"queued", "starting", "running", "cancelling"}:
+                raise WebJobError(
+                    "figure decisions can be changed after the active job stops"
+                )
+            workflow_dir = record.get("workflow_dir")
+            if not workflow_dir:
+                raise WebJobError("job has no PDF figure review artifacts")
+            figures_dir = (Path(workflow_dir) / "figures").resolve()
+            associations_path = figures_dir / "figure_associations.json"
+            decisions_path = figures_dir / "figure_decisions.json"
+            try:
+                associations_payload = json.loads(
+                    associations_path.read_text(encoding="utf-8")
+                )
+            except Exception as exc:
+                raise WebJobError("figure associations are unavailable") from exc
+            associations = {
+                str(item.get("figure_id")): item
+                for item in associations_payload.get("associations") or []
+                if isinstance(item, dict)
+            }
+            association = associations.get(figure_id)
+            if association is None:
+                raise WebJobNotFound("figure not found")
+            try:
+                existing_payload = json.loads(
+                    decisions_path.read_text(encoding="utf-8")
+                )
+            except Exception:
+                existing_payload = {}
+            existing = {
+                str(item.get("figure_id")): item
+                for item in existing_payload.get("decisions") or []
+                if isinstance(item, dict)
+            }
+            if usage not in FIGURE_USAGE_VALUES:
+                raise WebJobError("invalid figure usage decision")
+            if layout not in FIGURE_LAYOUT_VALUES:
+                raise WebJobError("invalid figure layout")
+            if scene_id is not None and scene_id not in set(
+                association.get("scene_ids") or []
+            ):
+                raise WebJobError(
+                    "scene_id is not one of the figure's grounded lesson scenes"
+                )
+            renders_source = usage in {
+                "display_source_figure",
+                "source_with_explanation",
+            }
+            if renders_source and association.get("status") != "confirmed" and not reviewed:
+                raise WebJobError(
+                    "uncertain figure associations require explicit review"
+                )
+            if layout == "highlight" and not highlight_box:
+                raise WebJobError(
+                    "highlight layout requires reliable highlight coordinates"
+                )
+            try:
+                decision = FigureUsageDecision(
+                    figure_id=figure_id,
+                    usage=usage,
+                    layout=layout,
+                    reviewed=bool(reviewed),
+                    reason=(reason or "").strip()[:600]
+                    or "User review decision.",
+                    scene_id=scene_id,
+                    highlight_box=tuple(highlight_box) if highlight_box else None,
+                )
+            except FigureDecisionError as exc:
+                raise WebJobError(str(exc)) from exc
+            existing[figure_id] = decision.to_dict()
+            payload = {
+                "schema_version": "1.0",
+                "lesson_id": associations_payload.get("lesson_id"),
+                "source_pdf_sha256": associations_payload.get("source_pdf_sha256"),
+                "decisions": [
+                    existing[key] for key in sorted(existing)
+                ],
+            }
+            temporary = decisions_path.with_suffix(".tmp")
+            temporary.write_text(
+                json.dumps(payload, indent=2, ensure_ascii=False, sort_keys=True)
+                + "\n",
+                encoding="utf-8",
+            )
+            os.replace(temporary, decisions_path)
+            return self._decorate(record)
+
+    def video_path(self, web_job_id: str, owner_id: str | None = None) -> Path:
         self._safe_id(web_job_id, "web_job_id")
-        record = self._read_record(web_job_id)
+        record = self._owned_record(web_job_id, owner_id)
         media_job_id = record.get("media_job_id")
         if not media_job_id:
             raise WebJobError("job has no media output")
@@ -742,6 +947,22 @@ class WebJobManager:
                     "status": scene.get("status"),
                     "target_duration_seconds": scene.get("target_duration_seconds"),
                     "measured_duration_seconds": video.get("duration_seconds"),
+                    "source_figures": [
+                        {
+                            "figure_id": figure.get("figure_id"),
+                            "page_number": figure.get("page_number"),
+                            "caption": figure.get("caption"),
+                            "layout": figure.get("layout"),
+                            "association_confidence": figure.get(
+                                "association_confidence"
+                            ),
+                            "reviewed": figure.get("reviewed"),
+                        }
+                        for figure in (scene.get("visual") or {}).get(
+                            "source_figures"
+                        )
+                        or []
+                    ],
                 }
             )
         return scenes
@@ -833,6 +1054,8 @@ class WebJobManager:
             "--fps",
             "12",
             "--plain-logs",
+            "--owner-id",
+            self._record_owner(record),
         ]
         title = str(config.get("title") or "").strip()
         if title:
@@ -844,6 +1067,17 @@ class WebJobManager:
             command.append("--reuse-planning")
         if rebuild:
             command.append("--force-rebuild")
+        decisions_path = None
+        if record.get("workflow_dir"):
+            candidate = (
+                Path(str(record["workflow_dir"]))
+                / "figures"
+                / "figure_decisions.json"
+            )
+            if candidate.is_file():
+                decisions_path = candidate
+        if decisions_path is not None:
+            command.extend(["--figure-decisions", str(decisions_path)])
         return command
 
     @staticmethod

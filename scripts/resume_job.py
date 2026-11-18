@@ -76,6 +76,7 @@ def main(argv: list[str] | None = None) -> int:
             settings,
             sleep=time.sleep,
             scene_cache_enabled=(False if args.force_rebuild else None),
+            source_root=settings.storage_root / "jobs" / args.job_id,
         )
         components.media_tools.ensure_available()
         orchestrator: WorkflowOrchestrator = components.orchestrator

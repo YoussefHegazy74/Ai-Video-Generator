@@ -45,6 +45,8 @@ class FigureAssociation:
     recommended_use: str
     source_origin: str = "pdf_embedded_figure"
     extracted_asset: str = "extracted_image"
+    source_excerpt: str | None = None
+    figure_sha256: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -59,6 +61,8 @@ class FigureAssociation:
             "recommended_use": self.recommended_use,
             "source_origin": self.source_origin,
             "extracted_asset": self.extracted_asset,
+            "source_excerpt": self.source_excerpt,
+            "figure_sha256": self.figure_sha256,
             "ai_generated_visual": False,
             "generated_whiteboard_diagram": False,
         }
@@ -162,6 +166,10 @@ def associate_figures(
                 scene_ids=scene_ids,
                 evidence=tuple(evidence),
                 recommended_use=recommended,
+                source_excerpt=(
+                    excerpt.text.strip()[:2_000] if excerpt is not None else None
+                ),
+                figure_sha256=figure.sha256,
             )
         )
     return tuple(associations)

@@ -52,6 +52,7 @@ from ai_video_generator.core.logging import configure_logging, get_logger  # noq
 from ai_video_generator.core.settings import load_settings  # noqa: E402
 from ai_video_generator.ingestion.page_extractor import parse_page_ranges  # noqa: E402
 from ai_video_generator.models.lesson_plan import AudienceLevel  # noqa: E402
+from ai_video_generator.video.figure_integration import load_decisions as load_figure_decisions
 from ai_video_generator.services.pdf_workflow import (  # noqa: E402
     PDFWorkflow,
     PDFWorkflowError,
@@ -193,6 +194,21 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
         action="store_true",
         help="Ignore verified scene clips in the cross-job render cache",
     )
+    parser.add_argument(
+        "--owner-id",
+        default=None,
+        help="Immutable owner identifier persisted in job manifests",
+    )
+    parser.add_argument(
+        "--figure-decisions",
+        default=None,
+        help="Reviewed source-figure decisions JSON",
+    )
+    parser.add_argument(
+        "--no-source-figures",
+        action="store_true",
+        help="Extract figures for review but never render them",
+    )
     args = parser.parse_args(argv)
     if args.reuse_planning and args.dry_run:
         parser.error("--reuse-planning cannot be combined with --dry-run")
@@ -250,6 +266,13 @@ def main(argv: list[str] | None = None) -> int:
             learning_objectives=tuple(args.objective or ()),
             max_scenes=args.max_scenes,
             ocr_language=args.ocr_language,
+            render_source_figures=not args.no_source_figures,
+            owner_id=args.owner_id,
+            figure_decisions=(
+                load_figure_decisions(args.figure_decisions)
+                if args.figure_decisions
+                else ()
+            ),
         )
 
         cancel_path = (
