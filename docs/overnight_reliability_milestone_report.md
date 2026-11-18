@@ -3,7 +3,7 @@
 **Date:** 2026-11-18
 **Branch:** `integration/full-team-integration`
 **Base commits:** `ee6a323` (semantic quality policies), `1e35e4c`
-**Final commit:** pending at report creation; exact hash in the final response.
+**Final commit:** `67a6679effef935e868ffbf23a1d0b7bc7e60ec6` (source changes) plus this documentation update.
 
 ## 1. Executive summary
 
