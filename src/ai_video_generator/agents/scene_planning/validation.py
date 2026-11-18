@@ -155,6 +155,52 @@ def validate_script(
         )
 
     allowed_sources = set(planning_input.allowed_source_ids)
+    key_point_ids = {point.key_point_id for point in script.key_points}
+    used_points: set[str] = set()
+    seen_segments: dict[str, str] = {}
+    for segment in script.segments:
+        unknown_points = set(segment.key_point_ids) - key_point_ids
+        if unknown_points:
+            issues.append(
+                _error(
+                    "script.unknown_key_points",
+                    f"segment '{segment.segment_id}' references unknown key point(s): "
+                    + ", ".join(sorted(unknown_points)),
+                    "script.segments",
+                )
+            )
+        used_points.update(segment.key_point_ids)
+        normalized = " ".join(segment.text.casefold().split())
+        if normalized in seen_segments:
+            issues.append(
+                _warning(
+                    "script.repeated_segment",
+                    f"segments '{seen_segments[normalized]}' and "
+                    f"'{segment.segment_id}' repeat the same narration",
+                    "script.segments",
+                )
+            )
+        else:
+            seen_segments[normalized] = segment.segment_id
+        if len(segment.text.split()) < 3:
+            issues.append(
+                _warning(
+                    "script.short_segment",
+                    f"segment '{segment.segment_id}' has fewer than 3 words; verify "
+                    "that it is a complete teaching statement",
+                    "script.segments",
+                )
+            )
+    unused_points = key_point_ids - used_points
+    if unused_points:
+        issues.append(
+            _warning(
+                "script.unused_key_points",
+                "key point(s) are not used by any narration segment: "
+                + ", ".join(sorted(unused_points)),
+                "script.key_points",
+            )
+        )
     for point in script.key_points:
         unknown = set(point.source_ids) - allowed_sources
         if unknown:

@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import argparse
+import ipaddress
+import os
 import sys
 from pathlib import Path
 
@@ -17,11 +19,48 @@ def _args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument(
+        "--allow-nonlocal",
+        action="store_true",
+        help="Allow a non-loopback bind only with an explicit auth mode",
+    )
+    parser.add_argument(
+        "--auth-mode",
+        choices=["proxy", "token"],
+        default=None,
+        help="proxy = reverse proxy authenticates; token = AIVG_WEB_API_TOKEN",
+    )
     return parser.parse_args(argv)
+
+
+def _is_loopback(host: str) -> bool:
+    if host in {"localhost", ""}:
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def _deployment_guard(args: argparse.Namespace) -> str | None:
+    if _is_loopback(args.host):
+        return None
+    mode = args.auth_mode or os.environ.get("AIVG_WEB_AUTH_MODE")
+    if not args.allow_nonlocal:
+        return "non-local binding requires --allow-nonlocal and an auth mode"
+    if mode not in {"proxy", "token"}:
+        return "non-local binding requires --auth-mode proxy or token"
+    if mode == "token" and not os.environ.get("AIVG_WEB_API_TOKEN"):
+        return "token auth mode requires AIVG_WEB_API_TOKEN"
+    return None
 
 
 def main(argv: list[str] | None = None) -> int:
     args = _args(argv)
+    guard_error = _deployment_guard(args)
+    if guard_error:
+        print(f"refusing unsafe deployment: {guard_error}", file=sys.stderr)
+        return 2
     try:
         import uvicorn
     except ImportError:

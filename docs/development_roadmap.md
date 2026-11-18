@@ -22,6 +22,10 @@ exist in this repository.
 - [x] **Narration pacing calibration and quality evaluation.** Word-count pacing
   calibration for the local narrator, deterministic geometry/semantic warnings,
   persisted-job quality reports, and bounded retries for malformed LLM output.
+- [x] **Production readiness.** Persistent queued worker recovery, owned-process
+  cancellation, assembly staging checkpoints, backup/restore, OCR language
+  support/local bundle, grounded figure associations, reversible Arabic UI,
+  deployment guard/token auth, and educational-quality dimensions.
 - [x] **Web studio and product API.** FastAPI upload/job/status/video/quality/
   resume/rebuild endpoints, persistent web-job manifests, responsive HTML/CSS/JS
   studio, cached real demo, screenshots, and browser verification.
@@ -129,7 +133,7 @@ adapter and a real lesson planner to run from a document.
 
 ## Verification baseline
 
-- `python -m pytest -q` from the repository root: 478 tests, no network or paid
+- `python -m pytest -q` from the repository root: 494 tests, no network or paid
   calls (FFmpeg-dependent tests skip when the tools are absent).
 - `python scripts/check_environment.py --json`: local media/TTS capability report
   without a paid Gemini call.

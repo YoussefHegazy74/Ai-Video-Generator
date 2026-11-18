@@ -310,6 +310,7 @@ class FFmpegAssembler:
         output_path: Path,
         *,
         progress: ProgressCallback | None = None,
+        reuse_existing: bool = False,
     ) -> Path:
         work_dir = Path(work_dir).resolve()
         work_dir.mkdir(parents=True, exist_ok=True)
@@ -324,12 +325,14 @@ class FFmpegAssembler:
                 if progress:
                     progress("rendering_intro", 0.02)
                 path = work_dir / "normalized-000-intro.mp4"
-                self._render_title_card(entry, path, "intro")
+                if not (reuse_existing and self._reusable_normalized(path, entry)):
+                    self._render_title_card(entry, path, "intro")
             elif entry.kind == "outro":
                 if progress:
                     progress("rendering_outro", 0.88)
                 path = work_dir / f"normalized-{position:03d}-outro.mp4"
-                self._render_title_card(entry, path, "outro")
+                if not (reuse_existing and self._reusable_normalized(path, entry)):
+                    self._render_title_card(entry, path, "outro")
             else:
                 if progress:
                     progress(
@@ -337,7 +340,8 @@ class FFmpegAssembler:
                         0.10 + 0.75 * ((entry.scene_index or 0) / max(1, scene_total)),
                     )
                 path = work_dir / f"normalized-{position:03d}-scene.mp4"
-                self._normalize_scene(entry, path, scene_total)
+                if not (reuse_existing and self._reusable_normalized(path, entry)):
+                    self._normalize_scene(entry, path, scene_total)
             self._verify_normalized(path, entry.duration_seconds)
             normalized.append(path)
 
@@ -351,6 +355,15 @@ class FFmpegAssembler:
         return output_path
 
     # ------------------------------------------------------------- normalization
+
+    def _reusable_normalized(self, path: Path, entry: AssemblyEntry) -> bool:
+        if not path.is_file() or path.stat().st_size <= 0:
+            return False
+        try:
+            self._verify_normalized(path, entry.duration_seconds)
+        except AppError:
+            return False
+        return True
 
     def _normalize_scene(
         self, entry: AssemblyEntry, output_path: Path, scene_total: int

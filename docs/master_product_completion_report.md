@@ -220,7 +220,7 @@ Screenshots:
 ## 13. Test results
 
 ```text
-python -m pytest -q                 478 passed in 31.76s
+python -m pytest -q                 494 passed in 31.76s
 python -m compileall -q ...         passed
 import walk                         passed (132 modules)
 pyflakes                            passed

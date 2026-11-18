@@ -132,7 +132,8 @@ p { margin: 0; }
 .status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .status.completed { background: rgba(85,91,61,.12); color: var(--success); }
 .status.running, .status.queued { background: rgba(198,107,78,.12); color: var(--terracotta-dark); }
-.status.failed, .status.interrupted { background: rgba(157,75,59,.11); color: var(--danger); }
+.status.failed, .status.interrupted, .status.cancelled { background: rgba(157,75,59,.11); color: var(--danger); }
+.status.starting, .status.cancelling { background: rgba(198,107,78,.12); color: var(--terracotta-dark); }
 .empty-state { border: 1px dashed var(--line); border-radius: var(--radius); padding: 50px 26px; text-align: center; background: rgba(252,250,245,.55); }
 .empty-state p { color: #68675F; margin: 10px auto 22px; max-width: 450px; }
 .wizard { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; align-items: start; padding-top: 30px; }
@@ -171,6 +172,10 @@ p { margin: 0; }
 .scene-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .scene-table th { text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: .1em; color: var(--gray); font-weight: 600; padding: 8px 6px; border-bottom: 1px solid var(--line); }
 .scene-table td { padding: 10px 6px; border-bottom: 1px solid var(--sand-soft); vertical-align: top; }
+.figure-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
+.figure-card { margin: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--ivory); }
+.figure-card img { width: 100%; max-height: 220px; object-fit: contain; display: block; background: #FFFDFA; }
+.figure-card figcaption { display: grid; gap: 3px; padding: 10px; font-size: 12px; }
 .quality-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 16px 0; }
 .quality-stat { background: var(--ivory); border-radius: 10px; padding: 12px; }
 .quality-stat b { display: block; font-family: var(--serif); font-size: 24px; }
@@ -210,7 +215,7 @@ pre.log { white-space: pre-wrap; word-break: break-word; background: #242520; co
   .hero { padding-bottom: 46px; }
   .hero-lede { font-size: 16px; }
   h1 { font-size: 44px; }
-  .steps, .feature-grid, .form-grid, .quality-grid { grid-template-columns: 1fr; }
+  .steps, .feature-grid, .form-grid, .quality-grid, .figure-grid { grid-template-columns: 1fr; }
   .stage-list { grid-template-columns: repeat(2, 1fr); }
   .page-head { flex-direction: column; align-items: start; }
   .board-body { grid-template-columns: 1fr; }

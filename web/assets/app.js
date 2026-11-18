@@ -10,6 +10,7 @@
     pollTimer: null,
     lang: localStorage.getItem("lecture-lang") || "en",
     currentJob: null,
+    jobFilter: "",
   };
 
   const STAGES = [
@@ -27,6 +28,44 @@
       .replaceAll(">", "&gt;")
       .replaceAll('"', "&quot;")
       .replaceAll("'", "&#039;");
+  }
+
+  const textOriginals = new WeakMap();
+  const attributeOriginals = new WeakMap();
+
+  function translatedText(value) {
+    if (state.lang !== "ar") return value;
+    const match = /^(\s*)([\s\S]*?)(\s*)$/.exec(value);
+    if (!match) return value;
+    const translated = window.LECTURE_AR?.[match[2]];
+    return translated ? `${match[1]}${translated}${match[3]}` : value;
+  }
+
+  function applyTranslations(root = document.body) {
+    if (!root) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const node of nodes) {
+      const parent = node.parentElement;
+      if (!parent || ["SCRIPT", "STYLE"].includes(parent.tagName)) continue;
+      if (!textOriginals.has(node)) textOriginals.set(node, node.nodeValue);
+      const original = textOriginals.get(node);
+      node.nodeValue = state.lang === "ar" ? translatedText(original) : original;
+    }
+    for (const el of root.querySelectorAll("[placeholder], [aria-label], [title]")) {
+      let originals = attributeOriginals.get(el);
+      if (!originals) {
+        originals = {};
+        attributeOriginals.set(el, originals);
+      }
+      for (const attr of ["placeholder", "aria-label", "title"]) {
+        const value = el.getAttribute(attr);
+        if (!value) continue;
+        if (!(attr in originals)) originals[attr] = value;
+        el.setAttribute(attr, state.lang === "ar" ? translatedText(originals[attr]) : originals[attr]);
+      }
+    }
   }
 
   function toast(message) {
@@ -54,7 +93,7 @@
     if (!value) return "—";
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return String(value);
-    return date.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    return date.toLocaleString(state.lang === "ar" ? "ar-EG" : undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
   }
 
   function fmtDuration(seconds) {
@@ -71,11 +110,11 @@
   }
 
   function statusClass(status) {
-    return ["completed", "running", "queued", "failed", "interrupted"].includes(status) ? status : "";
+    return ["completed", "running", "queued", "starting", "cancelling", "cancelled", "failed", "interrupted"].includes(status) ? status : "";
   }
 
   function statusLabel(status) {
-    return ({ queued: "Queued", running: "In progress", completed: "Completed", failed: "Needs attention", interrupted: "Interrupted" })[status] || status || "Unknown";
+    return ({ queued: "Queued", starting: "Starting", running: "In progress", cancelling: "Cancelling", cancelled: "Cancelled", completed: "Completed", failed: "Needs attention", interrupted: "Interrupted" })[status] || status || "Unknown";
   }
 
   function pageHead(eyebrow, title, lede, actions = "") {
@@ -141,12 +180,17 @@
     `;
     const demoButton = document.getElementById("demo-btn");
     if (demoButton) demoButton.addEventListener("click", createDemo);
+    applyTranslations(app);
   }
 
   async function workspace() {
     app.innerHTML = pageHead("Studio", "Your projects", "Every job below is a real generation run, with its source, status, and quality evidence.", `<a class="btn btn-primary" href="#/new">New video</a><button class="btn btn-secondary" id="workspace-demo" type="button" ${state.config?.demo_available ? "" : "disabled"}>Cached demo</button>`);
-    app.insertAdjacentHTML("beforeend", `<div id="jobs-region"><div class="empty-state"><p>Loading projects…</p></div></div>`);
+    app.insertAdjacentHTML("beforeend", `<div class="actions" style="margin-bottom:16px"><input id="job-search" type="search" placeholder="Search projects, sources, or status" aria-label="Search projects" style="max-width:380px;width:100%;border:1px solid var(--line);border-radius:999px;padding:10px 16px;background:var(--paper)"></div><div id="jobs-region"><div class="empty-state"><p>Loading projects…</p></div></div>`);
     document.getElementById("workspace-demo")?.addEventListener("click", createDemo);
+    document.getElementById("job-search").addEventListener("input", (event) => {
+      state.jobFilter = event.target.value.trim().toLowerCase();
+      renderJobs();
+    });
     try {
       const data = await api("/api/jobs");
       state.jobs = data.jobs || [];
@@ -159,16 +203,28 @@
   function renderJobs() {
     const region = document.getElementById("jobs-region");
     if (!region) return;
+    const filtered = state.jobs.filter((job) => {
+      if (!state.jobFilter) return true;
+      const haystack = `${job.title || ""} ${job.source?.filename || ""} ${job.status || ""} ${job.quality_status || ""}`.toLowerCase();
+      return haystack.includes(state.jobFilter);
+    });
     if (!state.jobs.length) {
       region.innerHTML = `<div class="empty-state"><h3>No projects yet</h3><p>Begin with a PDF, or run the cached demonstration lesson to see the full pipeline without spending provider tokens.</p><div class="actions" style="justify-content:center"><a class="btn btn-primary" href="#/new">Create your first video</a>${state.config?.demo_available ? `<button class="btn btn-secondary" id="empty-demo">Run cached demo</button>` : ""}</div></div>`;
       document.getElementById("empty-demo")?.addEventListener("click", createDemo);
+      applyTranslations(region);
       return;
     }
-    region.innerHTML = `<div class="jobs-grid">${state.jobs.map((job) => `
+    if (!filtered.length) {
+      region.innerHTML = `<div class="empty-state"><h3>No matching projects</h3><p>Try a different title, source filename, or status.</p></div>`;
+      applyTranslations(region);
+      return;
+    }
+    region.innerHTML = `<div class="jobs-grid">${filtered.map((job) => `
       <a class="job-card" href="#/jobs/${encodeURIComponent(job.web_job_id)}">
         <div class="job-card-head"><h3>${esc(job.title)}</h3><span class="status ${statusClass(job.status)}">${esc(statusLabel(job.status))}</span></div>
         <div class="job-meta"><span>${esc(job.source?.filename || "Source document")}</span><span>${esc(fmtDate(job.created_at))}</span><span>${esc(job.kind === "demo" ? "Cached demo" : "PDF project")}</span>${job.quality_status ? `<span>Quality: ${esc(job.quality_status)}</span>` : ""}</div>
       </a>`).join("")}</div>`;
+    applyTranslations(region);
   }
 
   function newProject() {
@@ -197,6 +253,7 @@
               <div class="field"><label for="max-scenes">Maximum scenes</label><select id="max-scenes">${[1,2,3,4,5,6,7,8].map(n => `<option value="${n}" ${n === 2 ? "selected" : ""}>${n}</option>`).join("")}</select></div>
               <div class="field"><label for="language">Language</label><select id="language"><option value="en">English</option><option value="ar">Arabic</option></select></div>
               <div class="field"><label for="level">Audience</label><select id="level"><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></div>
+              <div class="field" id="ocr-field" hidden><label for="ocr-language">Scanned pages / OCR</label><select id="ocr-language"><option value="">Leave empty pages without OCR</option><option value="eng">English OCR (eng)</option><option value="ara">Arabic OCR (ara)</option><option value="eng+ara">English + Arabic OCR</option></select><small id="ocr-hint"></small></div>
             </div>
             <div class="spacer"></div>
             <div class="notice" id="upload-warning" hidden></div>
@@ -224,6 +281,7 @@
       if (file) uploadFile(file);
     });
     document.getElementById("start-job").addEventListener("click", startJob);
+    applyTranslations(app);
   }
 
   async function uploadFile(file) {
@@ -251,6 +309,14 @@
         warning.hidden = true;
       }
       document.getElementById("settings-panel").hidden = false;
+      const ocrField = document.getElementById("ocr-field");
+      if (state.config?.ocr_available) {
+        ocrField.hidden = false;
+        document.getElementById("ocr-hint").textContent = `Local OCR available: ${(state.config.ocr_languages || []).join(", ")}`;
+      } else {
+        ocrField.hidden = true;
+        document.getElementById("ocr-hint").textContent = `OCR unavailable: ${state.config?.ocr_reason || "no local engine"}`;
+      }
       if (!document.getElementById("job-title").value) {
         document.getElementById("job-title").value = file.name.replace(/\.pdf$/i, "").replaceAll(/[_-]+/g, " ");
       }
@@ -259,6 +325,7 @@
       ["page-range", "duration", "max-scenes", "language", "level", "job-title"].forEach(id => document.getElementById(id).addEventListener("input", updateReview));
       document.getElementById("page-range").addEventListener("input", updateReview);
       updateReview();
+      applyTranslations(app);
     } catch (error) {
       uploadState.innerHTML = `<div class="error-box">${esc(error.message)}</div>`;
       title.textContent = "Try another PDF";
@@ -271,13 +338,16 @@
   function updateReview() {
     if (!state.upload) return;
     const values = ["page-range", "duration", "max-scenes", "language", "level", "job-title"].map(id => document.getElementById(id)?.value ?? "");
+    const ocr = document.getElementById("ocr-language")?.value || "";
     document.getElementById("review-box").innerHTML = `
       <div><span>Document</span><strong>${esc(state.upload.filename)}</strong></div>
       <div><span>Pages</span><strong>${esc(values[0] || "—")}</strong></div>
       <div><span>Duration</span><strong>${esc(values[1] || "—")} s</strong></div>
       <div><span>Scenes</span><strong>${esc(values[2] || "—")}</strong></div>
       <div><span>Language</span><strong>${esc(values[3] === "ar" ? "Arabic" : "English")}</strong></div>
-      <div><span>Audience</span><strong>${esc(values[4] || "—")}</strong></div>`;
+      <div><span>Audience</span><strong>${esc(values[4] || "—")}</strong></div>
+      ${ocr ? `<div><span>OCR</span><strong>${esc(ocr)}</strong></div>` : ""}`;
+    applyTranslations(document.getElementById("review-box"));
   }
 
   async function startJob() {
@@ -294,6 +364,7 @@
         max_scenes: Number(document.getElementById("max-scenes").value),
         language: document.getElementById("language").value,
         level: document.getElementById("level").value,
+        ocr_language: document.getElementById("ocr-language")?.value || null,
       };
       const job = await api("/api/jobs", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
       location.hash = `#/jobs/${encodeURIComponent(job.web_job_id)}`;
@@ -351,10 +422,15 @@
             <div class="video-shell" id="video-shell">${video ? `<video controls preload="metadata" src="${esc(video)}"></video>` : `<p>${done ? "Final video is unavailable." : "The final film will appear here when assembly completes."}</p>`}</div>
             <div class="actions" style="margin-top:14px">
               ${video ? `<a class="btn btn-primary" href="${esc(video)}" download>Download MP4</a>` : ""}
+              ${job.can_cancel ? `<button class="btn btn-secondary" id="cancel-btn">Cancel job</button>` : ""}
               ${canResume ? `<button class="btn btn-secondary" id="resume-btn">Resume job</button>` : ""}
               ${canRebuild ? `<button class="btn btn-secondary" id="rebuild-btn">Rebuild as new job</button>` : ""}
             </div>
           </section>
+          ${(job.figures || []).length ? `<section class="panel">
+            <p class="eyebrow">Source figures</p>
+            <div class="figure-grid">${(job.figures || []).map(figure => `<figure class="figure-card"><img src="${esc(figure.image_url)}" alt="${esc(figure.caption || 'Extracted source figure')}" loading="lazy"><figcaption><strong>${esc(figure.caption || `Figure on page ${figure.page_number}`)}</strong><span class="small muted">${esc(figure.status)} · ${esc(figure.recommended_use)}</span></figcaption></figure>`).join("")}</div>
+          </section>` : ""}
           <section class="panel">
             <p class="eyebrow">Scenes</p>
             ${scenes.length ? `<table class="scene-table"><thead><tr><th>#</th><th>Scene</th><th>Status</th><th>Duration</th></tr></thead><tbody>${scenes.map(s => `<tr><td>${Number(s.scene_index) + 1}</td><td>${esc(s.title || s.scene_id)}</td><td>${esc(s.status || "—")}</td><td>${fmtDuration(s.measured_duration_seconds ?? s.target_duration_seconds)}</td></tr>`).join("")}</tbody></table>` : `<p class="muted small">Scene data appears after scene planning and generation.</p>`}
@@ -380,12 +456,23 @@
         </aside>
       </div>`;
 
+    document.getElementById("cancel-btn")?.addEventListener("click", () => cancelJob(job.web_job_id));
     document.getElementById("resume-btn")?.addEventListener("click", () => resumeJob(job.web_job_id));
     document.getElementById("rebuild-btn")?.addEventListener("click", () => rebuildJob(job.web_job_id));
+    applyTranslations(app);
     document.getElementById("log-details")?.addEventListener("toggle", async (event) => {
       if (!event.target.open) return;
       try { document.getElementById("log-content").textContent = await api(`/api/jobs/${encodeURIComponent(job.web_job_id)}/log`); } catch (error) { document.getElementById("log-content").textContent = error.message; }
     });
+  }
+
+  async function cancelJob(id) {
+    if (!window.confirm("Cancel this job? Completed artifacts are preserved.")) return;
+    try {
+      await api(`/api/jobs/${encodeURIComponent(id)}/cancel`, { method: "POST" });
+      toast("Cancellation requested");
+      route();
+    } catch (error) { toast(error.message); }
   }
 
   async function resumeJob(id) {
@@ -409,7 +496,7 @@
       const job = await api(`/api/jobs/${encodeURIComponent(id)}`);
       state.currentJob = job;
       jobView(job);
-      if (["queued", "running"].includes(job.status)) {
+      if (["queued", "starting", "running", "cancelling"].includes(job.status)) {
         state.pollTimer = setTimeout(() => jobPage(id), 2500);
       }
     } catch (error) {
@@ -430,21 +517,19 @@
     else if (parts[0] === "workspace") { document.title = "Studio — Lecture"; workspace(); }
     else if (parts[0] === "new") { document.title = "New video — Lecture"; newProject(); }
     else if (parts[0] === "jobs" && parts[1]) { document.title = "Project — Lecture"; jobPage(decodeURIComponent(parts[1])); }
-    else { document.title = "Not found — Lecture"; app.innerHTML = pageHead("Lecture", "Page not found", "Check the address or return to the studio.", `<a class="btn btn-primary" href="#/workspace">Studio</a>`); }
+    else { document.title = "Not found — Lecture"; app.innerHTML = pageHead("Lecture", "Page not found", "Check the address or return to the studio.", `<a class="btn btn-primary" href="#/workspace">Studio</a>`); applyTranslations(app); }
   }
 
   function applyLanguage() {
     const rtl = state.lang === "ar";
     document.documentElement.lang = state.lang;
-    // The editorial page shell stays LTR until the body copy is fully
-    // localized; navigation/footer strings render in their native bidi order.
-    document.documentElement.dir = "ltr";
+    document.documentElement.dir = rtl ? "rtl" : "ltr";
     document.querySelectorAll("[data-en][data-ar]").forEach((el) => {
       el.textContent = rtl ? el.dataset.ar : el.dataset.en;
-      el.dir = rtl ? "rtl" : "ltr";
     });
     const toggle = document.getElementById("lang-toggle");
     if (toggle) toggle.textContent = rtl ? "English" : "العربية";
+    applyTranslations(document.body);
     localStorage.setItem("lecture-lang", state.lang);
   }
 

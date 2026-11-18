@@ -224,6 +224,7 @@ def test_completed_job_video_and_quality_endpoints(tmp_path):
     rendered = json.dumps(job)
     assert "workflow_dir" not in rendered
     assert '"job_dir"' not in rendered
+    assert '"command"' not in rendered
     assert "/mnt/" not in rendered
     video_response = client.get(f"/api/jobs/{web_job_id}/video")
     assert video_response.status_code == 200
@@ -285,9 +286,169 @@ def test_job_resume_endpoint_uses_persisted_job_command(tmp_path):
     )
     record.update(status="failed", stage="failed", error="test failure")
     manager._write_record(record)
+    manager._processes.clear()
 
     resumed = client.post(f"/api/jobs/{web_job_id}/resume")
     assert resumed.status_code == 200
     assert resumed.json()["status"] in {"queued", "running"}
     assert len(commands) == 2
     assert "resume_job.py" in " ".join(commands[-1])
+
+
+class ControlledProcess(BlockingProcess):
+    def __init__(self) -> None:
+        super().__init__()
+        self.returncode = None
+
+    def terminate(self) -> None:
+        self.returncode = 143
+        self._event.set()
+
+
+def test_worker_queue_concurrency_and_cancellation(tmp_path):
+    settings = _settings(tmp_path)
+    processes: list[ControlledProcess] = []
+
+    def launcher(command: list[str], _log_file: Path):
+        process = ControlledProcess()
+        processes.append(process)
+        return process
+
+    manager = WebJobManager(
+        settings,
+        repo_root=REPO_ROOT,
+        launcher=launcher,
+        demo_available=True,
+        max_concurrent_jobs=1,
+    )
+    uploaded = manager.save_upload(
+        "mini_lesson.pdf", FIXTURE.read_bytes()
+    )
+    path = manager.upload_path(uploaded["upload_id"])
+    first = manager.create_pdf_job(
+        upload_id=uploaded["upload_id"],
+        pdf_path=path,
+        page_ranges="1-2",
+        title="First queued job",
+        duration=20,
+        max_scenes=1,
+        language="en",
+        level="beginner",
+    )
+    second = manager.create_pdf_job(
+        upload_id=uploaded["upload_id"],
+        pdf_path=path,
+        page_ranges="1-2",
+        title="Second queued job",
+        duration=21,
+        max_scenes=1,
+        language="en",
+        level="beginner",
+    )
+
+    assert first["status"] in {"starting", "running"}
+    assert len(processes) == 1
+    second_record = manager.get_job(second["web_job_id"])
+    assert second_record["status"] == "queued"
+    assert second_record["queue_position"] == 1
+
+    cancelled = manager.cancel_job(second["web_job_id"])
+    assert cancelled["status"] == "cancelled"
+
+    running = manager.cancel_job(first["web_job_id"])
+    assert running["status"] in {"running", "cancelled"}
+    for _ in range(30):
+        if manager.get_job(first["web_job_id"])["status"] == "cancelled":
+            break
+        import time
+
+        time.sleep(0.05)
+    final = manager.get_job(first["web_job_id"])
+    assert final["status"] == "cancelled"
+    assert final["error"]
+
+
+def test_worker_restart_dispatches_queued_and_marks_orphan_running(tmp_path):
+    settings = _settings(tmp_path)
+    commands: list[list[str]] = []
+
+    def launcher(command: list[str], _log_file: Path):
+        commands.append(command)
+        return BlockingProcess()
+
+    manager = WebJobManager(
+        settings,
+        repo_root=REPO_ROOT,
+        launcher=launcher,
+        demo_available=True,
+        max_concurrent_jobs=1,
+    )
+    manager._write_record(
+        {
+            "schema_version": "1.0",
+            "web_job_id": "restart-queued",
+            "kind": "demo",
+            "title": "Queued restart",
+            "status": "queued",
+            "stage": "queued",
+            "progress_percent": 0,
+            "created_at": "2026-11-18T00:00:00+00:00",
+            "updated_at": "2026-11-18T00:00:00+00:00",
+            "fingerprint": "restart-queued",
+            "config": {},
+            "source": {},
+            "media_job_id": "web-restart-queued",
+            "command": ["python", "fake.py", "restart-queued"],
+            "exit_code": None,
+            "error": None,
+        }
+    )
+    manager._write_record(
+        {
+            "schema_version": "1.0",
+            "web_job_id": "restart-orphan",
+            "kind": "demo",
+            "title": "Orphan",
+            "status": "running",
+            "stage": "running",
+            "progress_percent": 10,
+            "created_at": "2026-11-18T00:00:01+00:00",
+            "updated_at": "2026-11-18T00:00:01+00:00",
+            "fingerprint": "restart-orphan",
+            "config": {},
+            "source": {},
+            "media_job_id": "web-restart-orphan",
+            "pid": 999999,
+            "exit_code": None,
+            "error": None,
+        }
+    )
+
+    restarted = WebJobManager(
+        settings,
+        repo_root=REPO_ROOT,
+        launcher=launcher,
+        demo_available=True,
+        max_concurrent_jobs=1,
+    )
+
+    assert restarted.get_job("restart-queued")["status"] in {"starting", "running"}
+    assert len(commands) == 1
+    orphan = restarted.get_job("restart-orphan")
+    assert orphan["status"] == "interrupted"
+    assert "persisted artifacts" in orphan["error"]
+
+
+def test_optional_token_auth_and_security_headers(tmp_path, monkeypatch):
+    client, _manager, _commands = _client(tmp_path)
+    monkeypatch.setenv("AIVG_WEB_API_TOKEN", "test-token")
+    unauth = client.get("/api/config")
+    assert unauth.status_code == 401
+    assert client.get("/api/health").status_code == 200
+    authorized = client.get(
+        "/api/config",
+        headers={"authorization": "Bearer test-token"},
+    )
+    assert authorized.status_code == 200
+    assert authorized.headers["x-content-type-options"] == "nosniff"
+    assert "frame-ancestors 'none'" in authorized.headers["content-security-policy"]

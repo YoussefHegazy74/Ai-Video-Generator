@@ -44,9 +44,11 @@ from ..agents.visual_design.prompts import VISUAL_PROMPT_VERSION
 from ..core.logging import get_logger
 from ..core.settings import AppSettings
 from ..ingestion.figure_extractor import (
+    PdfFigure,
     extract_page_figures,
     save_figures,
 )
+from ..ingestion.figure_mapping import associate_figures
 from ..ingestion.page_extractor import select_pages
 from ..ingestion.pdf_parser import PdfDocument
 from ..models.lesson_plan import AudienceLevel, LessonPlan
@@ -117,6 +119,7 @@ class PDFWorkflowRequest:
     max_scene_duration_seconds: float | None = None
     max_scenes: int = 5
     max_chars_per_page: int = 4_000
+    ocr_language: str | None = None
 
     def __post_init__(self) -> None:
         path = Path(self.pdf_path)
@@ -142,6 +145,8 @@ class PDFWorkflowRequest:
             raise PDFWorkflowError("max_scenes must be between 1 and 8")
         if self.max_chars_per_page < 1:
             raise PDFWorkflowError("max_chars_per_page must be positive")
+        if self.ocr_language is not None and not self.ocr_language.strip():
+            raise PDFWorkflowError("ocr_language must not be blank")
         if (
             self.min_scene_duration_seconds is not None
             and self.max_scene_duration_seconds is not None
@@ -163,6 +168,7 @@ class IngestedPDF:
     document_id: str
     document_title: str
     manifest_path: Path
+    figures: tuple[PdfFigure, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -324,6 +330,7 @@ class PDFWorkflow:
                 request.page_ranges,
                 document_id=document_id,
                 max_chars_per_page=request.max_chars_per_page,
+                ocr_language=request.ocr_language,
             )
         except Exception as exc:
             raise PDFWorkflowStageError("pdf_ingestion", exc) from exc
@@ -362,6 +369,7 @@ class PDFWorkflow:
         source_sha256 = _sha256_file(request.pdf_path)
         figure_records: list[dict[str, Any]] = []
         figure_warnings: list[str] = []
+        figures: tuple[PdfFigure, ...] = ()
         try:
             figures = extract_page_figures(
                 request.pdf_path,
@@ -412,6 +420,10 @@ class PDFWorkflow:
                     str(page.page_number): len(page.text)
                     for page in canonical_pages
                 },
+                "page_extraction_sources": {
+                    str(page.page_number): page.extraction_source
+                    for page in canonical_pages
+                },
             },
             "excerpts": [excerpt.to_dict() for excerpt in ingestion.excerpts],
             "figures": figure_records,
@@ -428,6 +440,7 @@ class PDFWorkflow:
             document_id=document_id,
             document_title=document_title,
             manifest_path=manifest_path,
+            figures=figures,
         )
         return self._ingested
 
@@ -756,6 +769,34 @@ class PDFWorkflow:
             ],
         }
 
+    def _write_figure_associations(self, lesson_plan: LessonPlan) -> None:
+        if not self._ingested or not self._ingested.figures:
+            return
+        selected_pages = {
+            page.page_number: page.text
+            for page in self._ingested.document.pages
+            if any(
+                page_range.contains(page.page_number)
+                for page_range in self._ingested.selected_ranges
+            )
+        }
+        associations = associate_figures(
+            self._ingested.figures,
+            page_texts=selected_pages,
+            excerpts=self._ingested.excerpts,
+            lesson_plan=lesson_plan,
+        )
+        _write_json(
+            self.output_dir / "figures" / "figure_associations.json",
+            {
+                "schema_version": "1.0",
+                "lesson_id": lesson_plan.lesson_id,
+                "associations": [
+                    association.to_dict() for association in associations
+                ],
+            },
+        )
+
     # ------------------------------------------------------------------- run
     def run(
         self,
@@ -804,6 +845,7 @@ class PDFWorkflow:
 
         result = self.plan_lesson(reuse=reuse_planning)
         lesson_plan = result.lesson_plan
+        self._write_figure_associations(lesson_plan)
         packages, planning_dir = self.run_scene_planning(
             lesson_plan, reuse=reuse_planning
         )

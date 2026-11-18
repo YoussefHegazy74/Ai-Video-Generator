@@ -39,8 +39,10 @@ EN/AR shell toggle; full body-copy localization remains future work.
 | GET | `/api/jobs/{id}/quality` | quality report JSON |
 | GET | `/api/jobs/{id}/log` | tail of the CLI log |
 | GET | `/api/jobs/{id}/video` | safe final MP4 response |
+| GET | `/api/jobs/{id}/figures/{figure_id}` | safe extracted source-figure image |
 | POST | `/api/jobs/{id}/resume` | resume persisted media job or PDF retry |
 | POST | `/api/jobs/{id}/rebuild` | create a new forced-rebuild job |
+| POST | `/api/jobs/{id}/cancel` | cancel a queued/owned running job safely |
 
 ### Security behavior
 
@@ -51,10 +53,17 @@ EN/AR shell toggle; full body-copy localization remains future work.
 - Video paths are resolved and checked under the storage root.
 - Responses do not expose absolute workflow/log paths or credentials.
 - Logs are truncated to a tail and repository/storage paths are redacted.
-- Long-running work runs in a subprocess, not in a request handler.
+- Long-running work runs in an owned subprocess, not in a request handler.
+- A persistent local queue limits concurrency (`AIVG_WEB_MAX_CONCURRENT_JOBS`,
+  default 1) and preserves creation order.
 - Duplicate active submissions with the same fingerprint return the existing job.
-- Jobs interrupted by a server restart are marked `interrupted` and can be
-  resumed from persisted artifacts.
+- Running jobs are recovered safely: owned processes are identified through
+  `/proc`, orphaned jobs are marked `interrupted`, and queued jobs are dispatched.
+- Cancellation terminates only the authenticated owned process group and
+  preserves completed scene/assembly artifacts.
+- Optional `AIVG_WEB_API_TOKEN` bearer auth and security headers are supported;
+  non-loopback startup requires an explicit deployment auth mode. See
+  `docs/deployment.md`.
 
 ## Frontend implementation
 

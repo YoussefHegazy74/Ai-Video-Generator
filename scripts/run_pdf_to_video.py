@@ -119,6 +119,11 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
         help="Requested learning objective (repeatable)",
     )
     parser.add_argument(
+        "--ocr-language",
+        default=None,
+        help="OCR empty selected pages with a local Tesseract language (e.g. eng, ara, eng+ara)",
+    )
+    parser.add_argument(
         "--max-scenes",
         type=int,
         default=5,
@@ -244,6 +249,7 @@ def main(argv: list[str] | None = None) -> int:
             style_guidance=args.style_guidance,
             learning_objectives=tuple(args.objective or ()),
             max_scenes=args.max_scenes,
+            ocr_language=args.ocr_language,
         )
 
         cancel_path = (

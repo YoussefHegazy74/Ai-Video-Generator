@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +26,7 @@ class CreateJobRequest(BaseModel):
     max_scenes: int = Field(default=2, ge=1, le=8)
     language: str = Field(default="en", max_length=32)
     level: str = Field(default="beginner", max_length=32)
+    ocr_language: str | None = Field(default=None, max_length=32)
 
 
 def create_app(
@@ -34,12 +36,40 @@ def create_app(
     web_root: Path | None = None,
 ) -> FastAPI:
     active_settings = settings or load_settings()
-    active_manager = manager or WebJobManager(active_settings)
+    active_manager = manager or WebJobManager(
+        active_settings,
+        max_concurrent_jobs=max(
+            1, int(os.environ.get("AIVG_WEB_MAX_CONCURRENT_JOBS", "1"))
+        ),
+    )
     root = (web_root or _WEB_ROOT).resolve()
 
     app = FastAPI(title="AI Educational Video Studio", version="1.0")
     app.state.settings = active_settings
     app.state.jobs = active_manager
+
+    @app.middleware("http")
+    async def security_middleware(request: Request, call_next):
+        path = request.url.path
+        token = os.environ.get("AIVG_WEB_API_TOKEN")
+        if token and path.startswith("/api/") and path != "/api/health":
+            if request.headers.get("authorization") != f"Bearer {token}":
+                return JSONResponse(
+                    status_code=401,
+                    content={"error": "authentication required"},
+                    headers={"WWW-Authenticate": "Bearer"},
+                )
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault(
+            "Content-Security-Policy",
+            "default-src 'self'; img-src 'self' data:; media-src 'self'; "
+            "style-src 'self' 'unsafe-inline'; script-src 'self'; "
+            "connect-src 'self'; frame-ancestors 'none'; base-uri 'self'",
+        )
+        return response
 
     @app.exception_handler(WebJobError)
     async def web_job_error(_request: Request, exc: WebJobError) -> JSONResponse:
@@ -100,6 +130,7 @@ def create_app(
             max_scenes=payload.max_scenes,
             language=payload.language,
             level=payload.level,
+            ocr_language=payload.ocr_language,
         )
 
     @app.post("/api/demo-jobs")
@@ -122,6 +153,21 @@ def create_app(
     def get_log(web_job_id: str) -> str:
         return active_manager.get_log(web_job_id)
 
+    @app.get("/api/jobs/{web_job_id}/figures/{figure_id}")
+    def get_figure(web_job_id: str, figure_id: str) -> FileResponse:
+        path = active_manager.figure_path(web_job_id, figure_id)
+        media_type = {
+            ".png": "image/png",
+            ".jpg": "image/jpeg",
+            ".jpeg": "image/jpeg",
+            ".gif": "image/gif",
+        }.get(path.suffix.lower(), "application/octet-stream")
+        return FileResponse(
+            path,
+            media_type=media_type,
+            headers={"Cache-Control": "private, max-age=300"},
+        )
+
     @app.get("/api/jobs/{web_job_id}/video")
     def get_video(web_job_id: str) -> FileResponse:
         path = active_manager.video_path(web_job_id)
@@ -135,6 +181,10 @@ def create_app(
     @app.post("/api/jobs/{web_job_id}/resume")
     def resume_job(web_job_id: str) -> dict[str, Any]:
         return active_manager.resume_job(web_job_id)
+
+    @app.post("/api/jobs/{web_job_id}/cancel")
+    def cancel_job(web_job_id: str) -> dict[str, Any]:
+        return active_manager.cancel_job(web_job_id)
 
     @app.post("/api/jobs/{web_job_id}/rebuild")
     def rebuild_job(web_job_id: str) -> dict[str, Any]:

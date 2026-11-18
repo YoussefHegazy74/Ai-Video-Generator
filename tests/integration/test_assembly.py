@@ -244,3 +244,43 @@ def test_assembly_cache_reuses_verified_final_video(
     manifest = artifact_storage.read_json(second.manifest_key)
     assert manifest["job_id"] == "asm_cache_2"
     assert manifest["verification"]["audio_not_silent"] is True
+
+
+def test_assembly_render_reuses_valid_normalized_segments(
+    artifact_storage: ArtifactStorageService,
+    media_tools: FFmpegTools,
+    tmp_path: Path,
+) -> None:
+    scene = _validated_scene(
+        artifact_storage,
+        media_tools,
+        tmp_path,
+        scene_id="resume-segment",
+        scene_index=0,
+        duration=1.0,
+    )
+    scene_set = make_scene_set([scene])
+    service = _assembly_service(media_tools, artifact_storage, _options())
+    plan = service.assembler.build_plan(
+        scene_set,
+        "resume_assembly",
+        service._gate_inputs(scene_set, job_id="resume_assembly"),
+    )
+    work_dir = tmp_path / "assembly-stage"
+    first = work_dir / "final-first.mp4"
+    service.assembler.render(plan, work_dir, first)
+    assert first.is_file()
+
+    def fail_normalize(*args, **kwargs):
+        raise AssertionError("normalized scene should have been reused")
+
+    service.assembler._normalize_scene = fail_normalize  # type: ignore[method-assign]
+    second = work_dir / "final-second.mp4"
+    service.assembler.render(
+        plan,
+        work_dir,
+        second,
+        reuse_existing=True,
+    )
+    assert second.is_file()
+    assert media_tools.probe(second).duration_seconds > 0

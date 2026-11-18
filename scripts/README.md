@@ -136,6 +136,26 @@ python scripts/extract_pdf_figures.py examples/mini_lesson.pdf --pages 1-2 \
 python scripts/run_web_studio.py --host 127.0.0.1 --port 8000
 ```
 
+## `backup_jobs.py`
+
+Creates/verifies/restores hash-manifested backups of a job plus optional web
+record/source upload. Restore is dry-run unless `--apply`.
+
+## `cleanup_uploads.py`
+
+Reports or safely removes unreferenced uploaded PDFs older than a retention
+window; referenced uploads are kept.
+
+## `setup_local_ocr.py`
+
+Downloads/extracts Tesseract and English/Arabic language data under `.tools/ocr`
+without sudo. See `docs/ocr_setup.md`.
+
+## `evaluate_education.py`
+
+Reports separate educational dimensions (objectives, progression, grounding,
+narration, visual relevance, diagram intent) from persisted artifacts.
+
 ## `inspect_pdf.py`
 
 Extracts text from a text-based PDF, selects pages, and optionally emits

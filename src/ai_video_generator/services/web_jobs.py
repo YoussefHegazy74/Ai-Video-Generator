@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import threading
@@ -65,6 +66,7 @@ class WebJobManager:
         repo_root: Path | None = None,
         launcher: Launcher | None = None,
         demo_available: bool | None = None,
+        max_concurrent_jobs: int = 1,
     ) -> None:
         self.settings = settings
         self.repo_root = (repo_root or _REPO_ROOT).resolve()
@@ -75,6 +77,7 @@ class WebJobManager:
         self.logs_dir.mkdir(parents=True, exist_ok=True)
         self._launcher = launcher or self._default_launcher
         self._processes: dict[str, ProcessLike] = {}
+        self._max_concurrent_jobs = max(1, int(max_concurrent_jobs))
         self._lock = threading.RLock()
         self.demo_available = (
             (self.repo_root / "examples" / "demo_lesson" / "lesson_plan.json").is_file()
@@ -83,10 +86,12 @@ class WebJobManager:
             else demo_available
         )
         self._recover_interrupted()
+        self._dispatch()
 
     # ------------------------------------------------------------------ public
 
     def config(self) -> dict[str, Any]:
+        ocr = detect_ocr_backend()
         return {
             "demo_available": self.demo_available,
             "max_upload_bytes": 25 * 1024 * 1024,
@@ -94,7 +99,10 @@ class WebJobManager:
             "default_duration_seconds": 60,
             "languages": ["en", "ar"],
             "levels": ["beginner", "intermediate", "advanced"],
-            "ocr_available": detect_ocr_backend().available,
+            "ocr_available": ocr.available,
+            "ocr_languages": list(ocr.languages),
+            "ocr_reason": ocr.reason,
+            "max_concurrent_jobs": self._max_concurrent_jobs,
             "provider": self.settings.provider.id,
             "llm_provider": self.settings.llm.provider,
             "llm_model": self.settings.llm.selected_model,
@@ -130,6 +138,44 @@ class WebJobManager:
             return ""
         return self.public_text("\n".join(lines[-max(1, min(tail, 1000)):]))
 
+    def cancel_job(self, web_job_id: str) -> dict[str, Any]:
+        self._safe_id(web_job_id, "web_job_id")
+        with self._lock:
+            record = self._read_record(web_job_id)
+            status = record.get("status")
+            if status in {"completed", "failed", "cancelled", "interrupted"}:
+                raise WebJobError("job is not actively cancellable")
+            if status == "queued":
+                record.update(
+                    status="cancelled",
+                    stage="cancelled",
+                    error=None,
+                    cancel_requested=True,
+                    updated_at=_utc_now(),
+                )
+                record.pop("command", None)
+                self._write_record(record)
+                return self._decorate(record)
+            process = self._processes.get(web_job_id)
+            if process is None:
+                raise WebJobError("active process is not owned by this server")
+            record.update(
+                status="running",
+                stage="cancelling",
+                cancel_requested=True,
+                updated_at=_utc_now(),
+            )
+            self._write_record(record)
+            try:
+                pid = int(process.pid)
+                if Path(f"/proc/{pid}").is_dir() and hasattr(os, "killpg"):
+                    os.killpg(os.getpgid(pid), signal.SIGTERM)
+                elif hasattr(process, "terminate"):
+                    process.terminate()  # type: ignore[attr-defined]
+            except (OSError, ProcessLookupError) as exc:
+                raise WebJobError(f"cancellation signal failed: {exc}") from exc
+            return self._decorate(record)
+
     def create_pdf_job(
         self,
         *,
@@ -141,6 +187,7 @@ class WebJobManager:
         max_scenes: int,
         language: str,
         level: str,
+        ocr_language: str | None = None,
         rebuild: bool = False,
     ) -> dict[str, Any]:
         self._safe_id(upload_id, "upload_id")
@@ -175,6 +222,7 @@ class WebJobManager:
                 "max_scenes": int(max_scenes),
                 "language": language,
                 "level": level,
+                "ocr_language": ocr_language,
             }
         )
         with self._lock:
@@ -216,6 +264,8 @@ class WebJobManager:
             ]
             if title and title.strip():
                 command.extend(["--title", title.strip()[:500]])
+            if ocr_language:
+                command.extend(["--ocr-language", ocr_language])
             if rebuild:
                 command.append("--force-rebuild")
             record = {
@@ -237,6 +287,7 @@ class WebJobManager:
                     "language": language,
                     "level": level,
                     "title": (title or "").strip(),
+                    "ocr_language": ocr_language,
                 },
                 "source": {"filename": pdf_path.name, "page_ranges": page_ranges},
                 "media_job_id": media_job_id,
@@ -245,9 +296,10 @@ class WebJobManager:
                 "exit_code": None,
                 "error": None,
             }
+            record["command"] = command
             self._write_record(record)
-            self._launch(record, command)
-            return self._decorate(record)
+            self._dispatch()
+            return self.get_job(web_job_id)
 
     def create_demo_job(self) -> dict[str, Any]:
         if not self.demo_available:
@@ -296,9 +348,10 @@ class WebJobManager:
             "exit_code": None,
             "error": None,
         }
+        record["command"] = command
         self._write_record(record)
-        self._launch(record, command)
-        return self._decorate(record)
+        self._dispatch()
+        return self.get_job(web_job_id)
 
     def resume_job(self, web_job_id: str) -> dict[str, Any]:
         record = self._read_record(web_job_id)
@@ -328,10 +381,12 @@ class WebJobManager:
             status="queued",
             stage="queued",
             error=None,
+            cancel_requested=False,
+            command=command,
             updated_at=_utc_now(),
         )
         self._write_record(record)
-        self._launch(record, command)
+        self._dispatch()
         return self._decorate(record)
 
     def rebuild_job(self, web_job_id: str) -> dict[str, Any]:
@@ -354,6 +409,7 @@ class WebJobManager:
             max_scenes=int(config.get("max_scenes") or 2),
             language=str(config.get("language") or "en"),
             level=str(config.get("level") or "beginner"),
+            ocr_language=config.get("ocr_language"),
             rebuild=True,
         )
 
@@ -404,6 +460,67 @@ class WebJobManager:
 
     # ------------------------------------------------------------------ video
 
+    def figure_path(self, web_job_id: str, figure_id: str) -> Path:
+        self._safe_id(web_job_id, "web_job_id")
+        if not re.fullmatch(r"fig-p[0-9]+-[0-9]+", figure_id):
+            raise WebJobError("invalid figure id")
+        record = self._read_record(web_job_id)
+        workflow_dir = record.get("workflow_dir")
+        if not workflow_dir:
+            raise WebJobError("job has no figure artifacts")
+        root = (Path(workflow_dir) / "figures").resolve()
+        manifest_path = root / "figures.json"
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except Exception as exc:
+            raise WebJobError("figure manifest is unavailable") from exc
+        for entry in manifest.get("figures") or []:
+            if entry.get("figure_id") == figure_id:
+                candidate = (root / str(entry.get("path") or "")).resolve()
+                self._safe_under(candidate, root)
+                if candidate.is_file():
+                    return candidate
+        raise WebJobError("figure not found")
+
+    def _figures(self, record: dict[str, Any], web_job_id: str) -> list[dict[str, Any]]:
+        workflow_dir = record.get("workflow_dir")
+        if not workflow_dir:
+            return []
+        root = (Path(workflow_dir) / "figures").resolve()
+        try:
+            manifest = json.loads((root / "figures.json").read_text(encoding="utf-8"))
+        except Exception:
+            return []
+        associations: dict[str, dict[str, Any]] = {}
+        try:
+            payload = json.loads(
+                (root / "figure_associations.json").read_text(encoding="utf-8")
+            )
+            associations = {
+                str(item.get("figure_id")): item
+                for item in payload.get("associations") or []
+            }
+        except Exception:
+            pass
+        figures = []
+        for entry in manifest.get("figures") or []:
+            figure_id = str(entry.get("figure_id") or "")
+            metadata = associations.get(figure_id, {})
+            figures.append(
+                {
+                    "figure_id": figure_id,
+                    "page_number": entry.get("page_number"),
+                    "width": entry.get("width"),
+                    "height": entry.get("height"),
+                    "status": metadata.get("status", "unmapped"),
+                    "caption": metadata.get("caption"),
+                    "section_title": metadata.get("section_title"),
+                    "recommended_use": metadata.get("recommended_use", "ignore"),
+                    "image_url": f"/api/jobs/{web_job_id}/figures/{figure_id}",
+                }
+            )
+        return figures
+
     def video_path(self, web_job_id: str) -> Path:
         self._safe_id(web_job_id, "web_job_id")
         record = self._read_record(web_job_id)
@@ -432,9 +549,44 @@ class WebJobManager:
             start_new_session=True,
         )
 
-    def _launch(self, record: dict[str, Any], command: list[str]) -> None:
+    def _dispatch(self) -> None:
+        """Start queued jobs up to the configured local concurrency limit."""
+        with self._lock:
+            if len(self._processes) >= self._max_concurrent_jobs:
+                return
+            queued: list[dict[str, Any]] = []
+            for path in self.jobs_dir.glob("*.json"):
+                try:
+                    record = json.loads(path.read_text(encoding="utf-8"))
+                except Exception:
+                    continue
+                if record.get("status") == "queued":
+                    queued.append(record)
+            queued.sort(key=lambda item: str(item.get("created_at") or ""))
+            for record in queued:
+                if len(self._processes) >= self._max_concurrent_jobs:
+                    break
+                command = record.get("command")
+                if not isinstance(command, list) or not command:
+                    record.update(
+                        status="failed",
+                        stage="launch",
+                        error="Persisted job command is missing",
+                        updated_at=_utc_now(),
+                    )
+                    self._write_record(record)
+                    continue
+                self._start(record, [str(item) for item in command])
+
+    def _start(self, record: dict[str, Any], command: list[str]) -> None:
         web_job_id = record["web_job_id"]
         log_file = self.logs_dir / f"{web_job_id}.log"
+        record.update(
+            status="starting",
+            stage="starting",
+            updated_at=_utc_now(),
+        )
+        self._write_record(record)
         try:
             process = self._launcher(command, log_file)
         except Exception as exc:
@@ -446,12 +598,12 @@ class WebJobManager:
             )
             self._write_record(record)
             return
-        with self._lock:
-            self._processes[web_job_id] = process
+        self._processes[web_job_id] = process
         record.update(
             status="running",
             stage="running",
             pid=process.pid,
+            started_at=_utc_now(),
             updated_at=_utc_now(),
         )
         self._write_record(record)
@@ -476,8 +628,13 @@ class WebJobManager:
             return
         record["exit_code"] = exit_code
         record["updated_at"] = _utc_now()
+        record["finished_at"] = _utc_now()
         final = self._final_video_path(record)
-        if exit_code == 0 and final is not None:
+        if record.get("cancel_requested") and exit_code != 0:
+            record["status"] = "cancelled"
+            record["stage"] = "cancelled"
+            record["error"] = "Cancelled by operator; completed artifacts were preserved."
+        elif exit_code == 0 and final is not None:
             record["status"] = "completed"
             record["stage"] = "completed"
             record["progress_percent"] = 100
@@ -489,6 +646,7 @@ class WebJobManager:
                 f"Pipeline exited with code {exit_code}"
             )
         self._write_record(record)
+        self._dispatch()
 
     def _decorate(self, record: dict[str, Any]) -> dict[str, Any]:
         web_job_id = record.get("web_job_id")
@@ -501,6 +659,7 @@ class WebJobManager:
             "pid",
             "media_job_id",
             "exit_code",
+            "command",
         ):
             data.pop(private_key, None)
         data["source"] = dict(record.get("source") or {})
@@ -528,6 +687,7 @@ class WebJobManager:
             data["media_job_status"] = job.get("status")
             data["failures"] = job.get("failures", [])
         data["scenes"] = self._scene_summaries(media_job_id) if media_job_id else []
+        data["figures"] = self._figures(record, web_job_id)
         quality = self._quality(record)
         if data["status"] not in {"completed", "failed"}:
             quality = None
@@ -535,6 +695,22 @@ class WebJobManager:
             quality = self._public_quality(quality)
         data["quality_status"] = quality.get("status") if quality else None
         data["quality"] = quality
+        data["can_cancel"] = data.get("status") in {"queued", "running", "starting"}
+        if data.get("status") == "queued":
+            queued_ids: list[str] = []
+            for path in self.jobs_dir.glob("*.json"):
+                try:
+                    item = json.loads(path.read_text(encoding="utf-8"))
+                except Exception:
+                    continue
+                if item.get("status") == "queued" and item.get("web_job_id"):
+                    queued_ids.append(
+                        (str(item.get("created_at") or ""), str(item["web_job_id"]))
+                    )
+            ordered = [item[1] for item in sorted(queued_ids)]
+            data["queue_position"] = (
+                ordered.index(web_job_id) + 1 if web_job_id in ordered else None
+            )
         return data
 
     def _media_job(self, media_job_id: str | None) -> dict[str, Any] | None:
@@ -661,11 +837,35 @@ class WebJobManager:
         title = str(config.get("title") or "").strip()
         if title:
             command.extend(["--title", title[:500]])
+        ocr_language = config.get("ocr_language")
+        if ocr_language:
+            command.extend(["--ocr-language", str(ocr_language)])
         if reuse_planning:
             command.append("--reuse-planning")
         if rebuild:
             command.append("--force-rebuild")
         return command
+
+    @staticmethod
+    def _process_is_owned(pid: int, web_job_id: str, repo_root: Path) -> bool:
+        """Verify PID identity on Linux before trusting a persisted PID."""
+        proc = Path(f"/proc/{pid}")
+        if not proc.is_dir():
+            return False
+        try:
+            command = " ".join(
+                (proc / "cmdline").read_bytes()
+                .replace(b"\x00", b" ")
+                .decode("utf-8", errors="replace")
+                .split()
+            )
+        except OSError:
+            return False
+        return (
+            web_job_id in command
+            and str(repo_root) in command
+            and ("run_pdf_to_video.py" in command or "run_lesson_pipeline.py" in command)
+        )
 
     def _recover_interrupted(self) -> None:
         for path in self.jobs_dir.glob("*.json"):
@@ -673,24 +873,32 @@ class WebJobManager:
                 record = json.loads(path.read_text(encoding="utf-8"))
             except Exception:
                 continue
-            if record.get("status") in {"queued", "running"}:
+            status = record.get("status")
+            if status == "queued":
+                # Queue entries are safe to dispatch after restart.
+                continue
+            if status in {"starting", "running", "cancelling"}:
                 pid = record.get("pid")
-                alive = False
-                if isinstance(pid, int):
-                    try:
-                        os.kill(pid, 0)
-                        alive = True
-                    except OSError:
-                        alive = False
-                if not alive:
-                    record["status"] = "interrupted"
-                    record["stage"] = "interrupted"
-                    record["error"] = (
-                        "Server restarted before this job finished. "
-                        "Use Resume to continue from persisted artifacts."
+                web_job_id = str(record.get("web_job_id") or "")
+                alive = (
+                    isinstance(pid, int)
+                    and self._process_is_owned(pid, web_job_id, self.repo_root)
+                )
+                record["status"] = "interrupted"
+                record["stage"] = "interrupted"
+                record["error"] = (
+                    "Server restarted while this job was active. "
+                    + (
+                        f"Owned process {pid} is still alive; it was not "
+                        "reattached or duplicated. Wait for it to exit, then "
+                        "resume from persisted artifacts."
+                        if alive
+                        else "Use Resume to continue from persisted artifacts."
                     )
-                    record["updated_at"] = _utc_now()
-                    self._write_record(record)
+                )
+                record["updated_at"] = _utc_now()
+                record.pop("command", None)
+                self._write_record(record)
 
     def _read_record(self, web_job_id: str) -> dict[str, Any]:
         self._safe_id(web_job_id, "web_job_id")

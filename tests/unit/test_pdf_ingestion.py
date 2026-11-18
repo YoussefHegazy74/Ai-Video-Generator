@@ -142,3 +142,31 @@ def test_pdf_cli_outputs_safe_excerpt_json():
         "src-p2",
     ]
     assert "text" in payload["selected_pages"][0]
+
+
+def test_ocr_can_recover_an_empty_selected_page(monkeypatch):
+    from ai_video_generator.ingestion.ocr import OCRResult
+    from ai_video_generator.services import document_service
+
+    def fake_ocr(path, page_number, **kwargs):
+        return OCRResult(
+            page_number=page_number,
+            text="Scanned fraction text.",
+            backend="tesseract",
+            confidence=None,
+            source="ocr",
+        )
+
+    monkeypatch.setattr(document_service, "ocr_pdf_page", fake_ocr)
+    result = ingest_pdf_document(
+        FIXTURE,
+        (PageRange(3, 3),),
+        document_id="mini",
+        ocr_language="eng",
+    )
+
+    assert result.document.pages[2].extraction_source.startswith("ocr:")
+    assert result.excerpts[0].text == "Scanned fraction text."
+    assert result.excerpts[0].caption is not None
+    assert "OCR-derived" in result.excerpts[0].caption
+    assert any("used OCR" in warning for warning in result.document.warnings)

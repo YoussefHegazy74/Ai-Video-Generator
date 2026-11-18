@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
 from pathlib import Path
 from typing import Callable
 
@@ -108,14 +109,28 @@ class VideoAssemblyService:
                 progress("reusing_assembly", 0.98)
             return cached
 
-        with self.storage.temporary_directory(f"asm-{job_id[:40]}") as work_dir:
-            output_path = work_dir / f"final.{self.assembler.options.output_container}"
+        try:
+            storage_root = Path(self.storage.storage.root)
+        except AttributeError:
+            storage_root = Path(self.storage.absolute_path(".")).parent
+        staging_dir = (
+            storage_root
+            / "cache"
+            / "assemblies"
+            / assembly_cache_key
+            / "staging"
+        )
+        staging_dir.mkdir(parents=True, exist_ok=True)
+        lock_key = f"cache/assemblies/{assembly_cache_key}.lock"
+        with self.storage.acquire_lock(lock_key):
+            output_path = staging_dir / f"final.{self.assembler.options.output_container}"
             try:
                 self.assembler.render(
                     plan,
-                    work_dir,
+                    staging_dir,
                     output_path,
                     progress=progress,
+                    reuse_existing=True,
                 )
             except AssemblyRenderError:
                 raise
@@ -204,6 +219,7 @@ class VideoAssemblyService:
                 output_path=output_path,
                 manifest=manifest,
             )
+            shutil.rmtree(staging_dir, ignore_errors=True)
         logger.info(
             "Final video assembled and verified",
             extra={

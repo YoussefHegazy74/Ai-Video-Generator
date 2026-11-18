@@ -18,7 +18,7 @@ Verified result on the authored two-scene lesson:
   31.916667 s MP4;
 - forced rebuild: 19.9 s, 0 cache hits.
 
-The full suite passes at **478 tests**.
+The full suite passes at **494 tests**.
 
 ## 2. Architecture and reliability map
 
@@ -179,7 +179,7 @@ No word-level timestamp claims are made.
 | PDF-derived planning cached rerun | 7.61 s |
 | Scene cache disk | 724 KB for 3 cached scene entries |
 | Job artifact disk | 1.6 MB for 2-scene job |
-| Full test suite | 26.99 s for 478 tests |
+| Full test suite | 26.99 s for 494 tests |
 
 The cache primarily avoids renderer/TTS work; final assembly still takes about
 half the cached-run time. No concurrency was introduced.

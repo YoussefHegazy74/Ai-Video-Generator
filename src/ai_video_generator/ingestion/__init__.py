@@ -1,6 +1,7 @@
 """PDF ingestion, page selection, normalization, and source provenance."""
 
 from .content_normalizer import normalize_source_text
+from .figure_mapping import FigureAssociation, associate_figures
 from .figure_extractor import (
     FigureExtractionError,
     PdfFigure,
@@ -34,7 +35,9 @@ __all__ = [
     "SelectedPdfPage",
     "excerpts_from_pages",
     "extract_page_figures",
+    "FigureAssociation",
     "FigureExtractionError",
+    "associate_figures",
     "PdfFigure",
     "save_figures",
     "infer_section_title",

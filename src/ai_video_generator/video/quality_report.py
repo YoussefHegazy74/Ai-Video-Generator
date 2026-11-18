@@ -367,6 +367,21 @@ def evaluate_pdf_workflow(
                 )
             )
         page_chars = selection.get("page_char_counts") or {}
+        extraction_sources = selection.get("page_extraction_sources") or {}
+        ocr_pages = sorted(
+            page
+            for page, source in extraction_sources.items()
+            if str(source).startswith("ocr:")
+        )
+        coverage["ocr_pages"] = ocr_pages
+        if ocr_pages:
+            checks.append(
+                _pdf_check(
+                    "source.ocr_pages",
+                    "pass",
+                    "OCR-derived page(s) explicitly marked: " + ", ".join(ocr_pages),
+                )
+            )
         if not excerpts:
             checks.append(
                 _pdf_check(
@@ -433,6 +448,41 @@ def evaluate_pdf_workflow(
             checks.append(
                 _pdf_check("source.figure_warnings", "warning", str(warning))
             )
+        association_path = root / "figures" / "figure_associations.json"
+        if association_path.is_file():
+            try:
+                association_payload = _load_json(association_path)
+                associations = association_payload.get("associations") or []
+                confirmed = sum(
+                    1 for item in associations if item.get("status") == "confirmed"
+                )
+                probable = sum(
+                    1 for item in associations if item.get("status") == "probable"
+                )
+                unmapped = sum(
+                    1 for item in associations if item.get("status") == "unmapped"
+                )
+                coverage["figure_associations"] = {
+                    "confirmed": confirmed,
+                    "probable": probable,
+                    "unmapped": unmapped,
+                }
+                checks.append(
+                    _pdf_check(
+                        "provenance.figure_associations",
+                        "pass" if associations else "warning",
+                        f"figure associations: {confirmed} confirmed, "
+                        f"{probable} probable, {unmapped} unmapped",
+                    )
+                )
+            except Exception as exc:
+                checks.append(
+                    _pdf_check(
+                        "provenance.figure_associations",
+                        "fail",
+                        f"figure association artifact is invalid: {exc}",
+                    )
+                )
         warnings = list(document.get("warnings") or [])
         coverage["ingestion_warnings"] = warnings
         if warnings:

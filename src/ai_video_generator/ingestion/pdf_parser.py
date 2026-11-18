@@ -34,6 +34,7 @@ class PdfPage:
     page_number: int
     text: str
     char_count: int
+    extraction_source: str = "native"
 
     @property
     def is_empty(self) -> bool:

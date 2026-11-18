@@ -16,6 +16,7 @@ class PageSelectionError(ValueError):
 class SelectedPdfPage:
     page_number: int
     text: str
+    extraction_source: str = "native"
 
 
 def parse_page_ranges(value: str, *, page_count: int | None = None) -> tuple[PageRange, ...]:
@@ -78,7 +79,11 @@ def select_pages(
     if not numbers:
         raise PageSelectionError("page selection contains no pages")
     return tuple(
-        SelectedPdfPage(page_number=number, text=document.page_by_number(number).text)
+        SelectedPdfPage(
+            page_number=number,
+            text=document.page_by_number(number).text,
+            extraction_source=document.page_by_number(number).extraction_source,
+        )
         for number in numbers
     )
 
@@ -136,6 +141,11 @@ def excerpts_from_pages(
                     ),
                 ),
                 text=text,
+                caption=(
+                    f"OCR-derived text ({page.extraction_source})"
+                    if page.extraction_source != "native"
+                    else None
+                ),
             )
         )
     if not excerpts:

@@ -39,3 +39,6 @@ artifacts/*
 
 # Browser automation output
 .playwright-mcp/
+
+# Optional local tool bundles
+.tools/

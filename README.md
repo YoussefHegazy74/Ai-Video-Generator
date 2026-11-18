@@ -5,9 +5,10 @@
 > MP4, inspect quality, resume, and rebuild. Text-PDF pages become an
 > LLM-generated, validated `LessonPlan` and then a verified narrated MP4 through
 > the existing scene planning and local media pipeline. Both the PDF workflow and the authored
-> `LessonPlan` JSON workflow are implemented. OCR for scanned pages,
-> personalization, the HTTP API, and worker infrastructure remain incomplete or
-> placeholders.
+> `LessonPlan` JSON workflow are implemented. A persistent queued worker,
+> owned-process cancellation, job recovery, backup/restore, optional OCR,
+> embedded-figure provenance, and the FastAPI/web studio are implemented.
+> Personalization and multi-user authentication remain incomplete.
 >
 > The default renderer is a **local deterministic whiteboard renderer**, not an
 > AI video model. Groq (`openai/gpt-oss-120b`) is the default structured-output
@@ -44,7 +45,8 @@ is shown.
 The primary workflow accepts a text-based PDF, a page range, audience level,
 language, target duration, and teaching style, then generates the lesson plan,
 script, whiteboard direction, visual plan, narration, and final video. Scanned
-pages are reported as requiring OCR; OCR is not included.
+pages are reported as requiring OCR. OCR is optional: native text is never
+silently replaced, and OCR-derived pages are marked explicitly.
 
 ## What is implemented
 
@@ -66,7 +68,12 @@ pages are reported as requiring OCR; OCR is not included.
 | Final assembly | Implemented: normalization, title cards, overlays, cuts/fades, FFprobe verification | `video/assembly.py` |
 | Storage | Implemented: atomic local storage, artifact registry, locks, job temp dirs | `storage/`, `services/storage_service.py` |
 | Configuration | Implemented: YAML + `AIVG_*` overrides, typed settings | `core/settings.py`, `config/` |
-| PDF ingestion (text-based) | Implemented: pypdf extraction, page ranges, source excerpts, headings, empty-page/OCR warnings | `ingestion/` |
+| PDF ingestion | Implemented: native text, page ranges, excerpts, headings, empty-page warnings, optional local OCR adapter, embedded figures and grounded associations | `ingestion/` |
+| Web studio + API | Implemented: upload wizard, real progress, persistent history, MP4 playback/download, quality, cancel/resume/rebuild, figure preview, Arabic shell/body UI | `api/`, `web/`, `services/web_jobs.py` |
+| Persistent worker | Implemented: FIFO queue, concurrency limit, restart recovery, owned-process cancellation, duplicate protection | `services/web_jobs.py` |
+| Job recovery | Implemented: persisted job/scene validation, corrupt-media reset, validated-scene reuse, assembly continuation | `services/job_recovery.py` |
+| Backup/restore | Implemented: SHA manifest, verification, dry-run restore, conflict checks | `services/backup.py` |
+| Cache management | Implemented: scene/assembly inspection, invalid detection, safe cleanup, upload retention | `services/cache_admin.py`, `services/retention.py` |
 | PDF → LessonPlan planner | Implemented: source-grounded structured LLM output, deterministic source/reference/duration validation | `agents/planning/` |
 | PDF → MP4 workflow | Implemented: ingestion, planning cache/reuse, existing pipeline, quality report | `services/pdf_workflow.py`, `scripts/run_pdf_to_video.py` |
 | Personalization agents | Not implemented (placeholders) | `agents/personalization/` |
@@ -335,18 +342,22 @@ synthetic clips, and a full lesson-pipeline run through real FFmpeg assembly.
 
 ## Current limitations
 
-- OCR for scanned/image-only PDFs is not implemented. Those pages are kept with
-  explicit warnings; text-based PDFs are supported.
-- PDF figure/diagram extraction is not implemented. Rendered visuals are planned
-  from text, not mapped from source figures.
+- OCR requires a local Tesseract engine. The adapter and no-sudo setup path are
+  implemented; this environment does not have system Tesseract installed.
+- Embedded PDF figures are extracted and associated conservatively with pages,
+  captions, sections, and scenes. They are not yet rendered into the final video
+  or used as automatic replacements for generated diagrams.
+- Arabic product UI copy is translated, but model-generated lesson content and
+  backend diagnostics remain in the lesson language/English.
 - Automatic personalization is not implemented.
 - PDF-to-video live verification used a one-scene, two-page lesson because Groq's
   free tier enforces 8,000 TPM. Multi-scene runs may require a higher completion
   budget/backoff or a paid tier. `AIVG_LLM_MAX_OUTPUT_TOKENS`,
   `AIVG_LLM_MAX_ATTEMPTS`, and the backoff settings are the relevant controls.
-- Lesson-plan and scene-planning caches are verified by input/model/prompt
-  fingerprints. Deterministic media runs reuse SHA/size-verified scene clips
-  across jobs; `--force-rebuild` bypasses the cache. Assembly still re-runs.
+- Lesson-plan, scene, and assembly caches are verified by input/model/prompt/
+  provider fingerprints. Assembly normalization segments are persisted and
+  reused only after probe/duration verification; `--force-rebuild` bypasses
+  caches.
 - Groq Structured Outputs are used in best-effort (`strict: false`) mode because
   strict mode requires every field to be required and `additionalProperties:
   false`, which the existing contracts intentionally do not do. Local Draft
@@ -375,16 +386,19 @@ synthetic clips, and a full lesson-pipeline run through real FFmpeg assembly.
   `SourceKind`, capture references, captions, or on-screen citation display.
 - Gemini Omni has no duration control and has only been contract-tested with a
   fake client.
-- Semantic narration-to-visual alignment, OCR, source-accuracy scoring, and
-  factual review are reported as unavailable rather than fabricated.
-- The pipeline is synchronous and single-process. Locks are local, not
-  distributed.
-- No API, database, worker queue, authentication, or human-review workflow.
+- Semantic narration-to-visual alignment, source-accuracy scoring, and factual
+  review remain unavailable unless represented by explicit deterministic checks.
+- The worker is a local single-process FIFO queue with file locks; there is no
+  distributed queue or database.
+- No multi-user accounts/ownership. Network deployment requires an authenticated
+  reverse proxy or the explicit token-auth mode; see `docs/deployment.md`.
+- No server-side retention scheduler; cleanup commands are operator-invoked.
+- No human-review workflow.
 - Runtime scene IDs are stricter than planning IDs (64 chars, no `:`); the
   adapter rejects incompatible IDs with a clear error.
-- Media resume is scene-level: completed clips are reused, but the final
-  assembly/encode is re-run and a persisted job object is not restored. A
-  persisted `scene_set.json` can be fed back to `scripts/run_pipeline.py`.
+- Job resume restores persisted job/scene manifests, reuses valid scenes, and
+  continues assembly. Interrupted assembly encoding restarts from verified
+  normalized segments; arbitrary byte-offset encode resume is not claimed.
 - Scene titles, equations, diagrams, and labels now share a deterministic layout
   contract: titles fit above geometry, geometry is shifted below same-region text,
   circle diameters follow the visible screen circle, and labels avoid occupied
@@ -431,6 +445,11 @@ data/                   Reserved runtime data directories
 - `docs/overnight_reliability_milestone_report.md` - scene cache, resume, failure recovery, multi-scene reliability, and performance measurements.
 - `docs/master_product_completion_report.md` - complete engine, checkpoint/resume, cache, API, website, and verification report.
 - `docs/web_api.md` - web studio startup, API contract, and security model.
+- `docs/deployment.md` - local/LAN deployment guard, token auth, and security limits.
+- `docs/backup_restore.md` - hash-verified backup, restore, and recovery.
+- `docs/production_readiness_milestone_report.md` - durable worker, assembly
+  checkpoints, OCR, figure mapping, localization, security, backup, and acceptance.
+- `docs/ocr_setup.md` - system/local Tesseract setup and verification.
 - `docs/llm_adapter_integration_report.md` - Gemini adapter decisions, tests, and limits.
 - `docs/full_team_integration_report.md` - what was integrated, tested, and left open.
 - `docs/system_architecture.md` - layers, dependency direction, storage, configuration.

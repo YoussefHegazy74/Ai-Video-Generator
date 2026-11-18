@@ -81,7 +81,7 @@ and deterministic.
 ## 4. Tests
 
 ```text
-python -m pytest -q                 478 passed
+python -m pytest -q                 494 passed
 python -m compileall -q ...         passed
 import walk                         passed (113 modules)
 git diff --check                    passed
