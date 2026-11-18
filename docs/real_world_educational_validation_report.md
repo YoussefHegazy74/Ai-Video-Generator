@@ -335,7 +335,7 @@ Final results:
 
 ```text
 pytest -q
-530 passed, 3 dependency-deprecation warnings
+540 passed, 3 dependency-deprecation warnings
 
 python -m compileall -q src tests examples scripts   # pass
 node --check web/assets/app.js                       # pass
@@ -391,3 +391,194 @@ Implemented/tested in this milestone:
 - Source dataset: `benchmarks/real_world/v1/`
 
 All generated artifacts remain under ignored `artifacts/`.
+
+## 17. Follow-up: Live Pipeline Completion & Groq Efficiency
+
+**Follow-up date:** 2026-11-18
+**Starting HEAD:** `d7e1585`
+**Follow-up commits:** committed with this report update on the same branch.
+
+### 17.1 Fractions failure root cause
+
+The original v1 rejection message did not preserve the model output or validator
+details. The follow-up added safe rejected-output diagnostics and reproduced the
+failure with new live runs. Multiple distinct model-output failures were found:
+
+1. **Invalid fraction-bar diagram (v6).** Groq returned a parsed
+   `WhiteboardPlan` whose fraction-bar `bar` object referenced a `draw_line`
+   rather than a `draw_rectangle`; its segment objects referenced text actions;
+   and its partition declaration was absent. Deterministic validation correctly
+   rejected it:
+   - `diagram.rectangle_object_invalid`
+   - `diagram.segment_object_invalid`
+   - `diagram.partition_missing`
+
+   This was incorrect model output, not an overly strict validator. The raw
+   rejected payload is retained under
+   `artifacts/real_world_validation/live-fractions-v6/diagnostics/`.
+
+2. **Omitted optional-empty sections (v8/v9).** Later samples were otherwise
+   valid but omitted `continuity` or `handwriting`. These are safe presentation
+   defaults, so the agent now normalizes missing `continuity`, `handwriting`,
+   and `highlights` to empty/fresh-board structures before local contract
+   validation.
+
+3. **Presentation-only extra fields (v12).** A highlight cue contained
+   `instructional` and `priority`, fields outside the `HighlightSpec` contract.
+   These carry no geometry or educational meaning and are now stripped at the
+   agent boundary. Required fields and all semantic rules remain enforced.
+
+4. **Invalid diagram fallback.** After bounded model attempts, a semantically
+   invalid diagram is not approved. The agent may remove non-writing geometry
+   and diagram declarations, retain only validated text/equation actions, and
+   run the same semantic validator on the fallback. This avoids silently
+   passing invalid geometry while preserving the authoritative narration. The
+   fallback note is recorded in the plan and visible in review artifacts.
+
+5. **Script unused key point (v7).** One live script included an unused key
+   point, correctly rejected by the script contract. The Script Agent now
+   performs one bounded correction retry with the exact validator feedback
+   before failing. The narration is never rewritten or filled in by the
+   validator.
+
+### 17.2 Rejected-output diagnostics
+
+`PDFWorkflow` now writes rejected planning diagnostics to:
+
+```text
+<workflow>/diagnostics/planning_rejection_<timestamp>.json
+```
+
+The file includes:
+
+- stage and error type;
+- actionable validation details;
+- raw-output length and SHA-256;
+- redacted raw output, truncated to 80,000 characters;
+- source-excerpt redaction;
+- credential-like key/value redaction.
+
+Diagnostics are never included in job manifests and remain under ignored
+artifact directories.
+
+### 17.3 Token-efficiency changes
+
+Measured prompt sizes before the follow-up (using the preserved live fractions
+plan and a representative script):
+
+| Stage | Prompt chars | Schema chars | Approx. prompt tokens |
+| --- | ---: | ---: | ---: |
+| Lesson planner | 3,997 | 948 | 1,236 |
+| Script | 3,716 | 1,011 | 1,181 |
+| Whiteboard | 7,131 | 6,617 | 3,437 |
+| Visual | 5,113 | 875 | 1,497 |
+
+The whiteboard request was the dominant stage. The follow-up:
+
+- removed duplicate layout-contract text from the whiteboard user prompt;
+- replaced the full previous whiteboard plan JSON with a compact continuity
+  summary (region IDs/kinds, action IDs/types/regions/text, continuity), rather
+  than resending all geometry and metadata;
+- added per-stage output budgets:
+  - planner `2,800`
+  - script `2,400`
+  - whiteboard `4,096`
+  - visual `1,800`
+- kept the global provider cap at `8,192` but applies `min(request_budget, cap)`;
+- added sliding-window TPM pacing before every attempt, including retries;
+- stopped on TPM/daily-quota failures instead of retrying.
+
+Measured live usage after the changes (v13/v14, successful requests only):
+
+| Live run | Script tokens | Whiteboard tokens | Visual tokens | Scene-2 script tokens |
+| --- | ---: | ---: | ---: | ---: |
+| v13 | 2,744 | 7,266 | 3,309 | 3,213 |
+| v14 | 2,314 | 7,806 | 3,851 | 2,441 |
+| v15 | 2,408 | — | — | — |
+
+The whiteboard response budget was hit at 3,600 in v13 and 4,096 in v14,
+confirming that output truncation/size is a real constraint. The compact prompt
+reduced repeated context but a second scene still approached the provider limit.
+
+### 17.4 Rate-limit handling
+
+- TPM (`tokens per minute`) now maps to `rate_limit_tpm` and is non-retryable
+  within a run.
+- Daily quota (`TPD`/per-day) remains `quota_exhausted` and non-retryable.
+- Generic non-TPM 429s retain bounded retry behavior.
+- TPM pacing waits for the sliding 60-second window before a request and before
+  retries; it does not bypass the provider limit.
+- The final live attempt stopped on:
+
+```text
+Rate limit ... tokens per day (TPD): Limit 200000, Used 195004,
+Requested 7762, Reason: rate_limit_exceeded
+```
+
+No further live calls were made.
+
+### 17.5 New tests
+
+Added regression coverage for:
+
+- the actual invalid fraction-bar pattern and validated text-only fallback;
+- missing optional continuity normalization;
+- presentation-only highlight metadata filtering;
+- provider schema relaxation of only optional-empty sections;
+- script correction retry with validator feedback;
+- TPM fail-fast classification;
+- request-level output budgets;
+- TPM pacing;
+- diagnostics redaction and raw-output metadata;
+- LLM response token usage capture.
+
+Full suite: **540 passed, 3 dependency-deprecation warnings**.
+
+### 17.6 Live completion status
+
+Genuine Groq calls were made again. The pipeline advanced further than the
+original milestone:
+
+- live lesson plan reused (no duplicate planner spend);
+- scene 1 Script: success;
+- scene 1 Whiteboard: success with validated text-only fallback;
+- scene 1 Visual: success;
+- scene 2 Script: success;
+- scene 2 Whiteboard/Visual: blocked by model-schema/visual response failures
+  and then daily quota exhaustion.
+
+**No complete live MP4 was produced.** Therefore no live video is claimed to
+pass the technical or educational release gates.
+
+Offline follow-up render after the fixes:
+
+```text
+2 cases (fractions, geometry)
+0 critical failures
+0 failed checks
+3 warnings
+```
+
+Artifacts:
+
+- live attempts: `artifacts/real_world_validation/live-fractions-v2` through
+  `live-fractions-v15`
+- live diagnostics:
+  `artifacts/real_world_validation/live-fractions-v6/diagnostics/`,
+  `live-fractions-v8/...`, `live-fractions-v9/...`, `live-fractions-v12/...`
+- offline follow-up:
+  `artifacts/real_world_validation/offline-followup/followup/`
+- human-review package remains at
+  `artifacts/real_world_validation/review_package/` and is awaiting review.
+
+### 17.7 Remaining blockers
+
+1. Groq daily quota exhausted at 195,004/200,000 tokens.
+2. The complex whiteboard schema still causes intermittent model omissions and
+   invalid diagram declarations; the safe fallback prevents invalid geometry
+   but loses the intended diagram.
+3. Scene-2 visual planning is not yet reliably completing within provider
+   limits.
+4. No live MP4 exists; live media/TTS/assembly remain unverified.
+5. Human review and learner study remain pending.
+6. OCR remains unavailable.

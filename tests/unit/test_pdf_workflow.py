@@ -600,3 +600,28 @@ def test_pdf_workflow_does_not_render_unreviewed_probable_figures(tmp_path):
     )
     assert decisions["decisions"][0]["usage"] == "preserve_for_review"
     assert decisions["decisions"][0]["reviewed"] is False
+
+
+def test_rejected_planning_diagnostics_redact_secrets_and_keep_details(tmp_path):
+    from ai_video_generator.agents.scene_planning.errors import AgentOutputError
+
+    output = tmp_path / "workflow"
+    workflow = PDFWorkflow(
+        _request(), _settings(tmp_path), output, llm_client=FakeWorkflowLLM()
+    )
+    error = AgentOutputError(
+        "whiteboard_director_agent",
+        "whiteboard plan failed semantic validation: whiteboard.overlap: bad region",
+        details=("whiteboard.overlap: regions 'a' and 'b' overlap",),
+        raw_output='{"api_key":"super-secret","plan":"invalid"}',
+    )
+
+    workflow._write_planning_diagnostics(error)
+
+    diagnostics = list((output / "diagnostics").glob("planning_rejection_*.json"))
+    assert len(diagnostics) == 1
+    payload = json.loads(diagnostics[0].read_text())
+    assert payload["details"] == ["whiteboard.overlap: regions 'a' and 'b' overlap"]
+    assert payload["raw_output_chars"] > 0
+    assert "super-secret" not in json.dumps(payload)
+    assert payload["raw_output_sha256"]

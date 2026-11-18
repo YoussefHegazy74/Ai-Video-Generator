@@ -19,7 +19,6 @@ from typing import Any
 
 from ...models.scene import ScenePlanningInput, SceneScript
 from ...models.source import source_excerpt_to_prompt_dict
-from ...whiteboard.layout_contract import LAYOUT_CONTRACT_PROMPT
 from ...whiteboard.plan import WhiteboardPlan
 
 SCRIPT_PROMPT_VERSION = "1.2.0"
@@ -200,6 +199,31 @@ def build_script_prompt(planning_input: ScenePlanningInput) -> PromptPair:
     return PromptPair(system_prompt=SCRIPT_SYSTEM_PROMPT, user_prompt=user_prompt)
 
 
+def _previous_plan_summary(plan: WhiteboardPlan) -> dict[str, Any]:
+    """Compact continuity context instead of resending the whole prior plan."""
+    return {
+        "scene_id": plan.scene_id,
+        "regions": [
+            {
+                "region_id": region.region_id,
+                "kind": region.kind.value,
+                "label": region.label,
+            }
+            for region in plan.layout.regions
+        ],
+        "actions": [
+            {
+                "action_id": action.action_id,
+                "action_type": action.action_type.value,
+                "region_id": action.region_id,
+                "text": action.text,
+            }
+            for action in plan.drawing.actions
+        ],
+        "continuity": plan.continuity.to_dict(),
+    }
+
+
 def build_whiteboard_prompt(
     planning_input: ScenePlanningInput,
     script: SceneScript,
@@ -215,13 +239,14 @@ def build_whiteboard_prompt(
         ", ".join(previous_plan.layout.region_ids) if previous_plan else "none"
     )
     previous_plan_json = (
-        _json_block(previous_plan.to_dict()) if previous_plan is not None else "null"
+        _json_block(_previous_plan_summary(previous_plan))
+        if previous_plan is not None
+        else "null"
     )
     user_prompt = (
         "Create the whiteboard direction for this scene.\n\n"
         f"Prompt version: {WHITEBOARD_PROMPT_VERSION}\n"
         f"Scene target duration: {planning_input.target_duration_seconds} seconds\n"
-        f"Layout contract: {LAYOUT_CONTRACT_PROMPT}\n"
         f"Allowed narration segment_ids: {segment_ids}\n"
         f"Previous action_ids: {previous_action_ids}\n"
         f"Previous region_ids: {previous_region_ids}\n\n"

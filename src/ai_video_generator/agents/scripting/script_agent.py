@@ -35,13 +35,22 @@ class ScriptAgent:
     agent_name = "script_agent"
     prompt_version = SCRIPT_PROMPT_VERSION
 
-    def __init__(self, llm_client: LLMClient, *, temperature: float = 0.2) -> None:
+    def __init__(
+        self,
+        llm_client: LLMClient,
+        *,
+        temperature: float = 0.2,
+        max_attempts: int = 1,
+    ) -> None:
         if not hasattr(llm_client, "generate"):
             raise TypeError("llm_client must implement generate(request) -> LLMResponse")
         self._llm_client = llm_client
         self._temperature = require_number(
             temperature, "script_agent.temperature", min_value=0.0, max_value=2.0
         )
+        if not isinstance(max_attempts, int) or max_attempts < 1:
+            raise ValueError("max_attempts must be at least 1")
+        self._max_attempts = min(max_attempts, 3)
 
     def generate(self, planning_input: ScenePlanningInput) -> SceneScript:
         """Generate a validated script for ``planning_input``.
@@ -64,65 +73,82 @@ class ScriptAgent:
             )
 
         prompt = build_script_prompt(planning_input)
-        request = LLMRequest(
-            system_prompt=prompt.system_prompt,
-            user_prompt=prompt.user_prompt,
-            response_schema_name="SceneScript",
-            response_schema=SCENE_SCRIPT_OUTPUT_SCHEMA,
-            temperature=self._temperature,
-            metadata={
-                "agent": self.agent_name,
-                "prompt_version": self.prompt_version,
-                "lesson_id": planning_input.lesson_id,
-                "scene_id": planning_input.scene.scene_id,
-            },
-        )
-
-        try:
-            response = self._llm_client.generate(request)
-        except ScenePlanningError:
-            raise
-        except Exception as exc:  # provider adapters should raise typed errors
-            raise LLMProviderError(
-                f"script provider call failed for scene '{planning_input.scene.scene_id}'"
-            ) from exc
-
-        if not isinstance(response, LLMResponse):
-            raise AgentOutputError(
-                self.agent_name,
-                "provider returned an unsupported response type",
+        feedback: tuple[str, ...] = ()
+        last_error: AgentOutputError | None = None
+        for attempt in range(1, self._max_attempts + 1):
+            user_prompt = prompt.user_prompt
+            if feedback:
+                user_prompt += (
+                    "\n\nThe previous response failed deterministic validation. "
+                    "Return a complete corrected JSON object and fix every issue:\n- "
+                    + "\n- ".join(feedback)
+                )
+            request = LLMRequest(
+                system_prompt=prompt.system_prompt,
+                user_prompt=user_prompt,
+                response_schema_name="SceneScript",
+                response_schema=SCENE_SCRIPT_OUTPUT_SCHEMA,
+                temperature=self._temperature,
+                max_output_tokens=2400,
+                metadata={
+                    "agent": self.agent_name,
+                    "prompt_version": self.prompt_version,
+                    "lesson_id": planning_input.lesson_id,
+                    "scene_id": planning_input.scene.scene_id,
+                    "attempt": str(attempt),
+                },
             )
+            try:
+                response = self._llm_client.generate(request)
+            except ScenePlanningError:
+                raise
+            except Exception as exc:  # provider adapters should raise typed errors
+                raise LLMProviderError(
+                    f"script provider call failed for scene "
+                    f"'{planning_input.scene.scene_id}'"
+                ) from exc
 
-        try:
-            payload = parse_json_object(response.content)
-        except LLMResponseFormatError as exc:
-            raise AgentOutputError(
-                self.agent_name,
-                str(exc),
-                raw_output=response.content,
-            ) from exc
-
-        try:
-            script = SceneScript.from_dict(payload)
-        except ContractError as exc:
-            raise AgentOutputError(
-                self.agent_name,
-                f"script contract validation failed: {exc}",
-                raw_output=response.content,
-            ) from exc
-
-        output_report = validate_script(script, planning_input)
-        if not output_report.is_valid:
-            raise AgentOutputError(
-                self.agent_name,
-                "script failed semantic validation",
-                details=tuple(
-                    f"{issue.code}: {issue.message}"
-                    for issue in output_report.errors
-                ),
-                raw_output=response.content,
-            )
-        return script
+            try:
+                if not isinstance(response, LLMResponse):
+                    raise AgentOutputError(
+                        self.agent_name,
+                        "provider returned an unsupported response type",
+                    )
+                try:
+                    payload = parse_json_object(response.content)
+                except LLMResponseFormatError as exc:
+                    raise AgentOutputError(
+                        self.agent_name,
+                        str(exc),
+                        raw_output=response.content,
+                    ) from exc
+                try:
+                    script = SceneScript.from_dict(payload)
+                except ContractError as exc:
+                    raise AgentOutputError(
+                        self.agent_name,
+                        f"script contract validation failed: {exc}",
+                        raw_output=response.content,
+                    ) from exc
+                output_report = validate_script(script, planning_input)
+                if not output_report.is_valid:
+                    raise AgentOutputError(
+                        self.agent_name,
+                        "script failed semantic validation",
+                        details=tuple(
+                            f"{issue.code}: {issue.message}"
+                            for issue in output_report.errors
+                        ),
+                        raw_output=response.content,
+                    )
+                return script
+            except AgentOutputError as exc:
+                last_error = exc
+                if attempt >= self._max_attempts:
+                    raise
+                feedback = exc.details or (str(exc),)
+        assert last_error is not None
+        raise last_error
 
 
 __all__ = ["ScriptAgent"]

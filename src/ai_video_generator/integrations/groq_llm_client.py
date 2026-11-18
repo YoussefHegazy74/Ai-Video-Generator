@@ -232,6 +232,10 @@ def _failure_for(exc: BaseException, *, api_key: str | None) -> _Failure:
             or "requests per day" in lowered
         ):
             category, retryable = "quota_exhausted", False
+        elif "tokens per minute" in lowered or "tpm" in lowered:
+            # A TPM rejection is a capacity signal, not a malformed request.
+            # Stop the run instead of burning the remaining window on retries.
+            category, retryable = "rate_limit_tpm", False
         else:
             category, retryable = "rate_limit", True
     elif status_code in _RETRYABLE_STATUS_CODES or (
@@ -360,6 +364,8 @@ class GroqLLMClient:
         client_factory: Callable[[str, float], Any] | None = None,
         sleep: Callable[[float], None] = time.sleep,
         random_source: random.Random | None = None,
+        tpm_budget: int = 0,
+        tpm_window_seconds: float = 60.0,
     ) -> None:
         if not isinstance(model, str) or not model.strip():
             raise ConfigurationError("llm.groq_model must be a non-empty string")
@@ -398,6 +404,9 @@ class GroqLLMClient:
         self._client_factory = client_factory
         self._sleep = sleep
         self._random = random_source or random.Random()
+        self._tpm_budget = max(0, int(tpm_budget))
+        self._tpm_window_seconds = max(1.0, float(tpm_window_seconds))
+        self._tpm_requests: list[tuple[float, int]] = []
         self.usage_history: list[dict[str, Any]] = []
 
     def __repr__(self) -> str:
@@ -442,6 +451,38 @@ class GroqLLMClient:
         )
         return self._client
 
+    def _throttle_for_tpm(self, estimated_tokens: int) -> None:
+        """Wait for sliding-window capacity without bypassing provider limits."""
+        if self._tpm_budget <= 0:
+            return
+        while True:
+            now = time.monotonic()
+            self._tpm_requests = [
+                (stamp, tokens)
+                for stamp, tokens in self._tpm_requests
+                if now - stamp < self._tpm_window_seconds
+            ]
+            used = sum(tokens for _, tokens in self._tpm_requests)
+            if used + estimated_tokens <= self._tpm_budget or not self._tpm_requests:
+                self._tpm_requests.append((now, estimated_tokens))
+                return
+            wait_until = (
+                min(stamp for stamp, _ in self._tpm_requests)
+                + self._tpm_window_seconds
+                + 0.25
+            )
+            delay = max(0.05, wait_until - now)
+            logger.info(
+                "Waiting for Groq TPM capacity",
+                extra={
+                    "provider": self.provider,
+                    "estimated_tokens": estimated_tokens,
+                    "window_used_tokens": used,
+                    "wait_seconds": round(delay, 3),
+                },
+            )
+            self._sleep(delay)
+
     def generate(self, request: LLMRequest) -> LLMResponse:
         """Generate one JSON object and validate it against the request schema."""
         if not isinstance(request, LLMRequest):
@@ -459,14 +500,18 @@ class GroqLLMClient:
                 cause=exc,
             ) from exc
 
-        response_format = {
-            "type": "json_schema",
-            "json_schema": {
-                "name": _response_format_name(request.response_schema_name),
-                "strict": False,
-                "schema": schema,
-            },
-        }
+        response_format = (
+            {
+                "type": "json_schema",
+                "json_schema": {
+                    "name": _response_format_name(request.response_schema_name),
+                    "strict": False,
+                    "schema": schema,
+                },
+            }
+            if request.validate_response_schema
+            else {"type": "json_object"}
+        )
         parameters: dict[str, Any] = {
             "model": self.model,
             "messages": [
@@ -475,7 +520,11 @@ class GroqLLMClient:
             ],
             "response_format": response_format,
             "temperature": request.temperature,
-            "max_completion_tokens": self.max_output_tokens,
+            "max_completion_tokens": (
+                min(self.max_output_tokens, request.max_output_tokens)
+                if request.max_output_tokens is not None
+                else self.max_output_tokens
+            ),
         }
         request_parameters = tuple(
             sorted(key for key in parameters if key != "messages")
@@ -486,17 +535,33 @@ class GroqLLMClient:
         )
         agent = request.metadata.get("agent", "unknown")
         started = time.monotonic()
-
+        selected_budget = (
+            min(self.max_output_tokens, request.max_output_tokens)
+            if request.max_output_tokens is not None
+            else self.max_output_tokens
+        )
+        estimated_tokens = (
+            (len(request.system_prompt) + len(request.user_prompt) + 3) // 4
+            + selected_budget
+        )
         for attempt in range(1, self.max_attempts + 1):
+            self._throttle_for_tpm(estimated_tokens)
             try:
                 response = client.chat.completions.create(**parameters)
                 text = _extract_text(response)
-                payload = parse_json_object(text)
-                self._validate_payload(
-                    payload,
-                    schema,
-                    request.response_schema_name,
-                )
+                try:
+                    payload = parse_json_object(text)
+                except LLMResponseFormatError as exc:
+                    raise LLMResponseFormatError(
+                        str(exc), raw_output=text
+                    ) from exc
+                if request.validate_response_schema:
+                    self._validate_payload(
+                        payload,
+                        schema,
+                        request.response_schema_name,
+                        raw_output=text,
+                    )
                 elapsed_ms = int((time.monotonic() - started) * 1000)
                 logger.info(
                     "LLM structured response received",
@@ -645,6 +710,8 @@ class GroqLLMClient:
         payload: Mapping[str, Any],
         schema: Mapping[str, Any],
         schema_name: str,
+        *,
+        raw_output: str | None = None,
     ) -> None:
         validator = jsonschema.Draft202012Validator(schema)
         error = jsonschema.exceptions.best_match(validator.iter_errors(payload))
@@ -652,7 +719,8 @@ class GroqLLMClient:
             raise LLMResponseFormatError(
                 "Groq response does not match the requested JSON Schema "
                 f"'{schema_name}' at {_schema_path(error.absolute_path)}: "
-                f"{error.message}"
+                f"{error.message}",
+                raw_output=raw_output,
             )
 
     def _backoff_delay(self, attempt: int) -> float:

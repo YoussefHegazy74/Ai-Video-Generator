@@ -30,6 +30,8 @@ class LLMRequest:
     response_schema_name: str
     response_schema: Mapping[str, Any]
     temperature: float = 0.2
+    max_output_tokens: int | None = None
+    validate_response_schema: bool = True
     metadata: Mapping[str, str] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -49,6 +51,13 @@ class LLMRequest:
             min_value=0.0,
             max_value=2.0,
         )
+        if not isinstance(self.validate_response_schema, bool):
+            raise ContractError("llm_request.validate_response_schema must be boolean")
+        if self.max_output_tokens is not None:
+            if not isinstance(self.max_output_tokens, int) or self.max_output_tokens < 64:
+                raise ContractError("llm_request.max_output_tokens must be >= 64")
+            if self.max_output_tokens > 8192:
+                raise ContractError("llm_request.max_output_tokens must be <= 8192")
         metadata = ensure_mapping(self.metadata, "llm_request.metadata")
         for key, value in metadata.items():
             if not isinstance(key, str) or not isinstance(value, str):

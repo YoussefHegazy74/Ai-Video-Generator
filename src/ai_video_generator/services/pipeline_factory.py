@@ -124,7 +124,11 @@ def build_planning_pipeline(
     else:
         client = llm_client
     temperature = settings.llm.temperature
-    script_agent = ScriptAgent(client, temperature=temperature)
+    script_agent = ScriptAgent(
+        client,
+        temperature=temperature,
+        max_attempts=min(settings.llm.max_attempts, 2),
+    )
     whiteboard_agent = WhiteboardDirectorAgent(
         client,
         temperature=temperature,

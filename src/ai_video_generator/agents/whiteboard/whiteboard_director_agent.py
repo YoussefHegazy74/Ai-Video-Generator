@@ -15,6 +15,9 @@ validation, and the downstream Scene Packager.
 
 from __future__ import annotations
 
+import copy
+
+from ...core.logging import get_logger
 from ...models.base import ContractError, require_int, require_number
 from ...models.scene import ScenePlanningInput, SceneScript
 from ...whiteboard.plan import WhiteboardDirectionInput, WhiteboardPlan
@@ -31,11 +34,24 @@ from ..scene_planning.prompts import (
     build_whiteboard_prompt,
 )
 from ..scene_planning.schemas import WHITEBOARD_PLAN_OUTPUT_SCHEMA
+
+
+def _provider_whiteboard_schema():
+    """Relax only optional-empty presentation sections at the provider boundary."""
+    schema = copy.deepcopy(WHITEBOARD_PLAN_OUTPUT_SCHEMA)
+    schema["required"] = [
+        key
+        for key in schema.get("required", [])
+        if key not in {"continuity", "handwriting", "highlights"}
+    ]
+    return schema
 from ..scene_planning.validation import (
     validate_planning_input,
     validate_script,
     validate_whiteboard,
 )
+
+logger = get_logger(__name__)
 
 
 class WhiteboardDirectorAgent:
@@ -124,8 +140,9 @@ class WhiteboardDirectorAgent:
                 system_prompt=prompt.system_prompt,
                 user_prompt=user_prompt,
                 response_schema_name="WhiteboardPlan",
-                response_schema=WHITEBOARD_PLAN_OUTPUT_SCHEMA,
+                response_schema=_provider_whiteboard_schema(),
                 temperature=self._temperature,
+                max_output_tokens=4096,
                 metadata={
                     "agent": self.agent_name,
                     "prompt_version": self.prompt_version,
@@ -160,6 +177,7 @@ class WhiteboardDirectorAgent:
                     raw_output=response.content,
                 ) from exc
 
+            payload = self._normalize_optional_sections(payload)
             try:
                 plan = WhiteboardPlan.from_dict(payload)
             except ContractError as exc:
@@ -187,9 +205,32 @@ class WhiteboardDirectorAgent:
                 if attempt < self._max_attempts:
                     feedback = details
                     continue
+                diagram_only_failure = bool(details) and all(
+                    detail.startswith("diagram.") for detail in details
+                )
+                fallback = (
+                    self._text_only_fallback(
+                        plan,
+                        script,
+                        planning_input,
+                        direction_input.previous_plan,
+                    )
+                    if diagram_only_failure
+                    else None
+                )
+                if fallback is not None:
+                    logger.warning(
+                        "Using validated text-only whiteboard fallback",
+                        extra={
+                            "scene_id": planning_input.scene.scene_id,
+                            "rejected_details": list(details),
+                        },
+                    )
+                    return fallback
                 raise AgentOutputError(
                     self.agent_name,
-                    "whiteboard plan failed semantic validation",
+                    "whiteboard plan failed semantic validation: "
+                    + "; ".join(details),
                     details=details,
                     raw_output=response.content,
                 )
@@ -199,6 +240,120 @@ class WhiteboardDirectorAgent:
             self.agent_name,
             "whiteboard plan failed semantic validation after bounded retries",
         )
+
+    @staticmethod
+    def _normalize_optional_sections(payload):
+        """Supply unambiguous empty optional sections omitted by a model.
+
+        These are presentation defaults, not educational content. Missing
+        drawing/geometry is never invented.
+        """
+        if not isinstance(payload, dict):
+            return payload
+        normalized = dict(payload)
+        normalized.setdefault(
+            "continuity",
+            {
+                "mode": "fresh_board",
+                "carry_over_action_ids": [],
+                "clear_region_ids": [],
+                "notes": [],
+            },
+        )
+        normalized.setdefault("handwriting", {"cues": []})
+        normalized.setdefault("highlights", {"cues": []})
+        highlight = normalized.get("highlights")
+        if isinstance(highlight, dict):
+            allowed = {
+                "highlight_id",
+                "target_action_id",
+                "segment_id",
+                "style",
+                "color",
+                "duration_seconds",
+                "order",
+            }
+            highlight["cues"] = [
+                {key: value for key, value in cue.items() if key in allowed}
+                for cue in highlight.get("cues") or []
+                if isinstance(cue, dict)
+            ]
+        return normalized
+
+    def _text_only_fallback(
+        self,
+        plan: WhiteboardPlan,
+        script: SceneScript,
+        planning_input: ScenePlanningInput,
+        previous_plan: WhiteboardPlan | None,
+    ) -> WhiteboardPlan | None:
+        """Remove invalid diagram geometry and retain validated writing only.
+
+        This is a bounded fallback after the model has failed semantic diagram
+        validation. It never weakens the validator: the fallback itself must
+        pass the same semantic checks. It preserves authoritative narration,
+        text/equation actions, and the board layout, while dropping geometry
+        and diagram metadata that could mislead learners.
+        """
+        payload = plan.to_dict()
+        drawing = payload.get("drawing") or {}
+        actions = [
+            action
+            for action in drawing.get("actions") or []
+            if action.get("action_type") in {"write_text", "write_equation"}
+        ]
+        if not actions:
+            return None
+        kept_ids = {str(action.get("action_id")) for action in actions}
+        drawing["actions"] = actions
+        payload["drawing"] = drawing
+        handwriting = payload.get("handwriting") or {}
+        handwriting["cues"] = [
+            cue
+            for cue in handwriting.get("cues") or []
+            if cue.get("action_id") in kept_ids
+        ]
+        payload["handwriting"] = handwriting
+        highlights = payload.get("highlights") or {}
+        highlights["cues"] = [
+            cue
+            for cue in highlights.get("cues") or []
+            if cue.get("target_action_id") in kept_ids
+        ]
+        payload["highlights"] = highlights
+        payload["diagrams"] = []
+        continuity = payload.get("continuity") or {}
+        continuity.update(
+            {
+                "mode": "fresh_board",
+                "carry_over_action_ids": [],
+                "clear_region_ids": [],
+                "notes": [
+                    *list(continuity.get("notes") or []),
+                    "Invalid model diagram removed; text-only fallback applied.",
+                ],
+            }
+        )
+        payload["continuity"] = continuity
+        notes = list(payload.get("presentation_notes") or [])
+        notes.append(
+            "Text-only fallback: rejected diagram geometry was removed after "
+            "deterministic semantic validation."
+        )
+        payload["presentation_notes"] = notes
+        try:
+            fallback = WhiteboardPlan.from_dict(payload)
+        except ContractError:
+            return None
+        report = validate_whiteboard(
+            fallback,
+            script,
+            planning_input,
+            previous_plan,
+        )
+        if not report.is_valid:
+            return None
+        return fallback
 
     # Convenience wrapper for callers that already hold the two upstream objects.
     def generate_for_scene(

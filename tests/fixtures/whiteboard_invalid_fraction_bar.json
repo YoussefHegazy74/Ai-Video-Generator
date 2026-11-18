@@ -1,0 +1,267 @@
+{
+  "scene_id": "scene-001",
+  "schema_version": "1.0",
+  "layout": {
+    "regions": [
+      {
+        "region_id": "title1",
+        "kind": "title",
+        "x": 0.05,
+        "y": 0.02,
+        "width": 0.9,
+        "height": 0.1,
+        "label": "title"
+      },
+      {
+        "region_id": "diag1",
+        "kind": "diagram",
+        "x": 0.1,
+        "y": 0.15,
+        "width": 0.8,
+        "height": 0.5,
+        "label": "fraction diagram"
+      },
+      {
+        "region_id": "summary1",
+        "kind": "summary",
+        "x": 0.05,
+        "y": 0.72,
+        "width": 0.9,
+        "height": 0.1,
+        "label": "summary"
+      }
+    ]
+  },
+  "drawing": {
+    "actions": [
+      {
+        "action_id": "a1",
+        "action_type": "write_text",
+        "region_id": "title1",
+        "segment_id": "s1",
+        "order": 1,
+        "text": "Understanding Fractions",
+        "color": "black",
+        "stroke_width": 1
+      },
+      {
+        "action_id": "a2",
+        "action_type": "write_text",
+        "region_id": "diag1",
+        "segment_id": "s1",
+        "order": 2,
+        "text": "A fraction = part of a whole",
+        "color": "black",
+        "stroke_width": 1
+      },
+      {
+        "action_id": "a3",
+        "action_type": "write_text",
+        "region_id": "diag1",
+        "segment_id": "s2",
+        "order": 3,
+        "text": "3",
+        "color": "black",
+        "stroke_width": 1
+      },
+      {
+        "action_id": "a4",
+        "action_type": "write_text",
+        "region_id": "diag1",
+        "segment_id": "s2",
+        "order": 4,
+        "text": "numerator",
+        "color": "black",
+        "stroke_width": 1
+      },
+      {
+        "action_id": "a5",
+        "action_type": "write_text",
+        "region_id": "diag1",
+        "segment_id": "s3",
+        "order": 5,
+        "text": "4",
+        "color": "black",
+        "stroke_width": 1
+      },
+      {
+        "action_id": "a6",
+        "action_type": "write_text",
+        "region_id": "diag1",
+        "segment_id": "s3",
+        "order": 6,
+        "text": "denominator",
+        "color": "black",
+        "stroke_width": 1
+      },
+      {
+        "action_id": "a7",
+        "action_type": "draw_line",
+        "region_id": "diag1",
+        "segment_id": "s2",
+        "order": 7,
+        "points": [
+          {
+            "x": 0.35,
+            "y": 0.5
+          },
+          {
+            "x": 0.65,
+            "y": 0.5
+          }
+        ],
+        "color": "black",
+        "stroke_width": 2
+      },
+      {
+        "action_id": "a8",
+        "action_type": "write_text",
+        "region_id": "summary1",
+        "segment_id": "s3",
+        "order": 8,
+        "text": "Fraction = numerator/denominator",
+        "color": "black",
+        "stroke_width": 1
+      }
+    ]
+  },
+  "handwriting": {
+    "cues": [
+      {
+        "cue_id": "c1",
+        "action_id": "a1",
+        "mode": "handwrite",
+        "order": 1,
+        "reveal_duration_seconds": 2
+      },
+      {
+        "cue_id": "c2",
+        "action_id": "a2",
+        "mode": "handwrite",
+        "order": 2,
+        "reveal_duration_seconds": 2
+      },
+      {
+        "cue_id": "c3",
+        "action_id": "a3",
+        "mode": "handwrite",
+        "order": 3,
+        "reveal_duration_seconds": 1
+      },
+      {
+        "cue_id": "c4",
+        "action_id": "a4",
+        "mode": "handwrite",
+        "order": 4,
+        "reveal_duration_seconds": 1
+      },
+      {
+        "cue_id": "c5",
+        "action_id": "a5",
+        "mode": "handwrite",
+        "order": 5,
+        "reveal_duration_seconds": 1
+      },
+      {
+        "cue_id": "c6",
+        "action_id": "a6",
+        "mode": "handwrite",
+        "order": 6,
+        "reveal_duration_seconds": 1
+      },
+      {
+        "cue_id": "c8",
+        "action_id": "a8",
+        "mode": "handwrite",
+        "order": 8,
+        "reveal_duration_seconds": 2
+      }
+    ]
+  },
+  "highlights": {
+    "cues": [
+      {
+        "highlight_id": "h1",
+        "target_action_id": "a3",
+        "segment_id": "s2",
+        "style": "marker",
+        "order": 1,
+        "color": "yellow",
+        "duration_seconds": 1
+      },
+      {
+        "highlight_id": "h2",
+        "target_action_id": "a5",
+        "segment_id": "s3",
+        "style": "marker",
+        "order": 2,
+        "color": "yellow",
+        "duration_seconds": 1
+      }
+    ]
+  },
+  "continuity": {
+    "mode": "fresh_board",
+    "carry_over_action_ids": [],
+    "clear_region_ids": [],
+    "notes": []
+  },
+  "layout_contract": {
+    "version": "1.1"
+  },
+  "diagrams": [
+    {
+      "diagram_id": "d1",
+      "diagram_type": "fraction_bar",
+      "purpose": "illustrate fraction components",
+      "region_id": "diag1",
+      "segment_id": "s2",
+      "objects": [
+        {
+          "object_id": "bar1",
+          "role": "bar",
+          "action_ids": [
+            "a7"
+          ]
+        },
+        {
+          "object_id": "num1",
+          "role": "segment",
+          "action_ids": [
+            "a3"
+          ]
+        },
+        {
+          "object_id": "den1",
+          "role": "segment",
+          "action_ids": [
+            "a5"
+          ]
+        }
+      ],
+      "labels": [
+        {
+          "label_id": "lbl_num",
+          "text": "numerator",
+          "target_object_id": "num1",
+          "position": "above",
+          "required": true,
+          "purpose": "identify numerator"
+        },
+        {
+          "label_id": "lbl_den",
+          "text": "denominator",
+          "target_object_id": "den1",
+          "position": "below",
+          "required": true,
+          "purpose": "identify denominator"
+        }
+      ],
+      "highlights": [],
+      "invariants": [],
+      "relationships": [],
+      "partitions": []
+    }
+  ],
+  "presentation_notes": []
+}

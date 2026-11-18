@@ -33,6 +33,16 @@ class LLMProviderError(ScenePlanningError):
 class LLMResponseFormatError(ScenePlanningError):
     """Raised when a provider response is not a single JSON object."""
 
+    def __init__(
+        self,
+        message: str,
+        *,
+        details: Sequence[str] = (),
+        raw_output: str | None = None,
+    ) -> None:
+        super().__init__(message, details=details)
+        self.raw_output = raw_output
+
 
 class AgentOutputError(ScenePlanningError):
     """Raised when structured agent output violates its contract."""

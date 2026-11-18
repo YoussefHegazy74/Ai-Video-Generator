@@ -251,6 +251,20 @@ def _write_json(path: Path, payload: Any) -> None:
     )
 
 
+def _redact_diagnostic_text(value: str, source_texts: list[str]) -> str:
+    text = str(value)
+    for excerpt in source_texts:
+        if excerpt.strip():
+            text = text.replace(excerpt, "[source excerpt redacted]")
+    text = re.sub(
+        r"(?i)(api[_-]?key|authorization|bearer|password|secret|token)"
+        r"[^:=]{0,8}[:=]\s*[\"']?[^\"',}\s]+",
+        r"\1=<redacted>",
+        text,
+    )
+    return text
+
+
 def _read_json(path: Path) -> Any:
     try:
         return json.loads(path.read_text(encoding="utf-8"))
@@ -656,6 +670,75 @@ class PDFWorkflow:
             tolerance_seconds=self.settings.planning.duration_tolerance_seconds,
         )
 
+    def _write_planning_diagnostics(self, exc: Exception) -> None:
+        """Persist actionable rejected-model diagnostics without secrets.
+
+        Raw model output is stored only after redacting configured source
+        excerpts and credential-like fields. Diagnostics live under the ignored
+        workflow output directory; they are never part of a job manifest.
+        """
+        try:
+            raw_output = None
+            details: tuple[str, ...] = ()
+            current: BaseException | None = exc
+            while current is not None:
+                candidate = getattr(current, "raw_output", None)
+                if isinstance(candidate, str) and candidate:
+                    raw_output = candidate
+                    break
+                current = current.__cause__ or current.__context__
+            current = exc
+            while current is not None:
+                candidate = getattr(current, "details", None)
+                if candidate:
+                    details = tuple(str(item) for item in candidate)
+                    break
+                current = current.__cause__ or current.__context__
+            source_texts: list[str] = []
+            if self._ingested is not None:
+                source_texts = [excerpt.text for excerpt in self._ingested.excerpts]
+            safe_details = [
+                _redact_diagnostic_text(item, source_texts) for item in details
+            ]
+            safe_raw = (
+                _redact_diagnostic_text(raw_output[:80_000], source_texts)
+                if raw_output is not None
+                else None
+            )
+            payload = {
+                "schema_version": "1.0",
+                "created_at": datetime.now(timezone.utc).isoformat(),
+                "stage": "scene_planning",
+                "error_type": type(exc).__name__,
+                "message": _redact_diagnostic_text(str(exc), source_texts),
+                "details": safe_details,
+                "raw_output_sha256": (
+                    hashlib.sha256(raw_output.encode("utf-8")).hexdigest()
+                    if raw_output is not None
+                    else None
+                ),
+                "raw_output_chars": len(raw_output) if raw_output is not None else 0,
+                "raw_output": safe_raw,
+                "notes": [
+                    "Source excerpt text and credential-like fields are redacted.",
+                    "Raw output is truncated to 80,000 characters.",
+                ],
+            }
+            directory = self.output_dir / "diagnostics"
+            directory.mkdir(parents=True, exist_ok=True)
+            stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-%f")
+            target = directory / f"planning_rejection_{stamp}.json"
+            _write_json(target, payload)
+            logger.warning(
+                "Rejected planning output captured",
+                extra={"path": str(target), "error_type": type(exc).__name__},
+            )
+        except Exception as diagnostic_exc:  # diagnostics must never mask the cause
+            logger.warning(
+                "Could not write planning diagnostics",
+                extra={"error": f"{type(diagnostic_exc).__name__}: {diagnostic_exc}"},
+            )
+
     def run_scene_planning(
         self,
         lesson_plan: LessonPlan,
@@ -695,6 +778,7 @@ class PDFWorkflow:
             )
             packages = list(components.planning.plan_lesson(lesson_plan))
         except Exception as exc:
+            self._write_planning_diagnostics(exc)
             raise PDFWorkflowStageError("scene_planning", exc) from exc
         write_planning_artifacts(
             packages,

@@ -611,3 +611,83 @@ def test_groq_captures_token_usage_when_provider_exposes_it():
     }
     assert client.usage_history[0]["usage"]["total_tokens"] == 150
     assert client.usage_history[0]["agent"] == "test_agent"
+
+
+def test_request_level_output_budget_limits_max_completion_tokens():
+    response = FakeResponse(json.dumps({"answer": "ok"}))
+    client, sdk = _client(response)
+    request = LLMRequest(
+        system_prompt="Return a test object.",
+        user_prompt="Say ok.",
+        response_schema_name="TestObject",
+        response_schema=VALID_SCHEMA,
+        max_output_tokens=123,
+    )
+
+    client.generate(request)
+
+    assert sdk.chat.completions.calls[0]["max_completion_tokens"] == 123
+
+
+def test_tpm_rate_limit_is_fail_fast_not_retried():
+    client, sdk = _client(
+        FakeSdkError(
+            "Rate limit reached on tokens per minute (TPM): Limit 8000",
+            status_code=429,
+            body={
+                "error": {
+                    "message": "Rate limit reached on tokens per minute (TPM)",
+                    "code": "rate_limit_exceeded",
+                }
+            },
+        )
+    )
+
+    with pytest.raises(LLMProviderError) as excinfo:
+        client.generate(_request())
+
+    assert len(sdk.chat.completions.calls) == 1
+    assert "error_category=rate_limit_tpm" in excinfo.value.details
+
+
+def test_tpm_budget_waits_between_requests_without_changing_response():
+    import time as _time
+
+    sleeps: list[float] = []
+
+    def sleeper(seconds: float) -> None:
+        sleeps.append(seconds)
+        _time.sleep(min(seconds, 0.02))
+
+    client, sdk = _client(
+        FakeResponse(json.dumps({"answer": "one"})),
+        FakeResponse(json.dumps({"answer": "two"})),
+        tpm_budget=1000,
+        tpm_window_seconds=0.1,
+        sleep=sleeper,
+    )
+    request = LLMRequest(
+        system_prompt="Return a test object.",
+        user_prompt="Say ok.",
+        response_schema_name="TestObject",
+        response_schema=VALID_SCHEMA,
+        max_output_tokens=800,
+    )
+    client.generate(request)
+    client.generate(request)
+    assert len(sdk.chat.completions.calls) == 2
+    assert sleeps and sleeps[0] > 0
+
+
+def test_whiteboard_style_request_can_defer_schema_validation_to_local_contract():
+    client, sdk = _client(FakeResponse(json.dumps({"scene_id": "scene-001"})))
+    request = LLMRequest(
+        system_prompt="Return a whiteboard plan.",
+        user_prompt="Return JSON.",
+        response_schema_name="WhiteboardPlan",
+        response_schema=WHITEBOARD_PLAN_OUTPUT_SCHEMA,
+        validate_response_schema=False,
+    )
+    response = client.generate(request)
+    assert response.content == json.dumps({"scene_id": "scene-001"})
+    assert sdk.chat.completions.calls[0]["response_format"] == {"type": "json_object"}

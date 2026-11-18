@@ -119,3 +119,25 @@ def test_script_agent_accepts_fenced_json(
     agent = ScriptAgent(fake_llm_factory(fenced))
     script = agent.generate(planning_input)
     assert script.scene_id == "scene-001"
+
+
+def test_script_agent_retries_contract_error_with_actionable_feedback(
+    planning_input, script_payload, fake_llm_factory
+):
+    invalid = copy.deepcopy(script_payload)
+    invalid["key_points"].append(
+        {
+            "key_point_id": "kp-unused",
+            "text": "An extra key point not used by narration.",
+            "source_ids": ["src-1"],
+        }
+    )
+    llm = fake_llm_factory(json.dumps(invalid), json.dumps(script_payload))
+    agent = ScriptAgent(llm, max_attempts=2)
+
+    script = agent.generate(planning_input)
+
+    assert script.scene_id == "scene-001"
+    assert len(llm.requests) == 2
+    assert "previous response failed" in llm.requests[1].user_prompt.lower()
+    assert "kp-unused" in llm.requests[1].user_prompt

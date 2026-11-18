@@ -97,6 +97,7 @@ class VisualDesignAgent:
             response_schema_name="VisualPlan",
             response_schema=VISUAL_PLAN_OUTPUT_SCHEMA,
             temperature=self._temperature,
+            max_output_tokens=1800,
             metadata={
                 "agent": self.agent_name,
                 "prompt_version": self.prompt_version,

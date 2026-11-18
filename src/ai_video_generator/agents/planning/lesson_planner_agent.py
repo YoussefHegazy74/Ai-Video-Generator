@@ -74,6 +74,7 @@ class LessonPlannerAgent:
             response_schema_name="LessonPlanDraft",
             response_schema=LESSON_PLAN_OUTPUT_SCHEMA,
             temperature=self._temperature,
+            max_output_tokens=2800,
             metadata={
                 "agent": self.agent_name,
                 "prompt_version": self.prompt_version,

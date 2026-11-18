@@ -6,6 +6,7 @@ local tools; callers must invoke ``check_ready`` before generation.
 
 from __future__ import annotations
 
+import os
 from typing import Any
 
 from ai_video_generator.core.exceptions import ConfigurationError
@@ -125,6 +126,10 @@ def build_llm_client(
             api_key=api_key,
             model=llm.groq_model,
             **common,
+            tpm_budget=int(os.environ.get("AIVG_GROQ_TPM_BUDGET", "0")),
+            tpm_window_seconds=float(
+                os.environ.get("AIVG_GROQ_TPM_WINDOW_SECONDS", "60")
+            ),
         )
     raise ConfigurationError(
         f"Unsupported LLM provider: {llm.provider!r}",

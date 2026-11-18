@@ -233,6 +233,31 @@ def _default_job_id(pdf_path: Path) -> str:
     return f"pdf-{stem}-{stamp}"[:64]
 
 
+def _write_usage(path: str | None, workflow, settings) -> None:
+    if not path:
+        return
+    try:
+        client = workflow._get_llm_client()
+        usage_history = list(getattr(client, "usage_history", []))
+    except Exception:
+        usage_history = []
+    usage_path = Path(path).expanduser().resolve()
+    usage_path.parent.mkdir(parents=True, exist_ok=True)
+    usage_path.write_text(
+        json.dumps(
+            {
+                "provider": settings.llm.provider,
+                "model": settings.llm.selected_model,
+                "requests": usage_history,
+            },
+            indent=2,
+            ensure_ascii=False,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+
 def _print(payload: dict) -> None:
     print(json.dumps(payload, indent=2, ensure_ascii=False, default=str))
 
@@ -320,29 +345,12 @@ def main(argv: list[str] | None = None) -> int:
             reuse_planning=args.reuse_planning,
             job_id=job_id,
         )
-        usage_history = []
-        if not args.dry_run and not args.reuse_planning:
-            try:
-                client = workflow._get_llm_client()
-                usage_history = list(getattr(client, "usage_history", []))
-            except Exception:
-                usage_history = []
-        if args.usage_json:
-            usage_path = Path(args.usage_json).expanduser().resolve()
-            usage_path.parent.mkdir(parents=True, exist_ok=True)
-            usage_path.write_text(
-                json.dumps(
-                    {
-                        "provider": settings.llm.provider,
-                        "model": settings.llm.selected_model,
-                        "requests": usage_history,
-                    },
-                    indent=2,
-                    ensure_ascii=False,
-                )
-                + "\n",
-                encoding="utf-8",
-            )
+        _write_usage(args.usage_json, workflow, settings)
+        try:
+            client = workflow._get_llm_client()
+            usage_history = list(getattr(client, "usage_history", []))
+        except Exception:
+            usage_history = []
         payload = result.to_dict()
         payload["llm_usage"] = usage_history
         payload.update(
@@ -394,6 +402,8 @@ def main(argv: list[str] | None = None) -> int:
                 **({"stage": stage} if stage else {}),
             },
         )
+        if "workflow" in locals():
+            _write_usage(args.usage_json, workflow, settings)
         payload = {
             "status": "error",
             "error": f"{type(exc).__name__}: {exc}",
