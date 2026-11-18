@@ -153,6 +153,15 @@ Authored two-scene regression:
 - both decode cleanly with `ffmpeg -v error -i ... -f null -`;
 - quality report `passed`, `scene_cache_hits=2`.
 
+PDF-generated planning regression:
+
+- `pdf-cache-rel-1`: 16.97 s first render, 0 cache hits;
+- `pdf-cache-rel-2`: 7.61 s, 1 cache hit;
+- final MP4 26.218 s, 626,198 bytes, H.264 640x360@12, AAC 48 kHz
+  stereo, clean decode;
+- quality report `warning` only because the historical semantic plan predates
+  policy 1.1 label/highlight declarations. Media reuse itself passed.
+
 Existing validation continues to enforce audio presence, non-silence, stream
 codecs, duration tolerance, blank frames, and exact-text manifest coverage.
 No word-level timestamp claims are made.
@@ -166,6 +175,8 @@ No word-level timestamp claims are made.
 | Authored 2-scene cached rerun | 11.6 s |
 | Authored cached rerun with `/usr/bin/time` | 10.48 s, ~212 MB peak RSS |
 | Authored forced rebuild | 19.9 s |
+| PDF-derived planning first render | 16.97 s |
+| PDF-derived planning cached rerun | 7.61 s |
 | Scene cache disk | 724 KB for 3 cached scene entries |
 | Job artifact disk | 1.6 MB for 2-scene job |
 | Full test suite | 26.99 s for 463 tests |
