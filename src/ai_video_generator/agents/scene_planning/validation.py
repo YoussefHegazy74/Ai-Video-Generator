@@ -21,6 +21,10 @@ from typing import Iterable
 
 from ...models.base import ContractError, ContractModel, require_enum, require_text
 from ...models.scene import ScenePlanningInput, SceneScript
+from ...whiteboard.diagram_validation import (
+    validate_diagram_intents,
+    validate_layout_contract,
+)
 from ...whiteboard.drawing_instructions import DrawingActionType
 from ...whiteboard.handwriting_plan import HandwritingMode
 from ...whiteboard.plan import WhiteboardPlan
@@ -502,6 +506,20 @@ def validate_whiteboard(
                 )
             )
 
+    for report in (
+        validate_diagram_intents(plan),
+        validate_layout_contract(plan),
+    ):
+        for finding in report.findings:
+            if finding.severity == "error":
+                issues.append(
+                    _error(finding.code, finding.message, finding.path)
+                )
+            else:
+                issues.append(
+                    _warning(finding.code, finding.message, finding.path)
+                )
+
     issues.extend(_geometry_issues(plan, script))
 
     return _report(issues)
@@ -687,7 +705,7 @@ def _geometry_issues(plan, script) -> list:
         (parts for phrase, parts in fraction_words.items() if phrase in narration),
         None,
     )
-    if expected_parts is not None and circle_centers:
+    if expected_parts is not None and circle_centers and not plan.diagrams:
         radial_endpoints = 0
         for action in plan.drawing.actions:
             if action.action_type not in {

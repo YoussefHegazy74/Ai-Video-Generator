@@ -44,6 +44,7 @@ class BoardRegionKind(str, Enum):
     CODE = "code"
     EQUATION = "equation"
     SUMMARY = "summary"
+    CAPTION = "caption"
 
 
 @dataclass(frozen=True, slots=True)

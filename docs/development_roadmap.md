@@ -22,6 +22,10 @@ exist in this repository.
 - [x] **Narration pacing calibration and quality evaluation.** Word-count pacing
   calibration for the local narrator, deterministic geometry/semantic warnings,
   persisted-job quality reports, and bounded retries for malformed LLM output.
+- [x] **Semantic diagram intent and safe layout.** Optional `diagrams`
+  declarations, deterministic completeness validation for circle partitions,
+  fraction bars, flowcharts, graphs, and geometry, a shared safe-area contract,
+  label-position plumbing, and legacy-compatible warnings.
 - [x] **PDF-to-video workflow.** pypdf extraction, page selection, source
   excerpts, a structured LessonPlan planner, planning cache/reuse, a full CLI,
   provenance-preserving quality reports, and a live PDF→MP4 run. Scanned OCR and
@@ -113,7 +117,7 @@ adapter and a real lesson planner to run from a document.
 
 ## Verification baseline
 
-- `python -m pytest -q` from the repository root: 417 tests, no network or paid
+- `python -m pytest -q` from the repository root: 438 tests, no network or paid
   calls (FFmpeg-dependent tests skip when the tools are absent).
 - `python scripts/check_environment.py --json`: local media/TTS capability report
   without a paid Gemini call.

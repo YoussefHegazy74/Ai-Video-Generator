@@ -32,7 +32,7 @@ pages are reported as requiring OCR; OCR is not included.
 | --- | --- | --- |
 | Domain contracts (source, lesson plan, script, whiteboard, visual, timing) | Implemented, dependency-free dataclasses | `src/ai_video_generator/models/`, `whiteboard/`, `video/` |
 | Script Agent | Implemented, injected structured LLM boundary | `agents/scripting/` |
-| Whiteboard Director Agent | Implemented: layout, primitives, handwriting, highlights, continuity | `agents/whiteboard/` |
+| Whiteboard Director Agent | Implemented: layout, primitives, handwriting, highlights, continuity, optional semantic diagram intent | `agents/whiteboard/` |
 | Example & Visual Agent | Implemented: pedagogical visual plan and required text | `agents/visual_design/` |
 | Planning timeline and duration limits | Implemented, planning estimates only | `video/scene_timing.py` |
 | Scene Packager | Implemented, deterministic `ScenePackage` composition | `agents/scene_packaging/` |
@@ -42,7 +42,7 @@ pages are reported as requiring OCR; OCR is not included.
 | Generation service | Implemented: provider capabilities, retries, locks, measured probing | `services/scene_generation_service.py` |
 | Deterministic whiteboard renderer | Implemented: geometry, labels, highlights, Pillow frames, local TTS, FFmpeg mux | `integrations/deterministic_whiteboard_provider.py` |
 | Gemini Omni adapter (optional) | Contract-tested only; no live call; paid; no duration control | `integrations/gemini_omni_provider.py` |
-| Scene validation | Implemented: streams, codecs, duration, audio, black/blank frames, exact-text manifest | `video/audio_video_validation.py` |
+| Scene validation | Implemented: streams, codecs, duration, audio, black/blank frames, exact-text manifest, semantic diagram/layout checks | `video/audio_video_validation.py`, `whiteboard/diagram_validation.py` |
 | Final assembly | Implemented: normalization, title cards, overlays, cuts/fades, FFprobe verification | `video/assembly.py` |
 | Storage | Implemented: atomic local storage, artifact registry, locks, job temp dirs | `storage/`, `services/storage_service.py` |
 | Configuration | Implemented: YAML + `AIVG_*` overrides, typed settings | `core/settings.py`, `config/` |
@@ -358,9 +358,10 @@ synthetic clips, and a full lesson-pipeline run through real FFmpeg assembly.
 - Scene titles, equations, diagrams, and labels now share a deterministic layout
   contract: titles fit above geometry, geometry is shifted below same-region text,
   circle diameters follow the visible screen circle, and labels avoid occupied
-  boxes. Dense plans can still lose redundant labels by design rather than overlap
-  them. Bottom-band content regions can cause captions to be lifted over a
-  diagram; plans should keep content above the reserved overlay area.
+  boxes. New plans can opt into `layout_contract` safe-area validation and
+  semantic `diagrams` metadata; legacy plans keep their previous behavior with
+  explicit warnings. Bottom-band content in legacy plans can still be lifted over
+  a diagram; add a layout contract and keep content above y=0.84.
 
 ## Repository layout
 
@@ -394,6 +395,7 @@ data/                   Reserved runtime data directories
 - `docs/whiteboard_renderer_upgrade.md` - geometry/action matrix, performance, and live geometry verification.
 - `docs/autonomous_engineering_mission_report.md` - earlier geometry/pacing/ingestion milestone.
 - `docs/pdf_to_video_milestone_report.md` - PDF→LessonPlan→MP4 architecture, validation, live run, frames, and remaining work.
+- `docs/semantic_diagram_layout_milestone_report.md` - semantic diagram contracts, safe-area layout, label placement, validation, and live probes.
 - `docs/llm_adapter_integration_report.md` - Gemini adapter decisions, tests, and limits.
 - `docs/full_team_integration_report.md` - what was integrated, tested, and left open.
 - `docs/system_architecture.md` - layers, dependency direction, storage, configuration.

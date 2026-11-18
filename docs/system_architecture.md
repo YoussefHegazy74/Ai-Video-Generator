@@ -40,6 +40,9 @@ construct absolute paths.
 - `ingestion/page_extractor.py`: page-range selection, heading inference, and planning excerpts.
 - `agents/planning/`: structured LessonPlan generation, deterministic source/duration validation.
 - `agents/planning/lesson_planner_agent.py`: injected-LLM planner used by the PDF workflow.
+- `whiteboard/diagram_intent.py`: optional semantic diagram objects, relationships, partitions, labels, highlights, and invariants.
+- `whiteboard/diagram_validation.py`: deterministic diagram completeness and safe-area validation.
+- `whiteboard/layout_contract.py`: shared normalized safe area, title/caption bands, and reserved bottom overlay.
 - `services/pdf_workflow.py`: PDF→LessonPlan→existing pipeline coordination and cache reuse.
 - `scripts/run_pdf_to_video.py`: dry-run, planning-only, full, and reuse CLI.
 - `ingestion/document_loader.py`, `content_normalizer.py`: safe loading and conservative text normalization.

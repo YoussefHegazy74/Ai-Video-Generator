@@ -24,12 +24,15 @@ from ..models.base import (
     require_strictly_increasing,
     require_text,
     require_text_tuple,
+    require_unique,
 )
 from ..models.scene import ScenePlanningInput, SceneScript
 from .board_layout import BoardLayout
+from .diagram_intent import DiagramIntent, diagram_intents_from_sequence
 from .drawing_instructions import DrawingActionType, DrawingPlan
 from .handwriting_plan import HandwritingMode, HandwritingPlan
 from .highlighting import HighlightPlan
+from .layout_contract import LayoutContract
 from .visual_continuity import ContinuityPlan
 
 WHITEBOARD_PLAN_SCHEMA_VERSION = "1.0"
@@ -57,6 +60,8 @@ class WhiteboardPlan(ContractModel):
     highlights: HighlightPlan
     continuity: ContinuityPlan
     presentation_notes: tuple[str, ...] = ()
+    diagrams: tuple[DiagramIntent, ...] = ()
+    layout_contract: LayoutContract | None = None
     schema_version: str = WHITEBOARD_PLAN_SCHEMA_VERSION
 
     def __post_init__(self) -> None:
@@ -83,6 +88,22 @@ class WhiteboardPlan(ContractModel):
             max_length=1_000,
         )
         object.__setattr__(self, "presentation_notes", notes)
+        diagrams = ensure_sequence(self.diagrams, "whiteboard.diagrams")
+        if not all(isinstance(diagram, DiagramIntent) for diagram in diagrams):
+            raise ContractError(
+                "whiteboard.diagrams must contain DiagramIntent objects"
+            )
+        object.__setattr__(self, "diagrams", tuple(diagrams))
+        require_unique(
+            [diagram.diagram_id for diagram in self.diagrams],
+            "whiteboard.diagrams.diagram_id",
+        )
+        if self.layout_contract is not None and not isinstance(
+            self.layout_contract, LayoutContract
+        ):
+            raise ContractError(
+                "whiteboard.layout_contract must be a LayoutContract or None"
+            )
 
         for action in self.drawing.actions:
             if action.region_id not in self.layout.region_ids:
@@ -179,6 +200,8 @@ class WhiteboardPlan(ContractModel):
                 "highlights",
                 "continuity",
                 "presentation_notes",
+                "diagrams",
+                "layout_contract",
                 "schema_version",
             },
             required={
@@ -207,6 +230,14 @@ class WhiteboardPlan(ContractModel):
                 "whiteboard.presentation_notes",
                 max_items=20,
                 max_length=1_000,
+            ),
+            diagrams=diagram_intents_from_sequence(
+                mapping.get("diagrams", [])
+            ),
+            layout_contract=(
+                LayoutContract.from_dict(mapping["layout_contract"])
+                if mapping.get("layout_contract") is not None
+                else None
             ),
             schema_version=require_text(
                 mapping.get("schema_version", WHITEBOARD_PLAN_SCHEMA_VERSION),

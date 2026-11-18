@@ -81,7 +81,7 @@ and deterministic.
 ## 4. Tests
 
 ```text
-python -m pytest -q                 417 passed
+python -m pytest -q                 438 passed
 python -m compileall -q ...         passed
 import walk                         passed (113 modules)
 git diff --check                    passed
@@ -166,3 +166,15 @@ external fonts or image models are used.
   non-axis-aligned center+radius pair is treated as a bounding box.
 - The live demo plan itself is sparse; improving diagram planning prompt quality
   is separate work.
+
+
+## Semantic diagram and layout validation
+
+Whiteboard plans can now declare optional `diagrams` metadata (objects,
+relationships, partitions, labels, highlights, invariants) and a
+`layout_contract`. Deterministic validation checks circle partitions, fraction
+bars, flowcharts, coordinate graphs, geometry relationships, and safe-area
+placement before rendering. Circle diameters are mapped through the screen-circle
+aspect correction; labels use preferred positions plus collision-aware fallback.
+Legacy plans without metadata keep the previous renderer behavior and receive
+explicit warnings when content enters the reserved bottom band.

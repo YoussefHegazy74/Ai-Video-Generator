@@ -315,3 +315,45 @@ def test_title_write_action_is_removed_from_runtime_drawing_actions(
     assert planning_input.scene.title not in [
         element.text for element in scene.visual.text_elements
     ]
+
+
+def test_adapter_carries_declared_label_position(
+    planning_input, script_payload, whiteboard_payload
+):
+    whiteboard_data = copy.deepcopy(whiteboard_payload)
+    whiteboard_data["drawing"]["actions"][0]["label"] = "training"
+    whiteboard_data["diagrams"] = [
+        {
+            "diagram_id": "label-diagram",
+            "diagram_type": "geometry",
+            "purpose": "Attach a label to a node.",
+            "region_id": "main",
+            "segment_id": "seg-1",
+            "objects": [
+                {
+                    "object_id": "node",
+                    "role": "node",
+                    "action_ids": ["act-1"],
+                }
+            ],
+            "labels": [
+                {
+                    "label_id": "node-label",
+                    "text": "training",
+                    "target_object_id": "node",
+                    "position": "below",
+                    "priority": 90,
+                }
+            ],
+        }
+    ]
+    package = _package(
+        planning_input,
+        _script(script_payload),
+        WhiteboardPlan.from_dict(whiteboard_data),
+    )
+    scene = SceneRuntimeAdapter().adapt_scene(
+        package, planning_input.scene, scene_index=0
+    )
+    actions = {action.action_id: action for action in scene.visual.drawing_actions}
+    assert actions["act-1"].label_position == "below"

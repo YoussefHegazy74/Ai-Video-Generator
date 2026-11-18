@@ -77,7 +77,7 @@ def test_whiteboard_prompt_preserves_script_anchors(planning_input, script_paylo
     script = SceneScript.from_dict(script_payload)
     prompt = build_whiteboard_prompt(planning_input, script)
 
-    assert WHITEBOARD_PROMPT_VERSION == "1.1.0"
+    assert WHITEBOARD_PROMPT_VERSION == "1.3.0"
     assert "Whiteboard Director Agent" in prompt.system_prompt
     assert "Never include an instructor" in prompt.system_prompt
     assert "fresh_board" in prompt.system_prompt
@@ -272,6 +272,41 @@ def test_whiteboard_prompt_requires_geometric_completeness():
 
     lowered = " ".join(WHITEBOARD_SYSTEM_PROMPT.lower().split())
     assert "geometric completeness" in lowered
-    assert "fraction circle" in lowered
+    assert "circle partitions" in lowered
+    assert "fraction bars" in lowered
     assert "end on the circle boundary" in lowered
-    assert "internal boundary" in lowered
+    assert "layout_contract" in lowered
+    assert "safe area" in lowered
+    assert "semantic diagram" in lowered
+
+
+def test_whiteboard_schema_accepts_semantic_layout_fields(whiteboard_payload):
+    import copy
+
+    import jsonschema
+
+    payload = copy.deepcopy(whiteboard_payload)
+    payload["layout_contract"] = {"version": "1.0"}
+    payload["diagrams"] = [
+        {
+            "diagram_id": "fraction-diagram",
+            "diagram_type": "fraction_bar",
+            "purpose": "Show a bar divided into parts.",
+            "region_id": "main",
+            "segment_id": "seg-1",
+            "objects": [
+                {"object_id": "bar", "role": "bar", "action_ids": ["act-1"]}
+            ],
+            "labels": [
+                {
+                    "label_id": "bar-label",
+                    "text": "whole",
+                    "target_object_id": "bar",
+                    "position": "below",
+                    "priority": 80,
+                }
+            ],
+            "invariants": ["equal_partitions"],
+        }
+    ]
+    jsonschema.validate(payload, WHITEBOARD_PLAN_OUTPUT_SCHEMA)

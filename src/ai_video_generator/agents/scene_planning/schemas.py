@@ -28,6 +28,22 @@ from ...whiteboard.board_layout import (
     MIN_REGION_DIMENSION,
     BoardRegionKind,
 )
+from ...whiteboard.diagram_intent import (
+    MAX_DIAGRAM_HIGHLIGHTS,
+    MAX_DIAGRAM_INTENTS,
+    MAX_DIAGRAM_INVARIANTS,
+    MAX_DIAGRAM_LABELS,
+    MAX_DIAGRAM_OBJECTS,
+    MAX_DIAGRAM_PARTITIONS,
+    MAX_DIAGRAM_RELATIONSHIPS,
+    MAX_OBJECT_ACTIONS,
+    MAX_PARTITION_BOUNDARIES,
+    DiagramInvariant,
+    DiagramLabelPosition,
+    DiagramObjectRole,
+    DiagramRelationshipKind,
+    DiagramType,
+)
 from ...whiteboard.drawing_instructions import (
     MAX_ACTION_POINTS,
     MAX_DRAWING_ACTIONS,
@@ -37,6 +53,7 @@ from ...whiteboard.drawing_instructions import (
 )
 from ...whiteboard.handwriting_plan import MAX_HANDWRITING_CUES, HandwritingMode
 from ...whiteboard.highlighting import MAX_HIGHLIGHT_CUES, HighlightStyle
+from ...whiteboard.layout_contract import LAYOUT_CONTRACT_VERSION
 from ...whiteboard.plan import WHITEBOARD_PLAN_SCHEMA_VERSION
 from ...whiteboard.visual_continuity import (
     MAX_CONTINUITY_IDS,
@@ -165,6 +182,186 @@ WHITEBOARD_PLAN_OUTPUT_SCHEMA: dict[str, Any] = {
             "enum": [WHITEBOARD_PLAN_SCHEMA_VERSION],
         },
         "scene_id": _ID,
+        "layout_contract": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["version"],
+            "properties": {
+                "version": {
+                    "type": "string",
+                    "enum": [LAYOUT_CONTRACT_VERSION],
+                }
+            },
+        },
+        "diagrams": {
+            "type": "array",
+            "maxItems": MAX_DIAGRAM_INTENTS,
+            "items": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": [
+                    "diagram_id",
+                    "diagram_type",
+                    "purpose",
+                    "region_id",
+                    "segment_id",
+                    "objects",
+                ],
+                "properties": {
+                    "diagram_id": _ID,
+                    "diagram_type": {
+                        "type": "string",
+                        "enum": [item.value for item in DiagramType],
+                    },
+                    "purpose": {"type": "string", "minLength": 1, "maxLength": 500},
+                    "region_id": _ID,
+                    "segment_id": _ID,
+                    "source_concept": {"type": "string", "maxLength": 300},
+                    "objects": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": MAX_DIAGRAM_OBJECTS,
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": False,
+                            "required": ["object_id", "role", "action_ids"],
+                            "properties": {
+                                "object_id": _ID,
+                                "role": {
+                                    "type": "string",
+                                    "enum": [
+                                        item.value for item in DiagramObjectRole
+                                    ],
+                                },
+                                "action_ids": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "maxItems": MAX_OBJECT_ACTIONS,
+                                    "items": _ID,
+                                },
+                            },
+                        },
+                    },
+                    "relationships": {
+                        "type": "array",
+                        "maxItems": MAX_DIAGRAM_RELATIONSHIPS,
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": False,
+                            "required": [
+                                "relationship_id",
+                                "kind",
+                                "source_object_id",
+                                "target_object_id",
+                            ],
+                            "properties": {
+                                "relationship_id": _ID,
+                                "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                        item.value
+                                        for item in DiagramRelationshipKind
+                                    ],
+                                },
+                                "source_object_id": _ID,
+                                "target_object_id": _ID,
+                                "via_object_id": _ID,
+                            },
+                        },
+                    },
+                    "partitions": {
+                        "type": "array",
+                        "maxItems": MAX_DIAGRAM_PARTITIONS,
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": False,
+                            "required": [
+                                "partition_id",
+                                "container_object_id",
+                                "expected_count",
+                                "boundary_object_ids",
+                            ],
+                            "properties": {
+                                "partition_id": _ID,
+                                "container_object_id": _ID,
+                                "expected_count": {
+                                    "type": "integer",
+                                    "minimum": 2,
+                                    "maximum": 100,
+                                },
+                                "boundary_object_ids": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "maxItems": MAX_PARTITION_BOUNDARIES,
+                                    "items": _ID,
+                                },
+                                "equal": {"type": "boolean"},
+                            },
+                        },
+                    },
+                    "labels": {
+                        "type": "array",
+                        "maxItems": MAX_DIAGRAM_LABELS,
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": False,
+                            "required": [
+                                "label_id",
+                                "text",
+                                "target_object_id",
+                            ],
+                            "properties": {
+                                "label_id": _ID,
+                                "text": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                },
+                                "target_object_id": _ID,
+                                "position": {
+                                    "type": "string",
+                                    "enum": [
+                                        item.value
+                                        for item in DiagramLabelPosition
+                                    ],
+                                },
+                                "required": {"type": "boolean"},
+                                "priority": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 100,
+                                },
+                            },
+                        },
+                    },
+                    "highlights": {
+                        "type": "array",
+                        "maxItems": MAX_DIAGRAM_HIGHLIGHTS,
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": False,
+                            "required": ["highlight_id", "target_object_id"],
+                            "properties": {
+                                "highlight_id": _ID,
+                                "target_object_id": _ID,
+                                "style": {
+                                    "type": "string",
+                                    "enum": [item.value for item in HighlightStyle],
+                                },
+                            },
+                        },
+                    },
+                    "invariants": {
+                        "type": "array",
+                        "maxItems": MAX_DIAGRAM_INVARIANTS,
+                        "items": {
+                            "type": "string",
+                            "enum": [item.value for item in DiagramInvariant],
+                        },
+                    },
+                },
+            },
+        },
         "layout": {
             "type": "object",
             "additionalProperties": False,

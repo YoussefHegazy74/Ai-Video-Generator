@@ -19,10 +19,11 @@ from typing import Any
 
 from ...models.scene import ScenePlanningInput, SceneScript
 from ...models.source import source_excerpt_to_prompt_dict
+from ...whiteboard.layout_contract import LAYOUT_CONTRACT_PROMPT
 from ...whiteboard.plan import WhiteboardPlan
 
 SCRIPT_PROMPT_VERSION = "1.1.0"
-WHITEBOARD_PROMPT_VERSION = "1.1.0"
+WHITEBOARD_PROMPT_VERSION = "1.3.0"
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,17 +96,30 @@ Rules:
    region_ids that exist in the previous layout.
 8. Do not rewrite the narration. The script is authoritative and has already
    passed validation.
-9. Before returning, verify geometric completeness. Circles must use either two
-   bounding-box corners with equal normalized width and height (or an
-   axis-aligned center plus a radius point). Radial lines must start at the
-   center and end on the circle boundary. Use a square normalized box for a
-   true circle; unequal width/height is an ellipse. Rectangles and paths must have non-zero width and height. Every
-   label must name the object it describes.
-10. For diagrams that partition a shape (for example a fraction circle), draw
-    the enclosing shape, every internal boundary, and the intended highlight.
-    Do not return a circle with arbitrary lines that fail to create the
-    narrated sectors. Keep all points inside their declared region.
-11. Return exactly one JSON object matching the supplied schema. Do not return
+9. Include ``layout_contract`` with version 1.0 on every new plan. Use the
+   shared safe area: x in [0.03, 0.97], y in [0.02, 0.84]. The bottom 16% is
+   reserved for the assembly overlay. Keep title regions in y [0, 0.15] and
+   captions/summaries in y [0.72, 0.84]. Never place content or diagram
+   regions below y=0.84.
+10. If the scene needs a diagram, include a ``diagrams`` declaration. Declare
+    each diagram's type, purpose, region, narration segment, required objects
+    with their exact action_ids, relationships, partitions, labels, highlights,
+    and applicable invariants. New plans with any non-write geometry must
+    include at least one semantic diagram. Text-only scenes may omit diagrams.
+11. Before returning, verify geometric completeness. Circles must use either
+    two bounding-box corners with equal normalized width and height (or an
+    axis-aligned center plus a radius point). Radial lines must start at the
+    center and end on the circle boundary. Rectangles and paths must have
+    non-zero width and height. Every label must name the object it describes.
+12. For circle partitions, declare the circle, one diameter per pair of
+    sectors, a shared center, the expected sector count, and at least one
+    label such as "1/4". For fraction bars, declare the bar, one boundary line
+    per internal division, the expected part count, and required labels. For
+    flowcharts, declare nodes and directed edges. For graphs, declare axes,
+    points/curves, and labels. Highlight only the final intended object or
+    sector, not every construction line. Do not draw decorative geometry that
+    is not part of the declared diagram.
+13. Return exactly one JSON object matching the supplied schema. Do not return
     Markdown, commentary, or text outside the JSON.
 """
 
@@ -182,6 +196,7 @@ def build_whiteboard_prompt(
         "Create the whiteboard direction for this scene.\n\n"
         f"Prompt version: {WHITEBOARD_PROMPT_VERSION}\n"
         f"Scene target duration: {planning_input.target_duration_seconds} seconds\n"
+        f"Layout contract: {LAYOUT_CONTRACT_PROMPT}\n"
         f"Allowed narration segment_ids: {segment_ids}\n"
         f"Previous action_ids: {previous_action_ids}\n"
         f"Previous region_ids: {previous_region_ids}\n\n"

@@ -281,6 +281,8 @@ WhiteboardPlan(
     highlights: HighlightPlan,
     continuity: ContinuityPlan,
     presentation_notes: tuple[str, ...] = (),
+    diagrams: tuple[DiagramIntent, ...] = (),
+    layout_contract: LayoutContract | None = None,
     schema_version: str = "1.0",
 )
 
@@ -715,7 +717,27 @@ erase action cannot be carried. An action cannot be carried from a region that
 is also cleared. The previous plan must be available to the renderer when
 continuity is not `fresh_board`.
 
-### 7.6 Renderer ownership
+The renderer is currently scene-local. Continuity is a planning/validation
+contract; persistent object state and object update/removal are future work.
+
+### 7.6 Semantic diagram intent
+
+`WhiteboardPlan.diagrams` is an optional tuple of `DiagramIntent` values. Each
+diagram declares its type, purpose, region, narration segment, objects with
+exact action ids, relationships, partitions, labels, highlights, and invariants.
+`whiteboard/diagram_validation.py` checks the declarations against actual drawing
+geometry. Legacy plans without semantic metadata remain valid, but a plan with a
+`layout_contract` and geometry must declare semantic diagrams.
+
+### 7.7 Shared safe-area layout
+
+`whiteboard/layout_contract.py` defines the horizontal safe area, title band,
+caption band, and reserved bottom overlay band. Plans with `layout_contract`
+must keep content/diagram regions above `y=0.84`; captions use the `caption`
+region kind in `[0.72, 0.84]`. Legacy plans receive warnings rather than silent
+renderer movement.
+
+### 7.8 Renderer ownership
 
 The renderer owns font metrics, text wrapping, stroke animation, canvas
 scaling, aspect ratio, coordinate origin, z-order, color interpretation,

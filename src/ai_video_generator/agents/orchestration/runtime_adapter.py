@@ -379,6 +379,20 @@ class SceneRuntimeAdapter:
         cues_by_action = {
             cue.action_id: cue for cue in whiteboard.handwriting.cues
         }
+        label_hints: dict[str, tuple[str, int]] = {}
+        for diagram in whiteboard.diagrams:
+            objects = {item.object_id: item for item in diagram.objects}
+            for declaration in diagram.labels:
+                target = objects.get(declaration.target_object_id)
+                if target is None:
+                    continue
+                for action_id in target.action_ids:
+                    current = label_hints.get(action_id)
+                    if current is None or declaration.priority >= current[1]:
+                        label_hints[action_id] = (
+                            declaration.position.value,
+                            declaration.priority,
+                        )
         windows = self._drawing_windows(package)
         def is_title_text(action) -> bool:
             return bool(
@@ -398,6 +412,11 @@ class SceneRuntimeAdapter:
                 ],
                 text=action.text,
                 label=action.label,
+                label_position=(
+                    label_hints[action.action_id][0]
+                    if action.action_id in label_hints
+                    else None
+                ),
                 color=action.color,
                 stroke_width=action.stroke_width,
                 duration_seconds=action.duration_seconds,

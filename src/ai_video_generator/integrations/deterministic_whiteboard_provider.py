@@ -47,10 +47,11 @@ from ai_video_generator.video.text_rendering import (
     parse_color,
     wrap_text,
 )
+from ai_video_generator.whiteboard.layout_contract import SAFE_BOTTOM
 
 _RENDERER_VERSION = "deterministic-whiteboard-2"
 _MAX_SUPERSAMPLE_WIDTH = 960
-_BOTTOM_SAFE_FRACTION = 0.16
+_BOTTOM_SAFE_FRACTION = 1.0 - SAFE_BOTTOM
 
 
 class DeterministicWhiteboardProvider:
@@ -247,6 +248,23 @@ class DeterministicWhiteboardProvider:
         )
 
         warnings: list[str] = []
+        unsafe_text_regions = sorted(
+            {
+                action.region.region_id
+                for action in scene.visual.drawing_actions
+                if action.region is not None
+                and action.text
+                and action.region.y + action.region.height > SAFE_BOTTOM + 1e-6
+            }
+        )
+        if unsafe_text_regions:
+            warnings.append(
+                "Text region(s) enter the reserved bottom band: "
+                + ", ".join(unsafe_text_regions)
+                + ". The renderer lifts this text above the assembly overlay and "
+                "it may overlap diagram geometry; add a layout_contract and keep "
+                "content above y=0.84."
+            )
         if abs(audio_duration - scene.target_duration_seconds) > 1.5:
             warnings.append(
                 f"Narration audio is {audio_duration:.2f}s; target was "
@@ -1307,6 +1325,7 @@ class DeterministicWhiteboardProvider:
                         min_y=start_y,
                         max_y=safe_bottom,
                         obstacles=label_obstacles,
+                        preferred_position=action.label_position,
                     )
                     if label_rect is not None:
                         label_obstacles.append(label_rect)
@@ -1329,6 +1348,7 @@ class DeterministicWhiteboardProvider:
         min_y: int | None = None,
         max_y: int | None = None,
         obstacles: list[tuple[float, float, float, float]] | None = None,
+        preferred_position: str | None = None,
     ) -> tuple[int, int, int, int] | None:
         lines = wrap_text(
             draw, label, font, max(40, min(int(320 * scale), render_width - 2 * margin))
@@ -1347,18 +1367,22 @@ class DeterministicWhiteboardProvider:
         if label_width > render_width - 2 * margin:
             return None
 
-        candidates = [
-            (int(bbox[0]), int(bbox[1]) - label_height - pad),
-            (int(bbox[0]), int(bbox[3]) + pad),
-            (
+        candidate_positions = {
+            "above": (int(bbox[0]), int(bbox[1]) - label_height - pad),
+            "below": (int(bbox[0]), int(bbox[3]) + pad),
+            "right": (
                 int(bbox[2]) + pad,
                 int((bbox[1] + bbox[3] - label_height) / 2),
             ),
-            (
+            "left": (
                 int(bbox[0]) - label_width - pad,
                 int((bbox[1] + bbox[3] - label_height) / 2),
             ),
-        ]
+        }
+        preferred = candidate_positions.pop(
+            preferred_position or "", candidate_positions["above"]
+        )
+        candidates = [preferred, *candidate_positions.values()]
         occupied = list(obstacles or ())
         for raw_x, raw_y in candidates:
             x = max(margin, min(raw_x, render_width - margin - label_width))

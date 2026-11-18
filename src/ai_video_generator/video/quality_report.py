@@ -620,6 +620,82 @@ def evaluate_pdf_workflow(
                 )
             )
             coverage["planning_scenes"] = len(artifacts)
+            semantic_errors: list[str] = []
+            semantic_warnings: list[str] = []
+            diagram_types: set[str] = set()
+            strict_layout_scenes = 0
+            for brief, (planning_result, _visual_result) in zip(
+                lesson_plan.scenes, artifacts
+            ):
+                whiteboard = planning_result.whiteboard
+                if whiteboard.layout_contract is not None:
+                    strict_layout_scenes += 1
+                else:
+                    semantic_warnings.append(
+                        f"{brief.scene_id} has no layout_contract"
+                    )
+                if whiteboard.diagrams:
+                    diagram_types.update(
+                        diagram.diagram_type.value
+                        for diagram in whiteboard.diagrams
+                    )
+                else:
+                    semantic_warnings.append(
+                        f"{brief.scene_id} has no semantic diagram metadata"
+                    )
+                from ..whiteboard.diagram_validation import (
+                    validate_diagram_intents,
+                    validate_layout_contract,
+                )
+
+                for semantic_report in (
+                    validate_diagram_intents(whiteboard),
+                    validate_layout_contract(whiteboard),
+                ):
+                    semantic_errors.extend(
+                        f"{brief.scene_id} {finding.code}: {finding.message}"
+                        for finding in semantic_report.errors
+                    )
+                    semantic_warnings.extend(
+                        f"{brief.scene_id} {finding.code}: {finding.message}"
+                        for finding in semantic_report.warnings
+                    )
+            coverage["diagram_types"] = sorted(diagram_types)
+            coverage["strict_layout_scenes"] = strict_layout_scenes
+            if semantic_errors:
+                checks.append(
+                    _pdf_check(
+                        "planning.semantic_diagrams",
+                        "fail",
+                        "; ".join(semantic_errors),
+                    )
+                )
+            elif diagram_types:
+                checks.append(
+                    _pdf_check(
+                        "planning.semantic_diagrams",
+                        "pass",
+                        "semantic diagram metadata validates for "
+                        + ", ".join(sorted(diagram_types)),
+                    )
+                )
+            else:
+                checks.append(
+                    _pdf_check(
+                        "planning.semantic_diagrams",
+                        "warning",
+                        "no semantic diagram metadata; diagrams cannot be "
+                        "proven complete",
+                    )
+                )
+            if semantic_warnings:
+                checks.append(
+                    _pdf_check(
+                        "planning.semantic_warnings",
+                        "warning",
+                        "; ".join(dict.fromkeys(semantic_warnings)),
+                    )
+                )
             provenance_errors: list[str] = []
             for brief, (planning_result, _visual_result) in zip(
                 lesson_plan.scenes, artifacts

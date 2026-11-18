@@ -14,7 +14,7 @@ python -m pytest -q
 
 `pytest` may not be on `PATH` in this environment; `python -m pytest` is the
 supported command. The last verified run on Linux (Python 3.14.4, FFmpeg 8.0.1)
-was **417 passed** in about 16 seconds. FFmpeg/FFprobe must be available for media
+was **438 passed** in about 16 seconds. FFmpeg/FFprobe must be available for media
 tests; when they are absent, those tests skip with an explicit prerequisite
 message.
 
@@ -55,6 +55,9 @@ message.
     duration normalization, validation, and provider output failures.
   - `test_pdf_workflow.py`: PDF→LessonPlan→planning, cache reuse/staleness,
     dry-run/planning-only modes, CLI errors, and quality reports.
+  - `test_semantic_diagram_validation.py`: circle partitions, fraction bars,
+    flowcharts, graphs, geometry relationships, strict safe-area layout, and
+    legacy compatibility.
   - `test_scene_contract.py`: schema invariants, transitions, artifact-key
     validation, secret redaction, ordering.
   - `test_settings.py`: YAML/env precedence, path resolution, secret exclusion,

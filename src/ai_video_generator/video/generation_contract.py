@@ -132,6 +132,7 @@ class DrawingRegion(BaseModel):
         "code",
         "equation",
         "summary",
+        "caption",
     ]
     x: float = Field(ge=0.0, le=1.0)
     y: float = Field(ge=0.0, le=1.0)
@@ -173,6 +174,7 @@ class DrawingActionSpec(BaseModel):
     points: list[DrawingPoint] = Field(default_factory=list)
     text: str | None = None
     label: str | None = None
+    label_position: Literal["above", "below", "left", "right", "inside"] | None = None
     color: str | None = Field(default=None, max_length=32)
     stroke_width: float | None = Field(default=None, ge=0.5, le=20.0)
     duration_seconds: float | None = Field(default=None, ge=0.1, le=600.0)
