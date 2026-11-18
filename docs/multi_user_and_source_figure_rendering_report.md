@@ -3,8 +3,8 @@
 **Date:** 2026-11-18  
 **Branch:** `integration/full-team-integration`  
 **Base HEAD at mission start:** `404de36ad78ade585f0f554880a94143b440f754`  
-**Implementation commits:** `ef36535` (authentication, ownership, source-figure rendering, tests, docs) and `6da7b6a` (workflow review artifacts in backups, accounts deployment guard)  
-**Report commit:** the commit containing this file, immediately after `6da7b6a`.
+**Implementation commits:** `ef36535` (authentication, ownership, source-figure rendering, tests, docs), `6da7b6a` (workflow review artifacts in backups, accounts deployment guard), and `1714c08` (legacy figure-quality compatibility)  
+**Report commits:** `1d2daeb` (initial report) and the follow-up documentation commit recording `1714c08`.
 
 No push, merge, rebase, reset, clean, or history rewrite was performed. `.env`
 was not read into source or committed. Generated media, caches, disposable
@@ -566,9 +566,9 @@ Recovery procedure:
 At report creation:
 
 - branch: `integration/full-team-integration`;
-- implementation HEAD: `6da7b6a`;
-- previous implementation commit: `ef36535`;
-- working tree before report commit: clean except this report and its README index entry;
+- implementation HEAD: `1714c08`;
+- previous implementation commits: `ef36535` and `6da7b6a`;
+- working tree before the final report update: clean except this report;
 - no generated media or caches staged;
 - `.env` ignored and unchanged;
 - no push or merge performed.
