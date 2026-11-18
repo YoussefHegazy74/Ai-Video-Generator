@@ -23,6 +23,11 @@ def _fixture(root: Path) -> None:
     upload = root / "uploads" / "web" / "upload-1.pdf"
     upload.parent.mkdir(parents=True)
     upload.write_bytes(b"%PDF-1.4\nfixture")
+    workflow = root / "pdf_runs" / "web-1" / "figures"
+    workflow.mkdir(parents=True)
+    (workflow / "figure_decisions.json").write_text(
+        json.dumps({"decisions": []})
+    )
     web = root / "web" / "jobs" / "web-1.json"
     web.parent.mkdir(parents=True)
     web.write_text(
@@ -31,6 +36,7 @@ def _fixture(root: Path) -> None:
                 "web_job_id": "web-1",
                 "config": {"upload_id": "upload-1"},
                 "media_job_id": "job-1",
+                "workflow_dir": str(root / "pdf_runs" / "web-1"),
             }
         )
     )
@@ -49,7 +55,7 @@ def test_backup_verify_and_restore(tmp_path):
 
     verification = verify_backup(backup)
     assert verification.valid is True
-    assert verification.entries >= 4
+    assert verification.entries >= 5
 
     dry = restore_backup(
         backup_dir=backup,
@@ -67,6 +73,14 @@ def test_backup_verify_and_restore(tmp_path):
     assert applied["restored"]
     assert (tmp_path / "restored" / "jobs" / "job-1" / "final" / "final.mp4").read_bytes() == b"video-bytes"
     assert (tmp_path / "restored" / "web" / "jobs" / "web-1.json").is_file()
+    assert (
+        tmp_path
+        / "restored"
+        / "pdf_runs"
+        / "web-1"
+        / "figures"
+        / "figure_decisions.json"
+    ).is_file()
 
 
 def test_backup_detects_tampering_and_restore_conflicts(tmp_path):

@@ -26,9 +26,9 @@ def _args(argv: list[str] | None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--auth-mode",
-        choices=["proxy", "token"],
+        choices=["accounts", "proxy", "token"],
         default=None,
-        help="proxy = reverse proxy authenticates; token = AIVG_WEB_API_TOKEN",
+        help="accounts = local users; proxy = trusted header; token = bearer token",
     )
     return parser.parse_args(argv)
 
@@ -48,8 +48,8 @@ def _deployment_guard(args: argparse.Namespace) -> str | None:
     mode = args.auth_mode or os.environ.get("AIVG_WEB_AUTH_MODE")
     if not args.allow_nonlocal:
         return "non-local binding requires --allow-nonlocal and an auth mode"
-    if mode not in {"proxy", "token"}:
-        return "non-local binding requires --auth-mode proxy or token"
+    if mode not in {"accounts", "proxy", "token"}:
+        return "non-local binding requires --auth-mode accounts, proxy, or token"
     if mode == "token" and not os.environ.get("AIVG_WEB_API_TOKEN"):
         return "token auth mode requires AIVG_WEB_API_TOKEN"
     return None
@@ -61,6 +61,8 @@ def main(argv: list[str] | None = None) -> int:
     if guard_error:
         print(f"refusing unsafe deployment: {guard_error}", file=sys.stderr)
         return 2
+    if args.auth_mode:
+        os.environ["AIVG_WEB_AUTH_MODE"] = args.auth_mode
     try:
         import uvicorn
     except ImportError:
