@@ -389,6 +389,13 @@ class CaseRun:
             "case_id": self.case.case_id,
             "subject": self.case.subject,
             "difficulty": self.case.difficulty,
+            "title": self.case.title,
+            "expected_objectives": list(self.case.expected_objectives),
+            "essential_concepts": list(self.case.essential_concepts),
+            "required_facts": list(self.case.required_facts),
+            "required_formulas": list(self.case.required_formulas),
+            "expected_diagrams": list(self.case.expected_diagrams),
+            "source_excerpts": [item.to_dict() for item in self.case.excerpts],
             "run_id": self.run_id,
             "run_dir": str(self.run_dir),
             "job_id": self.job_id,
@@ -396,6 +403,30 @@ class CaseRun:
             "metrics": self.metrics,
             "evaluation": self.evaluation.to_dict(),
         }
+
+
+def _stage_seconds(events: list[dict[str, Any]]) -> dict[str, float]:
+    """Estimate stage durations from timestamped progress transitions."""
+    if len(events) < 2:
+        return {}
+    parsed = []
+    for event in events:
+        try:
+            parsed.append(
+                (
+                    datetime.fromisoformat(str(event.get("at"))),
+                    str(event.get("stage") or "unknown"),
+                )
+            )
+        except Exception:
+            continue
+    durations: dict[str, float] = {}
+    for index in range(len(parsed) - 1):
+        start, stage = parsed[index]
+        end, _next_stage = parsed[index + 1]
+        seconds = max(0.0, (end - start).total_seconds())
+        durations[stage] = round(durations.get(stage, 0.0) + seconds, 4)
+    return durations
 
 
 def benchmark_run_id() -> str:
@@ -491,6 +522,7 @@ def render_case(
     evaluation.metrics.update(
         {
             "render_seconds": round(render_seconds, 4),
+            "stage_seconds": _stage_seconds(progress_events),
             "evaluation_seconds": round(time.monotonic() - evaluation_started, 4),
             "job_status": job.status.value,
             "scene_count": len(scene_set.scenes),
@@ -661,6 +693,16 @@ def render_markdown_report(summary: Mapping[str, Any]) -> str:
     for record in summary.get("cases") or []:
         evaluation = record.get("evaluation") or {}
         lines.append(f"### {record.get('case_id')} — {evaluation.get('overall')}")
+        lines.append("")
+        lines.append(f"Subject: {record.get('subject')} · Difficulty: {record.get('difficulty')}")
+        if record.get("expected_objectives"):
+            lines.append("")
+            lines.append("Expected objectives:")
+            for objective in record["expected_objectives"]:
+                lines.append(f"- {objective}")
+        if record.get("essential_concepts"):
+            lines.append("")
+            lines.append("Essential concepts: " + ", ".join(record["essential_concepts"]))
         lines.append("")
         lines.append(
             f"Mode: `{evaluation.get('mode')}` · input hash `{evaluation.get('input_hash')}`"

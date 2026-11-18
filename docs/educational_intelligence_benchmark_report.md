@@ -318,7 +318,10 @@ TTS, no network/paid calls):
 | multi-concept-fraction-decimal-percent | 14.03 | 0.77 | 26.69 | 2 |
 
 Total rendered media time: about 171.5 seconds. Evaluation is under 1 second per
-case on this host and makes no model calls. Frame extraction is the main
+case on this host and makes no model calls. Per-case `stage_seconds` is
+recorded from timestamped progress transitions; TTS is included inside scene
+generation and is not separately instrumented, and the final stage may lack a
+closing transition. Frame extraction is the main
 evaluation cost; deterministic validators are negligible.
 
 No paid provider call was made, so token cost is zero for this run. No memory
