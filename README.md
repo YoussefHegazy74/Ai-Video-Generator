@@ -490,8 +490,9 @@ data/                   Reserved runtime data directories
 - `docs/semantic_diagram_quality_policy_report.md` - highlight/label/fraction quality policies, stronger flow/graph/geometry checks, and policy-1.0/1.1 compatibility.
 - `docs/overnight_reliability_milestone_report.md` - scene cache, resume, failure recovery, multi-scene reliability, and performance measurements.
 - `docs/master_product_completion_report.md` - complete engine, checkpoint/resume, cache, API, website, and verification report.
-- `docs/web_api.md` - web studio startup, API contract, and security model.
-- `docs/deployment.md` - local/LAN deployment guard, token auth, and security limits.
+- `docs/web_api.md` - web studio startup, auth modes, API contract, ownership, and security model.
+- `docs/deployment.md` - local/LAN deployment guard, accounts/proxy/token modes, and security limits.
+- `docs/multi_user_and_source_figure_rendering_report.md` - accounts, sessions, CSRF, ownership migration, source-figure review/rendering, validation, quality, tests, and limitations.
 - `docs/backup_restore.md` - hash-verified backup, restore, and recovery.
 - `docs/production_readiness_milestone_report.md` - durable worker, assembly
   checkpoints, OCR, figure mapping, localization, security, backup, and acceptance.
