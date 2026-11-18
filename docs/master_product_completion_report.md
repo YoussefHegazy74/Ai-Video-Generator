@@ -3,7 +3,7 @@
 **Date:** 2026-11-18
 **Branch:** `integration/full-team-integration`
 **Base HEAD:** `20289fe12d4c0a271d51ad983d769ecb9fd6cc52`
-**Final commit:** reported in the final conversation response after verification.
+**Final source commit:** `b3c66c6e3045d64d048b33e9601706f67897f8bb` (this documentation update follows it).
 
 ## 1. Executive summary
 
