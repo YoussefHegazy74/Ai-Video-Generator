@@ -29,8 +29,12 @@ from ai_video_generator.utils.identifiers import new_id
 from ai_video_generator.video.continuity import validate_scene_set_structure
 from ai_video_generator.video.generation_contract import (
     FailureDetail,
+    RetryInfo,
+    SceneMedia,
     SceneSet,
+    SceneSpec,
 )
+from ai_video_generator.video.media_probe import file_sha256
 
 logger = get_logger(__name__)
 
@@ -92,10 +96,37 @@ class WorkflowOrchestrator:
                     )
             raise
 
+    def resume(
+        self,
+        job: GenerationJob,
+        scene_set: SceneSet,
+    ) -> GenerationJob:
+        """Continue a persisted non-completed job without redoing valid scenes."""
+        if not isinstance(job, GenerationJob):
+            raise TypeError("job must be a GenerationJob")
+        if job.status.value == "completed":
+            return job
+        job.resume()
+        return self._run(job, scene_set, resumed=True)
+
     # ------------------------------------------------------------------ pipeline
 
-    def _run(self, job: GenerationJob, scene_set: SceneSet) -> GenerationJob:
-        job.start()
+    def _run(
+        self,
+        job: GenerationJob,
+        scene_set: SceneSet,
+        *,
+        resumed: bool = False,
+    ) -> GenerationJob:
+        if not resumed:
+            job.start()
+        else:
+            job.metadata["resumed"] = "true"
+            job.set_stage(
+                JobStage.PREPARING,
+                "Resuming job from persisted artifacts",
+                job.progress_percent,
+            )
         job.metadata["scene_set_key"] = (
             f"{self.storage.job_prefix(job.job_id)}/scene_set.json"
         )
@@ -127,8 +158,18 @@ class WorkflowOrchestrator:
         ordered = scene_set.ordered_scenes
         total = len(ordered)
         scene_ids = [scene.scene_id for scene in ordered]
-        generated_ids: set[str] = set()
-        validated_ids: set[str] = set()
+        generated_ids: set[str] = {
+            scene.scene_id
+            for scene in ordered
+            if scene.status in {SceneStatus.GENERATED, SceneStatus.VALIDATED}
+        }
+        validated_ids: set[str] = {
+            scene.scene_id
+            for scene in ordered
+            if scene.status == SceneStatus.VALIDATED
+        }
+        job.completed_scenes = len(generated_ids)
+        job.validated_scenes = len(validated_ids)
 
         for position, original in enumerate(ordered):
             if self.cancellation_check():
@@ -138,49 +179,66 @@ class WorkflowOrchestrator:
                 return job
 
             scene = scene_set.scenes[scene_set.scenes.index(original)]
+            if resumed and scene.status == SceneStatus.VALIDATED:
+                if self._validated_media_is_intact(scene):
+                    self._persist(job, scene_set)
+                    self._notify(job, f"Reused validated scene {scene.scene_id}")
+                    continue
+                logger.warning(
+                    "Persisted validated scene media failed integrity checks; "
+                    "it will be regenerated",
+                    extra={"job_id": job.job_id, "scene_id": scene.scene_id},
+                )
+                scene = self._reset_scene_for_regeneration(scene)
+                scene_set.replace_scene(scene)
             validation_attempts = 0
+            skip_generation = resumed and scene.status == SceneStatus.GENERATED
             while True:
                 validation_attempts += 1
-                generation_progress = 5 + int(40 * (position / total))
-                self._set_stage(
-                    job,
-                    JobStage.GENERATING,
-                    f"Generating scene {scene.scene_id}",
-                    generation_progress,
-                    scene_id=scene.scene_id,
-                )
-                try:
-                    scene = self.generation_service.generate_scene(
-                        scene,
-                        job_id=job.job_id,
-                        scene_count=total,
-                        cancellation_check=self.cancellation_check,
-                    )
-                except PipelineCancelledError:
-                    job.cancel("Cancelled during scene generation")
-                    self._persist(job, scene_set)
-                    self._notify(job, "Cancelled")
-                    return job
-                except AppError as exc:
-                    scene_set.replace_scene(scene)
-                    self._fail(
+                if not skip_generation:
+                    generation_progress = 5 + int(40 * (position / total))
+                    self._set_stage(
                         job,
-                        scene_set,
-                        code=exc.code,
-                        message=exc.message,
-                        stage="generation",
-                        retryable=exc.retryable,
-                        details=exc.details,
+                        JobStage.GENERATING,
+                        f"Generating scene {scene.scene_id}",
+                        generation_progress,
                         scene_id=scene.scene_id,
                     )
-                    return job
+                    try:
+                        scene = self.generation_service.generate_scene(
+                            scene,
+                            job_id=job.job_id,
+                            scene_count=total,
+                            cancellation_check=self.cancellation_check,
+                        )
+                    except PipelineCancelledError:
+                        job.cancel("Cancelled during scene generation")
+                        self._persist(job, scene_set)
+                        self._notify(job, "Cancelled")
+                        return job
+                    except AppError as exc:
+                        scene_set.replace_scene(scene)
+                        self._fail(
+                            job,
+                            scene_set,
+                            code=exc.code,
+                            message=exc.message,
+                            stage="generation",
+                            retryable=exc.retryable,
+                            details=exc.details,
+                            scene_id=scene.scene_id,
+                        )
+                        return job
 
-                scene_set.replace_scene(scene)
-                if scene.scene_id not in generated_ids:
-                    job.mark_scene_generated(scene.scene_id, job.progress_percent)
-                    generated_ids.add(scene.scene_id)
-                self._persist(job, scene_set)
-                self._notify(job, f"Generated scene {scene.scene_id}")
+                    scene_set.replace_scene(scene)
+                    if scene.scene_id not in generated_ids:
+                        job.mark_scene_generated(
+                            scene.scene_id, job.progress_percent
+                        )
+                        generated_ids.add(scene.scene_id)
+                    self._persist(job, scene_set)
+                    self._notify(job, f"Generated scene {scene.scene_id}")
+                skip_generation = False
 
                 if self.cancellation_check():
                     job.cancel("Cancelled before scene validation")
@@ -354,6 +412,31 @@ class WorkflowOrchestrator:
         return job
 
     # ------------------------------------------------------------------ helpers
+
+    def _validated_media_is_intact(self, scene: SceneSpec) -> bool:
+        video = scene.media.video
+        if video is None:
+            return False
+        if not self.storage.exists(video.artifact_key):
+            return False
+        path = self.storage.absolute_path(video.artifact_key)
+        if not path.is_file() or path.stat().st_size != video.size_bytes:
+            return False
+        return file_sha256(path) == video.sha256
+
+    def _reset_scene_for_regeneration(self, scene: SceneSpec) -> SceneSpec:
+        return scene.model_copy(
+            update={
+                "status": SceneStatus.PENDING,
+                "media": SceneMedia(),
+                "generation": None,
+                "validation": None,
+                "failure": None,
+                "sync": None,
+                "retry": RetryInfo(),
+            }
+        )
+
 
     def _set_stage(
         self,

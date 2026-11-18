@@ -7,6 +7,8 @@ FFprobe/FFmpeg, and only then stores the final video and assembly manifest.
 
 from __future__ import annotations
 
+import hashlib
+import json
 from pathlib import Path
 from typing import Callable
 
@@ -58,12 +60,14 @@ class VideoAssemblyService:
         *,
         audio_silence_mean_db: float = -50.0,
         audio_silence_max_db: float = -45.0,
+        cache_enabled: bool = True,
     ) -> None:
         self.assembler = assembler
         self.storage = storage
         self.media_tools = media_tools
         self.audio_silence_mean_db = audio_silence_mean_db
         self.audio_silence_max_db = audio_silence_max_db
+        self.cache_enabled = cache_enabled
 
     def assemble(
         self,
@@ -91,6 +95,18 @@ class VideoAssemblyService:
                 details=exc.details,
                 cause=exc,
             ) from exc
+
+        assembly_cache_key = self._assembly_cache_key(plan)
+        cached = self._load_cached_assembly(
+            assembly_cache_key,
+            plan=plan,
+            scene_set=scene_set,
+            job_id=job_id,
+        )
+        if cached is not None:
+            if progress:
+                progress("reusing_assembly", 0.98)
+            return cached
 
         with self.storage.temporary_directory(f"asm-{job_id[:40]}") as work_dir:
             output_path = work_dir / f"final.{self.assembler.options.output_container}"
@@ -182,6 +198,12 @@ class VideoAssemblyService:
                     "duration_seconds": verification.duration_seconds,
                 },
             )
+            self._store_cached_assembly(
+                assembly_cache_key,
+                plan=plan,
+                output_path=output_path,
+                manifest=manifest,
+            )
         logger.info(
             "Final video assembled and verified",
             extra={
@@ -199,6 +221,160 @@ class VideoAssemblyService:
         )
 
     # ----------------------------------------------------------------- internals
+
+    def _assembly_cache_key(self, plan: AssemblyPlan) -> str:
+        payload = plan.model_dump(mode="json", exclude={"job_id", "created_at"})
+        payload["cache_schema"] = "1.0"
+        encoded = json.dumps(
+            payload, sort_keys=True, separators=(",", ":")
+        ).encode("utf-8")
+        return hashlib.sha256(encoded).hexdigest()
+
+    def _assembly_cache_prefix(self, key: str) -> str:
+        return f"cache/assemblies/{key}"
+
+    def _load_cached_assembly(
+        self,
+        cache_key: str,
+        *,
+        plan: AssemblyPlan,
+        scene_set: SceneSet,
+        job_id: str,
+    ) -> AssemblyResult | None:
+        if not self.cache_enabled:
+            return None
+        prefix = self._assembly_cache_prefix(cache_key)
+        manifest_key = f"{prefix}/assembly_manifest.json"
+        if not self.storage.exists(manifest_key):
+            return None
+        try:
+            cached_manifest = AssemblyManifest.model_validate(
+                self.storage.read_json(manifest_key)
+            )
+            cached_path = self.storage.absolute_path(cached_manifest.output_key)
+            if not cached_path.is_file() or cached_path.stat().st_size <= 0:
+                raise OSError("cached assembly output is missing")
+            if cached_path.stat().st_size != cached_manifest.size_bytes:
+                raise OSError("cached assembly size changed")
+            if file_sha256(cached_path) != cached_manifest.output_sha256:
+                raise OSError("cached assembly hash changed")
+            verification = self._verify_output(cached_path, plan)
+        except Exception as exc:
+            logger.warning(
+                "Assembly cache entry failed validation; re-rendering",
+                extra={
+                    "job_id": job_id,
+                    "cache_key": cache_key,
+                    "error": f"{type(exc).__name__}: {exc}",
+                },
+            )
+            return None
+        # Re-probe succeeded. Copy the verified assembly into this job's storage.
+        final_key = (
+            f"{self.storage.job_prefix(job_id)}/final/final."
+            f"{self.assembler.options.output_container}"
+        )
+        final_record = self.storage.store_file(
+            cached_path,
+            final_key,
+            ArtifactKind.FINAL_VIDEO,
+            job_id=job_id,
+            metadata={
+                "duration_seconds": verification.duration_seconds,
+                "expected_duration_seconds": verification.expected_duration_seconds,
+                "scene_count": len(plan.scene_entries),
+                "assembly_cache_hit": "true",
+            },
+        )
+        scene_keys = {
+            scene.scene_id: (
+                scene.media.video.artifact_key
+                if scene.media.video is not None
+                else ""
+            )
+            for scene in scene_set.ordered_scenes
+        }
+        manifest = cached_manifest.model_copy(
+            update={
+                "job_id": job_id,
+                "output_key": final_record.key,
+                "verification": verification,
+                "scenes": [
+                    artifact.model_copy(
+                        update={
+                            "artifact_key": scene_keys.get(
+                                artifact.scene_id, ""
+                            )
+                        }
+                    )
+                    for artifact in cached_manifest.scenes
+                ],
+            }
+        )
+        job_manifest_key = (
+            f"{self.storage.job_prefix(job_id)}/final/assembly_manifest.json"
+        )
+        self.storage.store_json(
+            manifest.model_dump(mode="json"),
+            job_manifest_key,
+            ArtifactKind.ASSEMBLY_MANIFEST,
+            job_id=job_id,
+            metadata={
+                "output_key": final_record.key,
+                "duration_seconds": verification.duration_seconds,
+                "assembly_cache_hit": "true",
+            },
+        )
+        logger.info(
+            "Final video reused from verified assembly cache",
+            extra={
+                "job_id": job_id,
+                "final_video_key": final_record.key,
+                "duration_seconds": verification.duration_seconds,
+            },
+        )
+        return AssemblyResult(
+            final_video_key=final_record.key,
+            manifest_key=job_manifest_key,
+            manifest=manifest,
+            verification=verification,
+        )
+
+    def _store_cached_assembly(
+        self,
+        cache_key: str,
+        *,
+        plan: AssemblyPlan,
+        output_path: Path,
+        manifest: AssemblyManifest,
+    ) -> None:
+        if not self.cache_enabled:
+            return
+        prefix = self._assembly_cache_prefix(cache_key)
+        try:
+            record = self.storage.store_file(
+                output_path,
+                f"{prefix}/final.{self.assembler.options.output_container}",
+                ArtifactKind.SCENE_CACHE,
+                metadata={"cache": "assembly"},
+            )
+            cached_manifest = manifest.model_copy(
+                update={"output_key": record.key}
+            )
+            self.storage.store_json(
+                cached_manifest.model_dump(mode="json"),
+                f"{prefix}/assembly_manifest.json",
+                ArtifactKind.SCENE_CACHE,
+                metadata={"cache": "assembly"},
+            )
+        except Exception as exc:
+            logger.warning(
+                "Failed to store assembly cache entry; final video remains valid",
+                extra={
+                    "cache_key": cache_key,
+                    "error": f"{type(exc).__name__}: {exc}",
+                },
+            )
 
     def _gate_inputs(self, scene_set: SceneSet, *, job_id: str) -> dict[str, Path]:
         try:

@@ -1,0 +1,746 @@
+"""Persistent web-job orchestration around the existing pipeline CLIs.
+
+Responsibility: create, launch, watch, list, and resume real generation jobs for
+the HTTP API without duplicating engine logic.
+Workflow: API -> persisted web-job manifest -> subprocess CLI -> existing job
+artifacts -> API status responses.
+Inputs: uploaded PDF path or cached demo configuration, generation options.
+Outputs: safe web-job manifests plus subprocess logs.
+Interacts with: FastAPI app, run_pdf_to_video.py, run_lesson_pipeline.py,
+resume_job.py, job.json, scene_set.json, and quality reports.
+
+The subprocess boundary keeps long-running work out of request handlers while
+reusing the fully tested CLI paths. No browser-provided filenames or paths are
+executed directly.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+import threading
+import time
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable, Protocol
+
+from ..core.settings import AppSettings
+from ..ingestion.page_extractor import parse_page_ranges
+from ..ingestion.pdf_parser import PdfParseError
+from ..ingestion.document_loader import load_pdf_document
+from ..ingestion.ocr import detect_ocr_backend
+
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+_SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+
+
+class WebJobError(ValueError):
+    pass
+
+
+class ProcessLike(Protocol):
+    pid: int
+    returncode: int | None
+
+    def wait(self, timeout: float | None = None) -> int:
+        ...
+
+
+Launcher = Callable[[list[str], Path], ProcessLike]
+
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+class WebJobManager:
+    def __init__(
+        self,
+        settings: AppSettings,
+        *,
+        repo_root: Path | None = None,
+        launcher: Launcher | None = None,
+        demo_available: bool | None = None,
+    ) -> None:
+        self.settings = settings
+        self.repo_root = (repo_root or _REPO_ROOT).resolve()
+        self.root = (settings.storage_root / "web").resolve()
+        self.jobs_dir = self.root / "jobs"
+        self.logs_dir = self.root / "logs"
+        self.jobs_dir.mkdir(parents=True, exist_ok=True)
+        self.logs_dir.mkdir(parents=True, exist_ok=True)
+        self._launcher = launcher or self._default_launcher
+        self._processes: dict[str, ProcessLike] = {}
+        self._lock = threading.RLock()
+        self.demo_available = (
+            (self.repo_root / "examples" / "demo_lesson" / "lesson_plan.json").is_file()
+            and (self.repo_root / "examples" / "demo_lesson" / "planning").is_dir()
+            if demo_available is None
+            else demo_available
+        )
+        self._recover_interrupted()
+
+    # ------------------------------------------------------------------ public
+
+    def config(self) -> dict[str, Any]:
+        return {
+            "demo_available": self.demo_available,
+            "max_upload_bytes": 25 * 1024 * 1024,
+            "max_scenes": 8,
+            "default_duration_seconds": 60,
+            "languages": ["en", "ar"],
+            "levels": ["beginner", "intermediate", "advanced"],
+            "ocr_available": detect_ocr_backend().available,
+            "provider": self.settings.provider.id,
+            "llm_provider": self.settings.llm.provider,
+            "llm_model": self.settings.llm.selected_model,
+        }
+
+    def list_jobs(self) -> list[dict[str, Any]]:
+        records: list[dict[str, Any]] = []
+        for path in sorted(
+            self.jobs_dir.glob("*.json"),
+            key=lambda item: item.stat().st_mtime,
+            reverse=True,
+        ):
+            try:
+                record = json.loads(path.read_text(encoding="utf-8"))
+            except Exception:
+                continue
+            records.append(self._decorate(record))
+        return records
+
+    def get_job(self, web_job_id: str) -> dict[str, Any]:
+        self._safe_id(web_job_id, "web_job_id")
+        record = self._read_record(web_job_id)
+        return self._decorate(record)
+
+    def get_log(self, web_job_id: str, *, tail: int = 200) -> str:
+        self.get_job(web_job_id)
+        path = self.logs_dir / f"{web_job_id}.log"
+        if not path.is_file():
+            return ""
+        try:
+            lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            return ""
+        return self.public_text("\n".join(lines[-max(1, min(tail, 1000)):]))
+
+    def create_pdf_job(
+        self,
+        *,
+        upload_id: str,
+        pdf_path: Path,
+        page_ranges: str,
+        title: str | None,
+        duration: float,
+        max_scenes: int,
+        language: str,
+        level: str,
+        rebuild: bool = False,
+    ) -> dict[str, Any]:
+        self._safe_id(upload_id, "upload_id")
+        if not pdf_path.is_file():
+            raise WebJobError("uploaded PDF is no longer available")
+        ranges = parse_page_ranges(page_ranges)
+        if not ranges:
+            raise WebJobError("select at least one page")
+        try:
+            document = load_pdf_document(pdf_path)
+        except PdfParseError as exc:
+            raise WebJobError(f"PDF could not be read: {exc}") from exc
+        for page_range in ranges:
+            if page_range.end_page > document.page_count:
+                raise WebJobError(
+                    f"page range {page_range.label} exceeds the PDF page count "
+                    f"{document.page_count}"
+                )
+        if not 5 <= float(duration) <= 3600:
+            raise WebJobError("duration must be between 5 and 3600 seconds")
+        if not 1 <= int(max_scenes) <= 8:
+            raise WebJobError("max_scenes must be between 1 and 8")
+        if level not in {"beginner", "intermediate", "advanced"}:
+            raise WebJobError("invalid audience level")
+        fingerprint = self._fingerprint(
+            {
+                "kind": "pdf",
+                "upload_id": upload_id,
+                "pages": page_ranges,
+                "title": (title or "").strip(),
+                "duration": float(duration),
+                "max_scenes": int(max_scenes),
+                "language": language,
+                "level": level,
+            }
+        )
+        with self._lock:
+            for record in self.list_jobs():
+                if (
+                    record.get("status") in {"queued", "running"}
+                    and record.get("fingerprint") == fingerprint
+                ):
+                    return record
+            web_job_id = self._new_web_job_id(title or "pdf-lesson")
+            media_job_id = f"web-{web_job_id}"[:64]
+            workflow_dir = self.settings.storage_root / "pdf_runs" / web_job_id
+            command = [
+                sys.executable,
+                str(self.repo_root / "scripts" / "run_pdf_to_video.py"),
+                "--pdf",
+                str(pdf_path),
+                "--pages",
+                page_ranges,
+                "--duration",
+                str(float(duration)),
+                "--max-scenes",
+                str(int(max_scenes)),
+                "--language",
+                language,
+                "--level",
+                level,
+                "--job-id",
+                media_job_id,
+                "--output-dir",
+                str(workflow_dir),
+                "--width",
+                "640",
+                "--height",
+                "360",
+                "--fps",
+                "12",
+                "--plain-logs",
+            ]
+            if title and title.strip():
+                command.extend(["--title", title.strip()[:500]])
+            if rebuild:
+                command.append("--force-rebuild")
+            record = {
+                "schema_version": "1.0",
+                "web_job_id": web_job_id,
+                "kind": "pdf",
+                "title": (title or pdf_path.stem).strip()[:500] or "PDF lesson",
+                "status": "queued",
+                "stage": "queued",
+                "progress_percent": 0,
+                "created_at": _utc_now(),
+                "updated_at": _utc_now(),
+                "fingerprint": fingerprint,
+                "config": {
+                    "upload_id": upload_id,
+                    "pages": page_ranges,
+                    "duration": float(duration),
+                    "max_scenes": int(max_scenes),
+                    "language": language,
+                    "level": level,
+                    "title": (title or "").strip(),
+                },
+                "source": {"filename": pdf_path.name, "page_ranges": page_ranges},
+                "media_job_id": media_job_id,
+                "workflow_dir": str(workflow_dir),
+                "log_file": str(self.logs_dir / f"{web_job_id}.log"),
+                "exit_code": None,
+                "error": None,
+            }
+            self._write_record(record)
+            self._launch(record, command)
+            return self._decorate(record)
+
+    def create_demo_job(self) -> dict[str, Any]:
+        if not self.demo_available:
+            raise WebJobError("cached demo lesson is not available")
+        web_job_id = self._new_web_job_id("demo-fractions")
+        media_job_id = f"web-{web_job_id}"[:64]
+        command = [
+            sys.executable,
+            str(self.repo_root / "scripts" / "run_lesson_pipeline.py"),
+            "--lesson-plan",
+            str(self.repo_root / "examples" / "demo_lesson" / "lesson_plan.json"),
+            "--planning-dir",
+            str(self.repo_root / "examples" / "demo_lesson" / "planning"),
+            "--job-id",
+            media_job_id,
+            "--width",
+            "640",
+            "--height",
+            "360",
+            "--fps",
+            "12",
+            "--plain-logs",
+        ]
+        record = {
+            "schema_version": "1.0",
+            "web_job_id": web_job_id,
+            "kind": "demo",
+            "title": "Fractions: A Cached Demo Lesson",
+            "status": "queued",
+            "stage": "queued",
+            "progress_percent": 0,
+            "created_at": _utc_now(),
+            "updated_at": _utc_now(),
+            "fingerprint": "demo-fractions",
+            "config": {
+                "demo": True,
+                "duration": 30,
+                "max_scenes": 2,
+                "language": "en",
+                "level": "beginner",
+            },
+            "source": {"filename": "Built-in cached demonstration", "page_ranges": "1-2"},
+            "media_job_id": media_job_id,
+            "workflow_dir": None,
+            "log_file": str(self.logs_dir / f"{web_job_id}.log"),
+            "exit_code": None,
+            "error": None,
+        }
+        self._write_record(record)
+        self._launch(record, command)
+        return self._decorate(record)
+
+    def resume_job(self, web_job_id: str) -> dict[str, Any]:
+        record = self._read_record(web_job_id)
+        if record.get("status") == "completed":
+            return self._decorate(record)
+        media_job_id = record.get("media_job_id")
+        if not media_job_id:
+            raise WebJobError("job has no media job id")
+        media_dir = self.settings.storage_root / "jobs" / media_job_id
+        if (media_dir / "job.json").is_file():
+            command = [
+                sys.executable,
+                str(self.repo_root / "scripts" / "resume_job.py"),
+                "--job-id",
+                media_job_id,
+                "--plain-logs",
+            ]
+        elif record.get("kind") == "pdf":
+            command = self._pdf_command(
+                record,
+                rebuild=False,
+                reuse_planning=bool(record.get("workflow_dir")),
+            )
+        else:
+            raise WebJobError("job cannot be resumed because artifacts are missing")
+        record.update(
+            status="queued",
+            stage="queued",
+            error=None,
+            updated_at=_utc_now(),
+        )
+        self._write_record(record)
+        self._launch(record, command)
+        return self._decorate(record)
+
+    def rebuild_job(self, web_job_id: str) -> dict[str, Any]:
+        record = self._read_record(web_job_id)
+        if record.get("kind") == "demo":
+            return self.create_demo_job()
+        config = record.get("config") or {}
+        source = record.get("source") or {}
+        upload_id = config.get("upload_id")
+        filename = source.get("filename")
+        if not upload_id or not filename:
+            raise WebJobError("original upload metadata is unavailable")
+        pdf_path = self.settings.storage_root / "uploads" / "web" / f"{upload_id}.pdf"
+        return self.create_pdf_job(
+            upload_id=upload_id,
+            pdf_path=pdf_path,
+            page_ranges=str(config.get("pages") or "1"),
+            title=str(config.get("title") or record.get("title") or ""),
+            duration=float(config.get("duration") or 60),
+            max_scenes=int(config.get("max_scenes") or 2),
+            language=str(config.get("language") or "en"),
+            level=str(config.get("level") or "beginner"),
+            rebuild=True,
+        )
+
+    # ------------------------------------------------------------------ uploads
+
+    def save_upload(self, filename: str, data: bytes) -> dict[str, Any]:
+        if len(data) <= 0:
+            raise WebJobError("uploaded file is empty")
+        if len(data) > 25 * 1024 * 1024:
+            raise WebJobError("PDF exceeds the 25 MB upload limit")
+        if not data.startswith(b"%PDF-"):
+            raise WebJobError("uploaded file is not a PDF")
+        upload_id = uuid.uuid4().hex
+        directory = self.settings.storage_root / "uploads" / "web"
+        directory.mkdir(parents=True, exist_ok=True)
+        path = directory / f"{upload_id}.pdf"
+        temporary = directory / f".{upload_id}.tmp"
+        temporary.write_bytes(data)
+        os.replace(temporary, path)
+        try:
+            document = load_pdf_document(path)
+        except PdfParseError as exc:
+            path.unlink(missing_ok=True)
+            raise WebJobError(f"PDF could not be read: {exc}") from exc
+        return {
+            "upload_id": upload_id,
+            "filename": Path(filename or "document.pdf").name,
+            "page_count": document.page_count,
+            "warnings": list(document.warnings),
+            "pages": [
+                {
+                    "page_number": page.page_number,
+                    "char_count": page.char_count,
+                    "empty": page.is_empty,
+                    "preview": " ".join(page.text.split())[:180],
+                }
+                for page in document.pages
+            ],
+        }
+
+    def upload_path(self, upload_id: str) -> Path:
+        self._safe_id(upload_id, "upload_id")
+        path = (self.settings.storage_root / "uploads" / "web" / f"{upload_id}.pdf").resolve()
+        self._safe_under(path, self.settings.storage_root / "uploads" / "web")
+        if not path.is_file():
+            raise WebJobError("uploaded PDF was not found")
+        return path
+
+    # ------------------------------------------------------------------ video
+
+    def video_path(self, web_job_id: str) -> Path:
+        self._safe_id(web_job_id, "web_job_id")
+        record = self._read_record(web_job_id)
+        media_job_id = record.get("media_job_id")
+        if not media_job_id:
+            raise WebJobError("job has no media output")
+        base = (self.settings.storage_root / "jobs" / media_job_id / "final").resolve()
+        self._safe_under(base, self.settings.storage_root / "jobs")
+        for name in ("final.mp4", "final.mov"):
+            path = base / name
+            if path.is_file() and path.stat().st_size > 0:
+                return path
+        raise WebJobError("final video is not available yet")
+
+    # ------------------------------------------------------------------ internals
+
+    def _default_launcher(self, command: list[str], log_file: Path) -> ProcessLike:
+        log_file.parent.mkdir(parents=True, exist_ok=True)
+        handle = log_file.open("w", encoding="utf-8")
+        return subprocess.Popen(
+            command,
+            cwd=str(self.repo_root),
+            stdout=handle,
+            stderr=subprocess.STDOUT,
+            text=True,
+            start_new_session=True,
+        )
+
+    def _launch(self, record: dict[str, Any], command: list[str]) -> None:
+        web_job_id = record["web_job_id"]
+        log_file = self.logs_dir / f"{web_job_id}.log"
+        try:
+            process = self._launcher(command, log_file)
+        except Exception as exc:
+            record.update(
+                status="failed",
+                stage="launch",
+                error=f"{type(exc).__name__}: {exc}",
+                updated_at=_utc_now(),
+            )
+            self._write_record(record)
+            return
+        with self._lock:
+            self._processes[web_job_id] = process
+        record.update(
+            status="running",
+            stage="running",
+            pid=process.pid,
+            updated_at=_utc_now(),
+        )
+        self._write_record(record)
+        thread = threading.Thread(
+            target=self._watch,
+            args=(web_job_id, process),
+            name=f"web-job-{web_job_id}",
+            daemon=True,
+        )
+        thread.start()
+
+    def _watch(self, web_job_id: str, process: ProcessLike) -> None:
+        try:
+            exit_code = process.wait()
+        except Exception:
+            exit_code = -1
+        with self._lock:
+            self._processes.pop(web_job_id, None)
+        try:
+            record = self._read_record(web_job_id)
+        except WebJobError:
+            return
+        record["exit_code"] = exit_code
+        record["updated_at"] = _utc_now()
+        final = self._final_video_path(record)
+        if exit_code == 0 and final is not None:
+            record["status"] = "completed"
+            record["stage"] = "completed"
+            record["progress_percent"] = 100
+            record["error"] = None
+        else:
+            record["status"] = "failed"
+            record["stage"] = "failed"
+            record["error"] = self._tail_log(web_job_id) or (
+                f"Pipeline exited with code {exit_code}"
+            )
+        self._write_record(record)
+
+    def _decorate(self, record: dict[str, Any]) -> dict[str, Any]:
+        web_job_id = record.get("web_job_id")
+        if not web_job_id:
+            return record
+        data = dict(record)
+        for private_key in (
+            "workflow_dir",
+            "log_file",
+            "pid",
+            "media_job_id",
+            "exit_code",
+        ):
+            data.pop(private_key, None)
+        data["source"] = dict(record.get("source") or {})
+        data["config"] = dict(record.get("config") or {})
+        data["video_url"] = (
+            f"/api/jobs/{web_job_id}/video"
+            if self._final_video_path(record) is not None
+            else None
+        )
+        data["quality_url"] = f"/api/jobs/{web_job_id}/quality"
+        data["log_url"] = f"/api/jobs/{web_job_id}/log"
+        media_job_id = record.get("media_job_id")
+        job = self._media_job(media_job_id) if media_job_id else None
+        if job:
+            data["status"] = (
+                "completed"
+                if job.get("status") == "completed"
+                else record.get("status", job.get("status"))
+            )
+            data["progress_percent"] = job.get("progress_percent", data.get("progress_percent", 0))
+            data["stage"] = job.get("stage", data.get("stage"))
+            data["completed_scenes"] = job.get("completed_scenes", 0)
+            data["validated_scenes"] = job.get("validated_scenes", 0)
+            data["total_scenes"] = job.get("total_scenes", 0)
+            data["media_job_status"] = job.get("status")
+            data["failures"] = job.get("failures", [])
+        data["scenes"] = self._scene_summaries(media_job_id) if media_job_id else []
+        quality = self._quality(record)
+        if data["status"] not in {"completed", "failed"}:
+            quality = None
+        if quality:
+            quality = self._public_quality(quality)
+        data["quality_status"] = quality.get("status") if quality else None
+        data["quality"] = quality
+        return data
+
+    def _media_job(self, media_job_id: str | None) -> dict[str, Any] | None:
+        if not media_job_id:
+            return None
+        path = self.settings.storage_root / "jobs" / media_job_id / "job.json"
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            return None
+
+    def _scene_summaries(self, media_job_id: str | None) -> list[dict[str, Any]]:
+        if not media_job_id:
+            return []
+        path = self.settings.storage_root / "jobs" / media_job_id / "scene_set.json"
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            return []
+        scenes = []
+        for scene in payload.get("scenes") or []:
+            media = scene.get("media") or {}
+            video = media.get("video") or {}
+            scenes.append(
+                {
+                    "scene_id": scene.get("scene_id"),
+                    "scene_index": scene.get("scene_index"),
+                    "title": scene.get("title"),
+                    "status": scene.get("status"),
+                    "target_duration_seconds": scene.get("target_duration_seconds"),
+                    "measured_duration_seconds": video.get("duration_seconds"),
+                }
+            )
+        return scenes
+
+    def public_text(self, text: str) -> str:
+        return (
+            str(text)
+            .replace(str(self.repo_root), "[workspace]")
+            .replace(str(self.settings.storage_root.resolve()), "[artifacts]")
+        )
+
+    def _public_quality(self, report: dict[str, Any]) -> dict[str, Any]:
+        def clean(value: Any) -> Any:
+            if isinstance(value, str):
+                return self.public_text(value)
+            if isinstance(value, dict):
+                return {
+                    key: clean(item)
+                    for key, item in value.items()
+                    if key not in {"job_dir", "workflow_dir", "log_file"}
+                }
+            if isinstance(value, list):
+                return [clean(item) for item in value]
+            return value
+
+        return clean(dict(report))
+
+    def _quality(self, record: dict[str, Any]) -> dict[str, Any] | None:
+        workflow_dir = record.get("workflow_dir")
+        if workflow_dir:
+            path = Path(workflow_dir) / "quality_report.json"
+            try:
+                return json.loads(path.read_text(encoding="utf-8"))
+            except Exception:
+                pass
+        media_job_id = record.get("media_job_id")
+        if media_job_id:
+            try:
+                from ..video.quality_report import evaluate_job
+
+                report = evaluate_job(
+                    self.settings.storage_root / "jobs" / media_job_id
+                )
+                return report.to_dict()
+            except Exception:
+                return None
+        return None
+
+    def _final_video_path(self, record: dict[str, Any]) -> Path | None:
+        media_job_id = record.get("media_job_id")
+        if not media_job_id:
+            return None
+        base = (self.settings.storage_root / "jobs" / media_job_id / "final").resolve()
+        for name in ("final.mp4", "final.mov"):
+            path = base / name
+            if path.is_file() and path.stat().st_size > 0:
+                return path
+        return None
+
+    def _pdf_command(
+        self, record: dict[str, Any], *, rebuild: bool, reuse_planning: bool
+    ) -> list[str]:
+        config = record.get("config") or {}
+        upload_id = str(config.get("upload_id") or "")
+        path = self.upload_path(upload_id)
+        command = [
+            sys.executable,
+            str(self.repo_root / "scripts" / "run_pdf_to_video.py"),
+            "--pdf",
+            str(path),
+            "--pages",
+            str(config.get("pages") or "1"),
+            "--duration",
+            str(float(config.get("duration") or 60)),
+            "--max-scenes",
+            str(int(config.get("max_scenes") or 2)),
+            "--language",
+            str(config.get("language") or "en"),
+            "--level",
+            str(config.get("level") or "beginner"),
+            "--job-id",
+            str(record.get("media_job_id")),
+            "--output-dir",
+            str(record.get("workflow_dir")),
+            "--width",
+            "640",
+            "--height",
+            "360",
+            "--fps",
+            "12",
+            "--plain-logs",
+        ]
+        title = str(config.get("title") or "").strip()
+        if title:
+            command.extend(["--title", title[:500]])
+        if reuse_planning:
+            command.append("--reuse-planning")
+        if rebuild:
+            command.append("--force-rebuild")
+        return command
+
+    def _recover_interrupted(self) -> None:
+        for path in self.jobs_dir.glob("*.json"):
+            try:
+                record = json.loads(path.read_text(encoding="utf-8"))
+            except Exception:
+                continue
+            if record.get("status") in {"queued", "running"}:
+                pid = record.get("pid")
+                alive = False
+                if isinstance(pid, int):
+                    try:
+                        os.kill(pid, 0)
+                        alive = True
+                    except OSError:
+                        alive = False
+                if not alive:
+                    record["status"] = "interrupted"
+                    record["stage"] = "interrupted"
+                    record["error"] = (
+                        "Server restarted before this job finished. "
+                        "Use Resume to continue from persisted artifacts."
+                    )
+                    record["updated_at"] = _utc_now()
+                    self._write_record(record)
+
+    def _read_record(self, web_job_id: str) -> dict[str, Any]:
+        self._safe_id(web_job_id, "web_job_id")
+        path = self.jobs_dir / f"{web_job_id}.json"
+        if not path.is_file():
+            raise WebJobError("job not found")
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except Exception as exc:
+            raise WebJobError("job manifest is corrupted") from exc
+
+    def _write_record(self, record: dict[str, Any]) -> None:
+        web_job_id = self._safe_id(record["web_job_id"], "web_job_id")
+        path = self.jobs_dir / f"{web_job_id}.json"
+        temporary = self.jobs_dir / f".{web_job_id}.{uuid.uuid4().hex}.tmp"
+        temporary.write_text(
+            json.dumps(record, indent=2, ensure_ascii=False, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+        os.replace(temporary, path)
+
+    def _tail_log(self, web_job_id: str, lines: int = 12) -> str:
+        text = self.get_log(web_job_id, tail=lines)
+        return self.public_text(text.strip()[-4000:])
+
+    def _new_web_job_id(self, title: str) -> str:
+        slug = re.sub(r"[^A-Za-z0-9]+", "-", title).strip("-").lower()[:28] or "lesson"
+        stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime())
+        return f"{slug}-{stamp}-{uuid.uuid4().hex[:6]}"[:64]
+
+    @staticmethod
+    def _fingerprint(payload: dict[str, Any]) -> str:
+        import hashlib
+
+        return hashlib.sha256(
+            json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+        ).hexdigest()
+
+    @staticmethod
+    def _safe_id(value: str, field: str) -> str:
+        if not isinstance(value, str) or not _SAFE_ID.fullmatch(value):
+            raise WebJobError(f"invalid {field}")
+        return value
+
+    @staticmethod
+    def _safe_under(path: Path, root: Path) -> None:
+        try:
+            path.resolve().relative_to(root.resolve())
+        except ValueError as exc:
+            raise WebJobError("unsafe artifact path") from exc
+
+
+__all__ = ["WebJobError", "WebJobManager"]

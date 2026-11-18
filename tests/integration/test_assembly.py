@@ -210,3 +210,37 @@ def test_assembly_service_refuses_unvalidated_scenes(
         service.assemble(make_scene_set([generated]), job_id="job_assembly")
 
     assert "not assembly-ready" in error.value.message
+
+
+def test_assembly_cache_reuses_verified_final_video(
+    artifact_storage: ArtifactStorageService,
+    media_tools: FFmpegTools,
+    tmp_path: Path,
+) -> None:
+    scene = _validated_scene(
+        artifact_storage,
+        media_tools,
+        tmp_path,
+        scene_id="cache-scene",
+        scene_index=0,
+        duration=1.0,
+    )
+    scene_set = make_scene_set([scene])
+    service = _assembly_service(media_tools, artifact_storage, _options())
+    calls: list[str] = []
+    original_render = service.assembler.render
+
+    def wrapped(*args, **kwargs):
+        calls.append("render")
+        return original_render(*args, **kwargs)
+
+    service.assembler.render = wrapped  # type: ignore[method-assign]
+    first = service.assemble(scene_set, job_id="asm_cache_1")
+    second = service.assemble(scene_set, job_id="asm_cache_2")
+
+    assert calls == ["render"]
+    assert first.final_video_key != second.final_video_key
+    assert artifact_storage.exists(second.final_video_key)
+    manifest = artifact_storage.read_json(second.manifest_key)
+    assert manifest["job_id"] == "asm_cache_2"
+    assert manifest["verification"]["audio_not_silent"] is True

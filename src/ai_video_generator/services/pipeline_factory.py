@@ -219,6 +219,7 @@ def build_runtime_pipeline(
         media_tools,
         audio_silence_mean_db=settings.validation.audio_silence_mean_db,
         audio_silence_max_db=settings.validation.audio_silence_max_db,
+        cache_enabled=(scene_cache_enabled is not False),
     )
     assembly_agent = VideoAssemblyAgent(assembly_service)
     orchestrator = WorkflowOrchestrator(

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#F5F1E8">
+  <title>Lecture — Educational Video Studio</title>
+  <meta name="description" content="Turn selected PDF pages into a narrated, illustrated whiteboard lesson.">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/styles.css?v=4">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <a class="brand" href="#/" aria-label="Lecture home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 48 48" fill="none"><rect x="2" y="2" width="44" height="44" rx="12" fill="#555B3D"/><path d="M12 15h10c2.2 0 4 1.8 4 4v14H16c-2.2 0-4-1.8-4-4V15Z" stroke="#F5F1E8" stroke-width="2.4"/><path d="M36 15H26c-2.2 0-4 1.8-4 4v14h10c2.2 0 4-1.8 4-4V15Z" stroke="#F5F1E8" stroke-width="2.4"/><path d="M23 20v13" stroke="#C66B4E" stroke-width="2.4" stroke-linecap="round"/></svg>
+      </span>
+      <span class="brand-word">Lecture</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary">
+      <a href="#/workspace" data-en="Studio" data-ar="الاستوديو">Studio</a>
+      <a href="#/new" data-en="New video" data-ar="فيديو جديد">New video</a>
+      <a href="#/how" data-en="How it works" data-ar="كيف يعمل">How it works</a>
+      <button class="lang-toggle" id="lang-toggle" type="button" aria-label="Switch language">العربية</button>
+    </nav>
+  </header>
+
+  <main id="main" class="site-main" aria-live="polite"></main>
+
+  <footer class="site-footer">
+    <div>
+      <strong>Lecture</strong>
+      <p data-en="A quiet studio for turning documents into visual explanations." data-ar="استوديو هادئ لتحويل المستندات إلى شروحات بصرية.">A quiet studio for turning documents into visual explanations.</p>
+    </div>
+    <div class="footer-links">
+      <a href="#/workspace" data-en="Projects" data-ar="المشاريع">Projects</a>
+      <a href="#/new" data-en="Create" data-ar="إنشاء">Create</a>
+      <a href="#/how" data-en="Workflow" data-ar="سير العمل">Workflow</a>
+    </div>
+    <p class="footer-note" data-en="Local-first engine · deterministic renderer · optional LLM planning" data-ar="محرك محلي أولاً · عرض حتمي · تخطيط اختياري بالذكاء الاصطناعي">Local-first engine · deterministic renderer · optional LLM planning</p>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script src="/assets/app.js?v=4" defer></script>
+</body>
+</html>

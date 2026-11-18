@@ -90,6 +90,22 @@ class GenerationJob(BaseModel):
                 details={"job_id": self.job_id, "status": self.status.value},
             )
 
+    def resume(self) -> None:
+        """Reopen a failed/interrupted job for safe continuation."""
+        if self.status == JobStatus.COMPLETED:
+            raise JobStateError(
+                f"Cannot resume completed job {self.job_id}",
+                details={"job_id": self.job_id, "status": self.status.value},
+            )
+        self.status = JobStatus.RUNNING
+        self.finished_at = None
+        self.updated_at = utc_now()
+        self.set_stage(
+            JobStage.PREPARING,
+            "Resuming job from persisted artifacts",
+            self.progress_percent,
+        )
+
     def start(self) -> None:
         self._require_not_terminal("start")
         if self.status == JobStatus.PENDING:

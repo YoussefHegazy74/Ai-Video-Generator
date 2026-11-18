@@ -21,6 +21,11 @@ dependencies = [
 google = ["google-genai>=2,<3"]
 groq = ["groq>=1,<2"]
 dev = ["pytest>=8,<10"]
+web = [
+  "fastapi>=0.115,<1",
+  "uvicorn>=0.30,<1",
+  "python-multipart>=0.0.9,<1",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]

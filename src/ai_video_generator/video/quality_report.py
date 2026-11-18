@@ -418,6 +418,21 @@ def evaluate_pdf_workflow(
                     "selected pages contain extractable text",
                 )
             )
+        figures = ingestion.get("figures") or []
+        coverage["figures_extracted"] = len(figures)
+        if figures:
+            checks.append(
+                _pdf_check(
+                    "source.figures",
+                    "pass",
+                    f"{len(figures)} embedded source figure(s) extracted with "
+                    "page provenance; figure-to-lesson mapping is not implemented",
+                )
+            )
+        for warning in ingestion.get("figure_warnings") or []:
+            checks.append(
+                _pdf_check("source.figure_warnings", "warning", str(warning))
+            )
         warnings = list(document.get("warnings") or [])
         coverage["ingestion_warnings"] = warnings
         if warnings:

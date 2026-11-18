@@ -1,6 +1,6 @@
 # Scripts
 
-Seven source-checkout entry points are implemented. All insert `src/` on
+The source-checkout entry points include the web API, generation CLIs, resume, cache administration, PDF/figure inspection, and evaluation. All insert `src/` on
 `sys.path` and work without installing the package. `_shared.py` holds the common
 CLI override and JSON-summary helpers.
 
@@ -91,6 +91,49 @@ python scripts/run_pdf_to_video.py --pdf examples/mini_lesson.pdf --pages 1-2 \
   --duration 30 --max-scenes 2 --job-id pdf-demo
 python scripts/run_pdf_to_video.py --pdf examples/mini_lesson.pdf --pages 1-2 \
   --duration 30 --max-scenes 2 --job-id pdf-demo-r2 --reuse-planning
+
+# Full media rebuild
+python scripts/run_pdf_to_video.py --pdf examples/mini_lesson.pdf --pages 1-2 \
+  --duration 30 --max-scenes 2 --job-id pdf-demo-r3 --force-rebuild
+```
+
+## `resume_job.py`
+
+Loads `job.json` + `scene_set.json`, verifies scene media hashes/sizes, resets
+only damaged scenes, and continues generation/assembly without redoing valid
+scenes.
+
+```bash
+python scripts/resume_job.py --job-id <job_id>
+python scripts/resume_job.py --job-id <job_id> --force-rebuild
+```
+
+## `cache_admin.py`
+
+Inspects scene/assembly cache size and validity. Cleanup is dry-run by default
+and never removes recent entries.
+
+```bash
+python scripts/cache_admin.py --json
+python scripts/cache_admin.py --clean-invalid
+python scripts/cache_admin.py --clean-invalid --apply
+python scripts/cache_admin.py --max-age-days 14 --clean-valid --dry-run
+```
+
+## `extract_pdf_figures.py`
+
+Extracts embedded PDF figures with page/page-index provenance. Figure-to-lesson
+mapping is not implemented.
+
+```bash
+python scripts/extract_pdf_figures.py examples/mini_lesson.pdf --pages 1-2 \
+  --output-dir artifacts/figures/mini --json
+```
+
+## Web API
+
+```bash
+python scripts/run_web_studio.py --host 127.0.0.1 --port 8000
 ```
 
 ## `inspect_pdf.py`

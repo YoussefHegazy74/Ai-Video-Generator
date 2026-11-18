@@ -313,3 +313,90 @@ def test_orchestrator_resumes_after_partial_scene_failure_using_cache(
     assert len(resumed_provider.requests) == 1
     assert resumed_provider.requests[0].scene.scene_id == "resume-2"
     assert resumed_job.completed_scenes == 2
+
+
+def test_job_recovery_resumes_failed_job_and_reuses_validated_scene(
+    artifact_storage: ArtifactStorageService,
+    media_tools: FFmpegTools,
+    validation_policy: ValidationPolicy,
+) -> None:
+    from ai_video_generator.core.exceptions import ProviderError
+    from ai_video_generator.services.job_recovery import load_job_for_resume
+
+    failed_provider = FakeProvider(
+        media_tools,
+        clip_duration=1.0,
+        failure_plan={2: ProviderError("scene two failed", provider="fake_provider", retryable=False)},
+    )
+    failed_orchestrator = _orchestrator(
+        failed_provider,
+        artifact_storage,
+        media_tools,
+        validation_policy,
+        cache_enabled=False,
+    )
+    failed_job = failed_orchestrator.run(
+        make_scene_set(
+            [
+                make_scene("persist-1", scene_index=0, target_duration=1.0),
+                make_scene("persist-2", scene_index=1, target_duration=1.0),
+            ]
+        ),
+        job_id="orch_persist_fail",
+    )
+    assert failed_job.status == JobStatus.FAILED
+
+    recovered = load_job_for_resume(
+        artifact_storage.storage.root, "orch_persist_fail"
+    )
+    assert recovered.verified_scene_ids == ("persist-1",)
+    assert recovered.reset_scene_ids == ()
+
+    resumed_provider = FakeProvider(media_tools, clip_duration=1.0)
+    resumed_orchestrator = _orchestrator(
+        resumed_provider,
+        artifact_storage,
+        media_tools,
+        validation_policy,
+        cache_enabled=False,
+    )
+    resumed_job = resumed_orchestrator.resume(
+        recovered.job, recovered.scene_set
+    )
+
+    assert resumed_job.status == JobStatus.COMPLETED
+    assert len(resumed_provider.requests) == 1
+    assert resumed_provider.requests[0].scene.scene_id == "persist-2"
+    assert resumed_job.completed_scenes == 2
+    assert resumed_job.final_video_key is not None
+
+
+def test_job_recovery_resets_corrupt_scene_media(
+    artifact_storage: ArtifactStorageService,
+    media_tools: FFmpegTools,
+    validation_policy: ValidationPolicy,
+) -> None:
+    from ai_video_generator.services.job_recovery import load_job_for_resume
+
+    provider = FakeProvider(media_tools, clip_duration=1.0)
+    orchestrator = _orchestrator(
+        provider,
+        artifact_storage,
+        media_tools,
+        validation_policy,
+        cache_enabled=False,
+    )
+    scene_set = make_scene_set(
+        [make_scene("recovery-corrupt", scene_index=0, target_duration=1.0)]
+    )
+    job = orchestrator.run(scene_set, job_id="orch_recovery_corrupt")
+    assert job.status == JobStatus.COMPLETED
+    video = scene_set.ordered_scenes[0].media.video
+    assert video is not None
+    artifact_storage.storage.put_bytes(b"corrupt", video.artifact_key)
+
+    recovered = load_job_for_resume(
+        artifact_storage.storage.root, "orch_recovery_corrupt"
+    )
+    assert recovered.reset_scene_ids == ("recovery-corrupt",)
+    assert recovered.job.status == JobStatus.COMPLETED

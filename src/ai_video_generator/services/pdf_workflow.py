@@ -43,6 +43,10 @@ from ..agents.scene_planning.prompts import (
 from ..agents.visual_design.prompts import VISUAL_PROMPT_VERSION
 from ..core.logging import get_logger
 from ..core.settings import AppSettings
+from ..ingestion.figure_extractor import (
+    extract_page_figures,
+    save_figures,
+)
 from ..ingestion.page_extractor import select_pages
 from ..ingestion.pdf_parser import PdfDocument
 from ..models.lesson_plan import AudienceLevel, LessonPlan
@@ -356,6 +360,31 @@ class PDFWorkflow:
             or _humanize_stem(raw_stem)
         )[:500]
         source_sha256 = _sha256_file(request.pdf_path)
+        figure_records: list[dict[str, Any]] = []
+        figure_warnings: list[str] = []
+        try:
+            figures = extract_page_figures(
+                request.pdf_path,
+                [page.page_number for page in canonical_pages],
+            )
+            if figures:
+                save_figures(figures, self.output_dir / "figures")
+                figure_records = [
+                    {
+                        **figure.metadata(),
+                        "path": f"figures/{figure.name}",
+                    }
+                    for figure in figures
+                ]
+                figure_warnings.append(
+                    f"Extracted {len(figures)} embedded figure(s); figure-to-lesson "
+                    "mapping is not implemented."
+                )
+        except Exception as exc:
+            figure_warnings.append(
+                f"Embedded figure extraction unavailable: "
+                f"{type(exc).__name__}: {exc}"
+            )
         manifest = {
             "schema_version": PDF_WORKFLOW_SCHEMA_VERSION,
             "status": "ok",
@@ -385,6 +414,8 @@ class PDFWorkflow:
                 },
             },
             "excerpts": [excerpt.to_dict() for excerpt in ingestion.excerpts],
+            "figures": figure_records,
+            "figure_warnings": figure_warnings,
             "created_at": datetime.now(timezone.utc).isoformat(),
         }
         manifest_path = self.output_dir / INGESTION_MANIFEST_NAME

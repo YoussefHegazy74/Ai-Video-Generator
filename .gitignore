@@ -36,3 +36,6 @@ data/generated/*
 # Generated artifacts: keep the directory documentation only
 artifacts/*
 !artifacts/README.md
+
+# Browser automation output
+.playwright-mcp/

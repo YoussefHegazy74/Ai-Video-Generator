@@ -1,8 +1,10 @@
 # AI Educational Video Generator
 
-> **Status:** text-PDF pages can now become an LLM-generated, validated
-> `LessonPlan` and then a verified narrated MP4 through the existing scene
-> planning and local media pipeline. Both the PDF workflow and the authored
+> **Status:** the engine is now operable through a real local web studio:
+> upload a PDF, create a job, follow actual pipeline status, play/download the
+> MP4, inspect quality, resume, and rebuild. Text-PDF pages become an
+> LLM-generated, validated `LessonPlan` and then a verified narrated MP4 through
+> the existing scene planning and local media pipeline. Both the PDF workflow and the authored
 > `LessonPlan` JSON workflow are implemented. OCR for scanned pages,
 > personalization, the HTTP API, and worker infrastructure remain incomplete or
 > placeholders.
@@ -12,6 +14,24 @@
 > planning provider and has been verified with a live smoke request and live
 > Script/Whiteboard agent calls. Gemini remains available as an alternative
 > provider but has not been live-verified in this environment.
+
+## Web studio
+
+![Lecture landing page](docs/assets/studio-landing.jpg)
+
+```bash
+python -m pip install -e ".[web]"
+python scripts/run_web_studio.py --host 127.0.0.1 --port 8000
+```
+
+Open `http://127.0.0.1:8000/`. The studio supports PDF upload and inspection, a
+project wizard, real job progress, persistent history, MP4 playback/download,
+quality reports, resume/rebuild, and a cached real-engine demo. See
+[`docs/web_api.md`](docs/web_api.md) for endpoints and security assumptions.
+
+| Workspace | Results |
+| --- | --- |
+| ![Workspace](docs/assets/studio-workspace.jpg) | ![Results](docs/assets/studio-results.jpg) |
 
 ## Vision
 
@@ -409,6 +429,8 @@ data/                   Reserved runtime data directories
 - `docs/semantic_diagram_layout_milestone_report.md` - semantic diagram contracts, safe-area layout, label placement, validation, and live probes.
 - `docs/semantic_diagram_quality_policy_report.md` - highlight/label/fraction quality policies, stronger flow/graph/geometry checks, and policy-1.0/1.1 compatibility.
 - `docs/overnight_reliability_milestone_report.md` - scene cache, resume, failure recovery, multi-scene reliability, and performance measurements.
+- `docs/master_product_completion_report.md` - complete engine, checkpoint/resume, cache, API, website, and verification report.
+- `docs/web_api.md` - web studio startup, API contract, and security model.
 - `docs/llm_adapter_integration_report.md` - Gemini adapter decisions, tests, and limits.
 - `docs/full_team_integration_report.md` - what was integrated, tested, and left open.
 - `docs/system_architecture.md` - layers, dependency direction, storage, configuration.

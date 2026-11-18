@@ -44,6 +44,13 @@ construct absolute paths.
 - `whiteboard/diagram_validation.py`: deterministic diagram completeness and safe-area validation.
 - `whiteboard/layout_contract.py`: shared normalized safe area, title/caption bands, and reserved bottom overlay.
 - `services/pdf_workflow.py`: PDF→LessonPlan→existing pipeline coordination and cache reuse.
+- `services/job_recovery.py`: persisted job/scene reconstruction and corrupt-media reset for resume.
+- `services/web_jobs.py`: persistent web-job manifests and subprocess orchestration.
+- `services/cache_admin.py`: scene/assembly cache inspection and safe cleanup.
+- `api/app.py`: FastAPI API plus static studio frontend.
+- `web/`: responsive HTML/CSS/JavaScript studio.
+- `ingestion/ocr.py`: optional local pdftoppm+tesseract adapter/detection.
+- `ingestion/figure_extractor.py`: embedded PDF figure extraction with page provenance.
 - `scripts/run_pdf_to_video.py`: dry-run, planning-only, full, and reuse CLI.
 - `ingestion/document_loader.py`, `content_normalizer.py`: safe loading and conservative text normalization.
 - `services/document_service.py`, `scripts/inspect_pdf.py`: ingestion use case and CLI.
