@@ -21,6 +21,7 @@ from ai_video_generator.integrations.deterministic_whiteboard_provider import (
 from ai_video_generator.integrations.gemini_llm_client import GeminiLLMClient
 from ai_video_generator.integrations.gemini_omni_provider import GeminiOmniProvider
 from ai_video_generator.integrations.groq_llm_client import GroqLLMClient
+from ai_video_generator.integrations.ollama_llm_client import OllamaLLMClient
 from ai_video_generator.integrations.narration_synthesizer import (
     AutoNarrator,
     FliteNarrator,
@@ -88,7 +89,7 @@ def build_llm_client(
     settings: AppSettings,
     *,
     client: Any | None = None,
-) -> GeminiLLMClient | GroqLLMClient:
+) -> GeminiLLMClient | GroqLLMClient | OllamaLLMClient:
     """Construct the configured structured-output LLM adapter.
 
     ``client`` injects a fake or alternate SDK transport for tests. Production
@@ -130,6 +131,16 @@ def build_llm_client(
             tpm_window_seconds=float(
                 os.environ.get("AIVG_GROQ_TPM_WINDOW_SECONDS", "60")
             ),
+        )
+    if llm.provider == "ollama":
+        return OllamaLLMClient(
+            model=llm.ollama_model,
+            base_url=llm.ollama_base_url,
+            max_attempts=llm.max_attempts,
+            timeout_seconds=llm.timeout_seconds,
+            max_output_tokens=llm.max_output_tokens,
+            temperature=llm.temperature,
+            transport=client if callable(client) else None,
         )
     raise ConfigurationError(
         f"Unsupported LLM provider: {llm.provider!r}",

@@ -168,6 +168,10 @@ class LLMSettings(BaseModel):
     groq_model: str = Field(
         default="openai/gpt-oss-120b", min_length=1, max_length=200
     )
+    ollama_model: str = Field(default="qwen2.5:3b", min_length=1, max_length=200)
+    ollama_base_url: str = Field(
+        default="http://127.0.0.1:11434", min_length=1, max_length=500
+    )
     temperature: float = Field(default=0.2, ge=0, le=2)
     max_attempts: int = Field(default=3, ge=1, le=10)
     backoff_base_seconds: float = Field(default=1.0, ge=0, le=60)
@@ -179,16 +183,20 @@ class LLMSettings(BaseModel):
     @field_validator("provider")
     @classmethod
     def _supported_provider(cls, value: str) -> str:
-        if value not in {"gemini", "groq"}:
+        if value not in {"gemini", "groq", "ollama"}:
             raise ValueError(
-                "llm.provider must be 'gemini' or 'groq'"
+                "llm.provider must be 'gemini', 'groq', or 'ollama'"
             )
         return value
 
     @property
     def selected_model(self) -> str:
         """Return the model ID for the currently selected provider."""
-        return self.groq_model if self.provider == "groq" else self.model
+        if self.provider == "groq":
+            return self.groq_model
+        if self.provider == "ollama":
+            return self.ollama_model
+        return self.model
 
     @field_validator("backoff_max_seconds")
     @classmethod
@@ -459,6 +467,8 @@ def _apply_env_overrides(
         ("AIVG_LLM_PROVIDER", ("llm", "provider"), "str"),
         ("AIVG_LLM_MODEL", ("llm", "model"), "str"),
         ("AIVG_LLM_GROQ_MODEL", ("llm", "groq_model"), "str"),
+        ("AIVG_LLM_OLLAMA_MODEL", ("llm", "ollama_model"), "str"),
+        ("AIVG_LLM_OLLAMA_BASE_URL", ("llm", "ollama_base_url"), "str"),
         ("AIVG_LLM_TEMPERATURE", ("llm", "temperature"), "float"),
         ("AIVG_LLM_MAX_ATTEMPTS", ("llm", "max_attempts"), "int"),
         ("AIVG_LLM_BACKOFF_BASE_SECONDS", ("llm", "backoff_base_seconds"), "float"),

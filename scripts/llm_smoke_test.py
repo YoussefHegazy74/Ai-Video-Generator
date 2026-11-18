@@ -89,7 +89,7 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--provider",
-        choices=["groq", "gemini"],
+        choices=["groq", "gemini", "ollama"],
         default=None,
         help="Override the configured LLM provider for this request",
     )
@@ -132,6 +132,8 @@ def main(argv: list[str] | None = None) -> int:
             field = (
                 "groq_model"
                 if settings.llm.provider == "groq"
+                else "ollama_model"
+                if settings.llm.provider == "ollama"
                 else "model"
             )
             settings = settings.model_copy(
@@ -174,6 +176,7 @@ def main(argv: list[str] | None = None) -> int:
             "model": response.model,
             "latency_ms": int((time.monotonic() - started) * 1000),
             "message": payload["message"],
+            "usage": response.usage,
         }
         if args.json:
             print(json.dumps(result, ensure_ascii=False))

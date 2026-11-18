@@ -90,6 +90,8 @@ class ScriptAgent:
                 response_schema=SCENE_SCRIPT_OUTPUT_SCHEMA,
                 temperature=self._temperature,
                 max_output_tokens=2400,
+                validate_response_schema=getattr(self._llm_client, "provider", None)
+                != "ollama",
                 metadata={
                     "agent": self.agent_name,
                     "prompt_version": self.prompt_version,

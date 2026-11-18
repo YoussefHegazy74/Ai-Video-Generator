@@ -174,6 +174,14 @@ python scripts/run_educational_benchmark.py --mode cached \
   --case cached-demo-fractions --no-video
 ```
 
+## Local Ollama smoke test
+
+```bash
+python scripts/llm_smoke_test.py --provider ollama --json
+```
+
+Uses `llm.ollama_model` / `llm.ollama_base_url`; no API key is required.
+
 ## `evaluate_education.py`
 
 Reports separate educational dimensions (objectives, progression, grounding,

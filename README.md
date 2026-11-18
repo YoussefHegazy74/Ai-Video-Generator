@@ -242,6 +242,21 @@ steps and diagrams into the existing validated `WhiteboardPlan` primitives.
 Legacy low-level plans remain accepted. See
 [`docs/whiteboard_reliability_milestone_report.md`](docs/whiteboard_reliability_milestone_report.md).
 
+## Local Ollama provider
+
+The LLM abstraction also supports a local Ollama model without changing the
+pipeline:
+
+```bash
+AIVG_LLM_PROVIDER=ollama AIVG_LLM_OLLAMA_MODEL=qwen2.5:3b python scripts/llm_smoke_test.py --provider ollama --json
+```
+
+The adapter uses Ollama's JSON mode plus local schema validation and the existing
+agent contracts. See
+[`docs/gemini_ollama_provider_validation_report.md`](docs/gemini_ollama_provider_validation_report.md)
+for measured Gemini/Qwen results. No live Gemini call is possible without a
+configured key.
+
 ## Configuration
 
 Precedence, lowest to highest:
@@ -546,6 +561,7 @@ data/                   Reserved runtime data directories
 - `docs/educational_intelligence_benchmark_report.md` - educational benchmark framework, dataset, deterministic validators, agent changes, MP4 inspection, scoring gates, offline results, and limitations.
 - `docs/real_world_educational_validation_report.md` - Groq live execution status, source dataset, partial live results, offline comparison, OCR status, human-review package, release gates, and pilot-study design.
 - `docs/whiteboard_reliability_milestone_report.md` - semantic whiteboard contract, deterministic compiler, compatibility, token reduction, tests, offline MP4s, and live readiness.
+- `docs/gemini_ollama_provider_validation_report.md` - Gemini availability blocker, Ollama/Qwen verification, measured token/latency results, comparison, and remaining provider blockers.
 - `docs/backup_restore.md` - hash-verified backup, restore, and recovery.
 - `docs/production_readiness_milestone_report.md` - durable worker, assembly
   checkpoints, OCR, figure mapping, localization, security, backup, and acceptance.

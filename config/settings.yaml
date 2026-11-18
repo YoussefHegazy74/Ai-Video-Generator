@@ -42,12 +42,15 @@ generation:
   sync_tolerance_seconds: 0.35
 
 llm:
-  # groq (default for current live tests) or gemini
+  # groq (default for current live tests), gemini, or ollama
   provider: groq
   # Gemini model ID; used only when llm.provider is gemini
   model: gemini-3.8-flash
   # Groq model ID; used only when llm.provider is groq
   groq_model: openai/gpt-oss-120b
+  # Local Ollama model; no credential is required.
+  ollama_model: qwen2.5:3b
+  ollama_base_url: http://127.0.0.1:11434
   # Gemini 3.6+ and Gemini 4 ignore or reject sampling parameters. The Gemini
   # adapter sends temperature only to explicitly known legacy model families.
   temperature: 0.2

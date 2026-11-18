@@ -192,6 +192,13 @@ claims return `needs_review`; they are not promoted to correctness by another
 model's opinion. `evaluate_pdf_workflow` now includes the `education.*`
 dimensions and a `quality_gate` value in its coverage report.
 
+## Local Ollama provider
+
+`OllamaLLMClient` implements the existing `LLMClient` boundary against the local
+Ollama `/api/chat` endpoint. It appends a compact JSON schema, validates locally,
+records usage when returned, uses bounded retries, and is selected only through
+`llm.provider=ollama`. Gemini and Groq remain unchanged.
+
 ## Configuration and secrets
 
 Precedence: model defaults < `config/settings.yaml` <
