@@ -133,6 +133,7 @@ def build_planning_pipeline(
         client,
         temperature=temperature,
         max_attempts=min(settings.llm.max_attempts, 2),
+        semantic=True,
     )
     visual_agent = VisualDesignAgent(client, temperature=temperature)
     packager = ScenePackager()

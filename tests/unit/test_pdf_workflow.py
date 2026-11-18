@@ -250,7 +250,7 @@ def test_planning_only_generates_lesson_and_scene_planning_artifacts(tmp_path):
     assert [request.response_schema_name for request in llm.requests] == [
         "LessonPlanDraft",
         "SceneScript",
-        "WhiteboardPlan",
+        "SemanticWhiteboardPlan",
         "VisualPlan",
     ]
 

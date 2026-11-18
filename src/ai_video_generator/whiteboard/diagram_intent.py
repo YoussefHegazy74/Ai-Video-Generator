@@ -51,6 +51,7 @@ MAX_DIAGRAM_INVARIANTS = 10
 class DiagramType(str, Enum):
     CIRCLE_PARTITION = "circle_partition"
     FRACTION_BAR = "fraction_bar"
+    NUMBER_LINE = "number_line"
     FLOWCHART = "flowchart"
     COORDINATE_GRAPH = "coordinate_graph"
     GEOMETRY = "geometry"

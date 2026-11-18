@@ -30,10 +30,18 @@ from ..scene_planning.errors import (
 )
 from ..scene_planning.llm import LLMClient, LLMRequest, LLMResponse, parse_json_object
 from ..scene_planning.prompts import (
+    SEMANTIC_WHITEBOARD_PROMPT_VERSION,
     WHITEBOARD_PROMPT_VERSION,
+    build_semantic_whiteboard_prompt,
     build_whiteboard_prompt,
 )
 from ..scene_planning.schemas import WHITEBOARD_PLAN_OUTPUT_SCHEMA
+from ...whiteboard.semantic_plan import (
+    SemanticWhiteboardError,
+    SemanticWhiteboardPlan,
+    compile_semantic_whiteboard,
+    semantic_whiteboard_schema,
+)
 
 
 def _provider_whiteboard_schema():
@@ -66,6 +74,7 @@ class WhiteboardDirectorAgent:
         *,
         temperature: float = 0.2,
         max_attempts: int = 1,
+        semantic: bool = False,
     ) -> None:
         if not hasattr(llm_client, "generate"):
             raise TypeError("llm_client must implement generate(request) -> LLMResponse")
@@ -85,6 +94,7 @@ class WhiteboardDirectorAgent:
             min_value=1,
             max_value=5,
         )
+        self._semantic = bool(semantic)
 
     def generate(self, direction_input: WhiteboardDirectionInput) -> WhiteboardPlan:
         """Generate a validated whiteboard plan for ``direction_input``.
@@ -118,6 +128,9 @@ class WhiteboardDirectorAgent:
                     f"{issue.code}: {issue.message}" for issue in script_report.errors
                 ),
             )
+
+        if self._semantic:
+            return self._generate_semantic(direction_input)
 
         prompt = build_whiteboard_prompt(
             planning_input,
@@ -279,6 +292,108 @@ class WhiteboardDirectorAgent:
                 if isinstance(cue, dict)
             ]
         return normalized
+
+    def _generate_semantic(
+        self,
+        direction_input: WhiteboardDirectionInput,
+    ) -> WhiteboardPlan:
+        planning_input = direction_input.planning_input
+        script = direction_input.script
+        prompt = build_semantic_whiteboard_prompt(
+            planning_input, script, direction_input.previous_plan
+        )
+        feedback: tuple[str, ...] = ()
+        last_error: AgentOutputError | None = None
+        for attempt in range(1, self._max_attempts + 1):
+            user_prompt = prompt.user_prompt
+            if feedback:
+                user_prompt += (
+                    "\n\nPrevious semantic plan failed deterministic validation. "
+                    "Return a corrected semantic plan and fix:\n- "
+                    + "\n- ".join(feedback)
+                )
+            request = LLMRequest(
+                system_prompt=prompt.system_prompt,
+                user_prompt=user_prompt,
+                response_schema_name="SemanticWhiteboardPlan",
+                response_schema=semantic_whiteboard_schema(),
+                temperature=self._temperature,
+                max_output_tokens=1800,
+                metadata={
+                    "agent": f"{self.agent_name}_semantic",
+                    "prompt_version": SEMANTIC_WHITEBOARD_PROMPT_VERSION,
+                    "lesson_id": planning_input.lesson_id,
+                    "scene_id": planning_input.scene.scene_id,
+                    "attempt": str(attempt),
+                },
+            )
+            try:
+                response = self._llm_client.generate(request)
+            except ScenePlanningError:
+                raise
+            except Exception as exc:
+                raise LLMProviderError(
+                    f"semantic whiteboard provider call failed for scene "
+                    f"'{planning_input.scene.scene_id}'"
+                ) from exc
+            try:
+                if not isinstance(response, LLMResponse):
+                    raise AgentOutputError(
+                        self.agent_name,
+                        "provider returned an unsupported response type",
+                    )
+                try:
+                    payload = parse_json_object(response.content)
+                except LLMResponseFormatError as exc:
+                    raise AgentOutputError(
+                        self.agent_name,
+                        str(exc),
+                        raw_output=response.content,
+                    ) from exc
+                try:
+                    if isinstance(payload, dict) and "drawing" in payload:
+                        # Compatibility adapter: accept an existing validated
+                        # low-level plan from legacy clients/tests.
+                        plan = WhiteboardPlan.from_dict(payload)
+                    else:
+                        semantic = SemanticWhiteboardPlan.model_validate(payload)
+                        plan = compile_semantic_whiteboard(
+                            semantic,
+                            script=script,
+                            planning_input=planning_input,
+                        )
+                except (SemanticWhiteboardError, ValueError, ContractError) as exc:
+                    raise AgentOutputError(
+                        self.agent_name,
+                        f"semantic whiteboard compilation failed: {exc}",
+                        raw_output=response.content,
+                    ) from exc
+                report = validate_whiteboard(
+                    plan,
+                    script,
+                    planning_input,
+                    direction_input.previous_plan,
+                )
+                if not report.is_valid:
+                    details = tuple(
+                        f"{issue.code}: {issue.message}"
+                        for issue in report.errors
+                    )
+                    raise AgentOutputError(
+                        self.agent_name,
+                        "semantic whiteboard failed validation: "
+                        + "; ".join(details),
+                        details=details,
+                        raw_output=response.content,
+                    )
+                return plan
+            except AgentOutputError as exc:
+                last_error = exc
+                if attempt >= self._max_attempts:
+                    raise
+                feedback = exc.details or (str(exc),)
+        assert last_error is not None
+        raise last_error
 
     def _text_only_fallback(
         self,

@@ -44,6 +44,14 @@ A valid `SceneSpec` requires:
 
 `SourceReference` page numbers are positive and unique.
 
+## Semantic whiteboard compilation
+
+Production planning uses `SemanticWhiteboardPlan` 2.0 as an internal
+provider-facing plan and compiles it to the existing `WhiteboardPlan` before
+scene packaging. The runtime `SceneSpec`/`VisualSpec` contract remains
+unchanged; legacy low-level whiteboard plans remain compatible. See
+`docs/whiteboard_reliability_milestone_report.md`.
+
 ## Source figures
 
 `VisualSpec.source_figures` is an optional list (maximum one per scene) of

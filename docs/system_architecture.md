@@ -161,6 +161,17 @@ video pipeline. Validation checks provenance, asset hash, layout overflow,
 caption collision, aspect ratio, highlight containment, and narration/figure
 vocabulary. Quality reports expose separate figure dimensions.
 
+## Semantic whiteboard compilation
+
+Production whiteboard planning requests `SemanticWhiteboardPlan` 2.0: scene
+objective, ordered teaching steps, text/expressions, semantic diagram type,
+values, labels, points, and highlights. The model does not calculate drawing
+coordinates. `whiteboard/semantic_plan.py` deterministically compiles semantic
+diagrams into the existing `WhiteboardPlan` drawing actions, diagram intents,
+handwriting cues, highlights, and safe regions. Legacy low-level plans remain
+accepted by the existing contract. The renderer and runtime scene contract are
+unchanged.
+
 ## Educational intelligence layer
 
 `education/` adds a deterministic evaluation layer over the existing planning and

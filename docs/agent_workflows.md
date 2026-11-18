@@ -144,3 +144,14 @@ explicitly covered. Prompt versions `1.1.0` (planner), `1.2.0` (script),
 step-by-step reasoning, symbol explanation, educational visual purpose, and
 formula consistency. The benchmark evaluator separately checks these artifacts
 against curated source-grounded expectations.
+
+
+## Semantic whiteboard boundary
+
+The production Whiteboard Director now emits a compact semantic plan (version
+2.0) instead of low-level coordinates. It specifies teaching steps, text or
+expressions, semantic diagram type, values, labels, points, and highlights. The
+deterministic compiler in `whiteboard/semantic_plan.py` derives regions,
+rectangles, partition boundaries, graph positions, arrows, handwriting cues,
+and diagram intents. The Visual Design Agent consumes the compiled validated
+plan. Legacy low-level plans remain supported through the compatibility path.

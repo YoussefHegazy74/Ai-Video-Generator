@@ -68,6 +68,7 @@ silently replaced, and OCR-derived pages are marked explicitly.
 | Generation service | Implemented: provider capabilities, retries, locks, measured probing | `services/scene_generation_service.py` |
 | Deterministic whiteboard renderer | Implemented: geometry, labels, highlights, Pillow frames, local TTS, FFmpeg mux | `integrations/deterministic_whiteboard_provider.py` |
 | Gemini Omni adapter (optional) | Contract-tested only; no live call; paid; no duration control | `integrations/gemini_omni_provider.py` |
+| Semantic whiteboard compiler | Implemented: compact plan 2.0, deterministic fraction bar/geometry/graph/number-line/flowchart primitives, legacy compatibility | `whiteboard/semantic_plan.py` |
 | Scene validation | Implemented: streams, codecs, duration, audio, black/blank frames, exact-text manifest, source-figure provenance/layout/caption checks, semantic diagram checks | `video/audio_video_validation.py`, `whiteboard/diagram_validation.py` |
 | Educational benchmark | Implemented: 12 grounded cases, deterministic math/claim/objective/consistency checks, final-MP4 evaluation, JSON/Markdown reports, quality gates | `education/`, `benchmarks/educational/v1/`, `scripts/run_educational_benchmark.py` |
 | Final assembly | Implemented: normalization, title cards, overlays, cuts/fades, FFprobe verification | `video/assembly.py` |
@@ -232,6 +233,14 @@ verified through the existing MP4/frame evaluators. The human-review package is
 at `artifacts/real_world_validation/review_package/` and is explicitly awaiting
 review. See
 [`docs/real_world_educational_validation_report.md`](docs/real_world_educational_validation_report.md).
+
+## Whiteboard reliability
+
+Production planning now requests a compact semantic whiteboard plan rather than
+low-level drawing coordinates. A deterministic compiler converts semantic
+steps and diagrams into the existing validated `WhiteboardPlan` primitives.
+Legacy low-level plans remain accepted. See
+[`docs/whiteboard_reliability_milestone_report.md`](docs/whiteboard_reliability_milestone_report.md).
 
 ## Configuration
 
@@ -536,6 +545,7 @@ data/                   Reserved runtime data directories
 - `docs/multi_user_and_source_figure_rendering_report.md` - accounts, sessions, CSRF, ownership migration, source-figure review/rendering, validation, quality, tests, and limitations.
 - `docs/educational_intelligence_benchmark_report.md` - educational benchmark framework, dataset, deterministic validators, agent changes, MP4 inspection, scoring gates, offline results, and limitations.
 - `docs/real_world_educational_validation_report.md` - Groq live execution status, source dataset, partial live results, offline comparison, OCR status, human-review package, release gates, and pilot-study design.
+- `docs/whiteboard_reliability_milestone_report.md` - semantic whiteboard contract, deterministic compiler, compatibility, token reduction, tests, offline MP4s, and live readiness.
 - `docs/backup_restore.md` - hash-verified backup, restore, and recovery.
 - `docs/production_readiness_milestone_report.md` - durable worker, assembly
   checkpoints, OCR, figure mapping, localization, security, backup, and acceptance.

@@ -283,3 +283,53 @@ def test_whiteboard_agent_semantic_retries_are_bounded(
     with pytest.raises(AgentOutputError, match="contract validation failed"):
         agent.generate_for_scene(planning_input, script)
     assert len(llm.requests) == 2
+
+
+def test_semantic_agent_compiles_fraction_bar_without_model_geometry(
+    planning_input, script_payload, fake_llm_factory
+):
+    semantic = {
+        "schema_version": "2.0",
+        "scene_id": "scene-001",
+        "objective": "Explain a fraction.",
+        "key_point": "A fraction is part of a whole.",
+        "steps": [
+            {
+                "step_id": "step-1",
+                "segment_id": "seg-1",
+                "text": "A fraction is part of a whole.",
+                "diagram_id": "fraction-bar",
+                "highlight": True,
+            },
+            {
+                "step_id": "step-2",
+                "segment_id": "seg-2",
+                "text": "One half is shaded.",
+            },
+        ],
+        "diagrams": [
+            {
+                "diagram_id": "fraction-bar",
+                "diagram_type": "fraction_bar",
+                "purpose": "Show one half.",
+                "segment_id": "seg-1",
+                "labels": ["1/2"],
+                "data": {"partitions": 2, "selected_partitions": 1},
+            }
+        ],
+    }
+    llm = fake_llm_factory(semantic)
+    script = SceneScript.from_dict(script_payload)
+    agent = WhiteboardDirectorAgent(llm, semantic=True)
+
+    plan = agent.generate_for_scene(planning_input, script)
+
+    assert plan.scene_id == "scene-001"
+    assert len(plan.diagrams) == 1
+    assert plan.diagrams[0].diagram_type.value == "fraction_bar"
+    assert any(
+        action.action_type.value == "draw_rectangle"
+        for action in plan.drawing.actions
+    )
+    assert plan.highlights.cues
+    assert "SemanticWhiteboardPlan" == llm.requests[0].response_schema_name

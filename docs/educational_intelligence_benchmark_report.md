@@ -456,3 +456,9 @@ See `benchmarks/educational/v1/README.md`. At minimum:
 | Actual end-to-end cases executed | 9 offline authored renders, real TTS/assembly/MP4 |
 | Full tests pass | 529 passed |
 | Documentation complete | this report + README/architecture/agent/CLI updates |
+
+## Whiteboard reliability follow-up
+
+The semantic whiteboard plan 2.0 and deterministic compiler are documented in
+`docs/whiteboard_reliability_milestone_report.md`. Offline benchmark cases
+continue to consume the compiled `WhiteboardPlan` contract.

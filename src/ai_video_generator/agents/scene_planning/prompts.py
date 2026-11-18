@@ -23,6 +23,7 @@ from ...whiteboard.plan import WhiteboardPlan
 
 SCRIPT_PROMPT_VERSION = "1.2.0"
 WHITEBOARD_PROMPT_VERSION = "1.5.0"
+SEMANTIC_WHITEBOARD_PROMPT_VERSION = "2.0.0"
 
 
 @dataclass(frozen=True, slots=True)
@@ -265,11 +266,72 @@ def build_whiteboard_prompt(
     return PromptPair(system_prompt=WHITEBOARD_SYSTEM_PROMPT, user_prompt=user_prompt)
 
 
+SEMANTIC_WHITEBOARD_SYSTEM_PROMPT = """\
+You are the Whiteboard Director for an AI educational whiteboard video.
+Return a compact SEMANTIC teaching plan. Do not calculate board coordinates,
+drawing primitives, or low-level geometry; a deterministic compiler will do that.
+
+Rules:
+1. Use only the supplied narration segment_ids and source-grounded content.
+2. Return ordered steps. Each step has step_id, segment_id, and one or more of
+   text, expression, or diagram_id.
+3. Do not invent facts, formulas, labels, or diagram values. Preserve exact
+   mathematical notation.
+4. Supported diagram types: fraction_bar, rectangle, circle, coordinate_graph,
+   number_line, equation_steps, flowchart.
+5. Diagram data:
+   - fraction_bar: {"partitions": n, "selected_partitions": k}
+   - rectangle: {"width": number, "height": number}
+   - circle: optional {"radius": number}
+   - coordinate_graph: {"x_min", "x_max", "y_min", "y_max", "points": [{"x","y","label"}]}
+   - number_line: {"min", "max", "ticks"}
+   - equation_steps: {"steps": ["..."]}
+   - flowchart: {"nodes": [{"node_id","text"}], "edges": [{"from","to"}]}
+6. Labels must be short exact strings. Only request a diagram when it genuinely
+   helps explain the step.
+7. Every lesson objective and key mathematical relationship must be represented
+   by narration and/or a step. Do not omit required teaching content.
+8. Return exactly one JSON object matching the SemanticWhiteboardPlan schema.
+"""
+
+
+def build_semantic_whiteboard_prompt(
+    planning_input: ScenePlanningInput,
+    script: SceneScript,
+    previous_plan: WhiteboardPlan | None = None,
+) -> PromptPair:
+    context = _scene_context(planning_input)
+    segment_ids = ", ".join(segment.segment_id for segment in script.segments)
+    previous_summary = (
+        _json_block(_previous_plan_summary(previous_plan))
+        if previous_plan is not None
+        else "null"
+    )
+    user_prompt = (
+        "Create a compact semantic whiteboard plan for this scene.\n\n"
+        f"Prompt version: {SEMANTIC_WHITEBOARD_PROMPT_VERSION}\n"
+        f"Allowed narration segment_ids: {segment_ids}\n\n"
+        f"Scene context:\n{_json_block(context)}\n\n"
+        f"Validated script (authoritative; do not rewrite narration):\n"
+        f"{_json_block(script.to_prompt_dict())}\n\n"
+        f"Previous plan continuity summary (may be null):\n{previous_summary}\n\n"
+        "Return only the semantic plan. Use diagram values, not drawing "
+        "coordinates. Every step must reference a real segment_id."
+    )
+    return PromptPair(
+        system_prompt=SEMANTIC_WHITEBOARD_SYSTEM_PROMPT,
+        user_prompt=user_prompt,
+    )
+
+
 __all__ = [
     "PromptPair",
     "SCRIPT_PROMPT_VERSION",
     "SCRIPT_SYSTEM_PROMPT",
     "WHITEBOARD_PROMPT_VERSION",
+    "SEMANTIC_WHITEBOARD_PROMPT_VERSION",
+    "SEMANTIC_WHITEBOARD_SYSTEM_PROMPT",
+    "build_semantic_whiteboard_prompt",
     "WHITEBOARD_SYSTEM_PROMPT",
     "build_script_prompt",
     "build_whiteboard_prompt",
