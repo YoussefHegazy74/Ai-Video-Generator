@@ -400,6 +400,7 @@ def _figure_quality_checks(
 
     decisions_path = root / "figures" / "figure_decisions.json"
     decisions: dict[str, dict[str, Any]] = {}
+    legacy_associations = str(association_payload.get("schema_version") or "1.0") == "1.0"
     if decisions_path.is_file():
         try:
             payload = _load_json(decisions_path)
@@ -446,7 +447,17 @@ def _figure_quality_checks(
                 bad_justification.append(
                     f"{figure_id}: uncertain association rendered without review"
                 )
-    if bad_justification or (associations and missing_decisions):
+    if associations and missing_decisions and not decisions_path.is_file() and legacy_associations:
+        checks.append(
+            _pdf_check(
+                "figure.usage_justification",
+                "warning",
+                "legacy figure associations have no usage decisions; review is "
+                "required before rendering them",
+            )
+        )
+        coverage["figure_usage_justification"] = "warning"
+    elif bad_justification or (associations and missing_decisions):
         checks.append(
             _pdf_check(
                 "figure.usage_justification",

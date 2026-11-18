@@ -103,6 +103,10 @@ def _source_figure_dimensions(
     )
     coverage["figure_association"] = "pass" if not uncertain else "warning"
 
+    legacy = (
+        isinstance(associations_payload, dict)
+        and str(associations_payload.get("schema_version") or "1.0") == "1.0"
+    )
     missing = [
         str(item.get("figure_id"))
         for item in associations
@@ -113,7 +117,17 @@ def _source_figure_dimensions(
         for figure_id, decision in decision_by_id.items()
         if not str(decision.get("reason") or "").strip()
     ]
-    if missing or unjustified:
+    if missing and legacy and not decisions:
+        checks.append(
+            _check(
+                "figure.usage_justification",
+                "warning",
+                "legacy figure associations have no usage decisions; review is "
+                "required before rendering them",
+            )
+        )
+        coverage["figure_usage_justification"] = "warning"
+    elif missing or unjustified:
         checks.append(
             _check(
                 "figure.usage_justification",
