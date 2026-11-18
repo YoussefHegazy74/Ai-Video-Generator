@@ -51,7 +51,10 @@ from ai_video_generator.video.text_rendering import (
 from ai_video_generator.utils.paths import resolve_within
 from ai_video_generator.whiteboard.layout_contract import SAFE_BOTTOM
 
-_RENDERER_VERSION = "deterministic-whiteboard-3"
+_RENDERER_VERSION = "deterministic-whiteboard-4"
+# Finish progressive content before the final frames so formulas and diagrams
+# remain readable for a short hold instead of completing at the last instant.
+_CONTENT_COMPLETE_FRACTION = 0.88
 _MAX_SUPERSAMPLE_WIDTH = 960
 _BOTTOM_SAFE_FRACTION = 1.0 - SAFE_BOTTOM
 
@@ -640,6 +643,7 @@ class DeterministicWhiteboardProvider:
             yield image.tobytes()
 
     def _render_frame(self, scene: SceneSpec, progress: float) -> Image.Image:
+        content_progress = min(1.0, progress / _CONTENT_COMPLETE_FRACTION)
         # Supersample small outputs for geometry/text anti-aliasing. Large
         # outputs render natively to keep frame time and memory reasonable.
         supersample = 2 if self.width <= _MAX_SUPERSAMPLE_WIDTH else 1
@@ -792,7 +796,7 @@ class DeterministicWhiteboardProvider:
                 y, bboxes = self._draw_actions(
                     draw,
                     pane_scene,
-                    progress,
+                    content_progress,
                     render_width=render_width,
                     render_height=render_height,
                     scale=scale,
@@ -814,7 +818,7 @@ class DeterministicWhiteboardProvider:
                 y = self._draw_supplementary_text(
                     draw,
                     pane_scene,
-                    progress,
+                    content_progress,
                     render_width=render_width,
                     render_height=render_height,
                     scale=scale,
@@ -837,7 +841,7 @@ class DeterministicWhiteboardProvider:
                     self._draw_highlights(
                         overlay_draw,
                         pane_scene.visual.highlight_cues,
-                        progress,
+                        content_progress,
                         bboxes=bboxes,
                         actions={
                             action.action_id: action
@@ -857,7 +861,7 @@ class DeterministicWhiteboardProvider:
             y, bboxes = self._draw_actions(
                 draw,
                 scene,
-                progress,
+                content_progress,
                 render_width=render_width,
                 render_height=render_height,
                 scale=scale,
@@ -877,7 +881,7 @@ class DeterministicWhiteboardProvider:
             y = self._draw_supplementary_text(
                 draw,
                 scene,
-                progress,
+                content_progress,
                 render_width=render_width,
                 render_height=render_height,
                 scale=scale,
@@ -901,7 +905,7 @@ class DeterministicWhiteboardProvider:
                 self._draw_highlights(
                     overlay_draw,
                     scene.visual.highlight_cues,
-                    progress,
+                    content_progress,
                     bboxes=bboxes,
                     actions={
                         action.action_id: action
@@ -921,7 +925,7 @@ class DeterministicWhiteboardProvider:
             y = self._draw_legacy_text(
                 draw,
                 scene,
-                progress,
+                content_progress,
                 render_width=render_width,
                 render_height=render_height,
                 scale=scale,

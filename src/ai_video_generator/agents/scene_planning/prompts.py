@@ -22,8 +22,8 @@ from ...models.source import source_excerpt_to_prompt_dict
 from ...whiteboard.layout_contract import LAYOUT_CONTRACT_PROMPT
 from ...whiteboard.plan import WhiteboardPlan
 
-SCRIPT_PROMPT_VERSION = "1.1.0"
-WHITEBOARD_PROMPT_VERSION = "1.4.0"
+SCRIPT_PROMPT_VERSION = "1.2.0"
+WHITEBOARD_PROMPT_VERSION = "1.5.0"
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,7 +63,16 @@ Rules:
 9. Estimate speaking pace at approximately 2.8 words per second. Keep each
    segment's estimated duration consistent with its word count; do not compress
    a long passage into a short duration.
-10. Return exactly one JSON object matching the supplied schema. Do not return
+10. Teach in an explicit logical order: orient the learner, define every term
+   and symbol before using it, explain each transformation or step, and finish
+   with a concise recap tied to the scene objective. Do not state a conclusion
+   without the reasoning that supports it.
+11. Avoid filler, repeated explanations, unsupported analogies, and overly
+   compressed reasoning. A worked example must show enough intermediate steps
+   for the target audience to reproduce the answer.
+12. Any equation, value, unit, or formula spoken in narration must agree with
+   the source and with the visible whiteboard content.
+13. Return exactly one JSON object matching the supplied schema. Do not return
    Markdown, commentary, or text outside the JSON.
 """
 
@@ -129,7 +138,13 @@ Rules:
     on the same object. If a construction line is genuinely the teaching
     object, set allow_construction=true and explain its purpose.
 14. Do not draw decorative geometry that is not part of the declared diagram.
-15. Return exactly one JSON object matching the supplied schema. Do not return
+15. Every visual element must have a teaching purpose: identify the concept,
+    relationship, worked-example step, or comparison the learner should
+    understand. Do not add decoration or overcrowd the board.
+16. Label important objects and formulas consistently with the narration. Never
+    display a different formula, value, or conclusion from the authoritative
+    script.
+17. Return exactly one JSON object matching the supplied schema. Do not return
     Markdown, commentary, or text outside the JSON.
 """
 

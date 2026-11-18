@@ -122,6 +122,7 @@ class SceneBrief(ContractModel):
     topics: tuple[str, ...]
     target_duration_seconds: float
     source_excerpts: tuple[SourceExcerpt, ...]
+    covered_objectives: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         require_id(self.scene_id, "scene.scene_id")
@@ -145,6 +146,13 @@ class SceneBrief(ContractModel):
             raise ContractError("scene.source_excerpts must contain SourceExcerpt objects")
         object.__setattr__(self, "source_excerpts", tuple(excerpts))
         require_unique_source_ids(self.source_excerpts, "scene.source_excerpts")
+        covered = require_text_tuple(
+            self.covered_objectives,
+            "scene.covered_objectives",
+            max_items=30,
+            max_length=1_000,
+        )
+        object.__setattr__(self, "covered_objectives", covered)
 
     @property
     def source_ids(self) -> tuple[str, ...]:
@@ -162,6 +170,7 @@ class SceneBrief(ContractModel):
                 "topics",
                 "target_duration_seconds",
                 "source_excerpts",
+                "covered_objectives",
             },
             required={
                 "scene_id",
@@ -196,6 +205,12 @@ class SceneBrief(ContractModel):
             ),
             source_excerpts=source_excerpts_from_sequence(
                 mapping["source_excerpts"], "scene.source_excerpts"
+            ),
+            covered_objectives=require_text_tuple(
+                mapping.get("covered_objectives", []),
+                "scene.covered_objectives",
+                max_items=30,
+                max_length=1_000,
             ),
         )
 
@@ -263,12 +278,26 @@ class LessonPlan(ContractModel):
         require_strictly_increasing(
             [scene.sequence for scene in self.scenes], "lesson.scenes.sequence"
         )
+        objective_keys = {
+            " ".join(objective.casefold().split())
+            for objective in self.learning_objectives
+        }
         for scene in self.scenes:
             require_source_pages_selected(
                 scene.source_excerpts,
                 self.selected_pages,
                 f"lesson scene '{scene.scene_id}'",
             )
+            unknown_objectives = [
+                objective
+                for objective in scene.covered_objectives
+                if " ".join(objective.casefold().split()) not in objective_keys
+            ]
+            if unknown_objectives:
+                raise ContractError(
+                    f"lesson scene '{scene.scene_id}' covers objective(s) not "
+                    "declared by the lesson: " + "; ".join(unknown_objectives)
+                )
 
     @property
     def total_target_duration_seconds(self) -> float:

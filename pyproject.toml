@@ -20,7 +20,7 @@ dependencies = [
 [project.optional-dependencies]
 google = ["google-genai>=2,<3"]
 groq = ["groq>=1,<2"]
-dev = ["pytest>=8,<10"]
+dev = ["pytest>=8,<10", "reportlab>=4,<5"]
 web = [
   "fastapi>=0.115,<1",
   "uvicorn>=0.30,<1",

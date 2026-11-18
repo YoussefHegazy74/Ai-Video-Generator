@@ -73,6 +73,12 @@ LESSON_PLAN_OUTPUT_SCHEMA: dict[str, Any] = {
                         "minimum": 1,
                         "maximum": 600,
                     },
+                    "covered_objectives": {
+                        "type": "array",
+                        "maxItems": 10,
+                        "items": {**_STRING, "maxLength": 1000},
+                        "description": "Exact copies of lesson objectives taught by this scene.",
+                    },
                     "source_ids": {
                         "type": "array",
                         "minItems": 1,

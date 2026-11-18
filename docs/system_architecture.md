@@ -161,6 +161,26 @@ video pipeline. Validation checks provenance, asset hash, layout overflow,
 caption collision, aspect ratio, highlight containment, and narration/figure
 vocabulary. Quality reports expose separate figure dimensions.
 
+## Educational intelligence layer
+
+`education/` adds a deterministic evaluation layer over the existing planning and
+media artifacts:
+
+- versioned benchmark cases (`benchmarks/educational/v1/cases.json`);
+- evidence loading from lesson plans, scene planning, visual planning, runtime
+  scene sets, assembly manifests, and final MP4s;
+- bounded deterministic math checks;
+- source-claim, objective-coverage, worked-example, narration, visual, and
+  cross-agent consistency validators;
+- actual final-video frame inspection and reproducible frame artifacts;
+- JSON/Markdown benchmark reports and publication gates.
+
+The layer does not replace the production validators. It consumes their
+persisted output and adds educational expectations. Unsupported or ambiguous
+claims return `needs_review`; they are not promoted to correctness by another
+model's opinion. `evaluate_pdf_workflow` now includes the `education.*`
+dimensions and a `quality_gate` value in its coverage report.
+
 ## Configuration and secrets
 
 Precedence: model defaults < `config/settings.yaml` <

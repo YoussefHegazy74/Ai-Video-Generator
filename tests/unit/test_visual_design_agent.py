@@ -178,7 +178,7 @@ def test_visual_agent_generates_validated_result(
     assert request.response_schema["title"] == "VisualPlan"
     assert request.metadata == {
         "agent": "visual_design_agent",
-        "prompt_version": "1.0.0",
+        "prompt_version": "1.1.0",
         "lesson_id": "lesson-001",
         "scene_id": "scene-001",
     }
@@ -218,7 +218,7 @@ def test_visual_agent_prompt_includes_script_and_source_context(
     agent.generate(_visual_input(planning_input, script))
 
     prompt = build_visual_prompt(_visual_input(planning_input, script))
-    assert VISUAL_PROMPT_VERSION == "1.0.0"
+    assert VISUAL_PROMPT_VERSION == "1.1.0"
     assert "Example & Visual Agent" in prompt.system_prompt
     assert "empty items array" in prompt.system_prompt
     assert "coordinates" in prompt.system_prompt

@@ -58,7 +58,7 @@ from ai_video_generator.whiteboard.visual_continuity import (
 def test_script_prompt_preserves_pages_sources_and_preferences(planning_input):
     prompt = build_script_prompt(planning_input)
 
-    assert SCRIPT_PROMPT_VERSION == "1.1.0"
+    assert SCRIPT_PROMPT_VERSION == "1.2.0"
     assert "Script Agent" in prompt.system_prompt
     assert "Do not describe an on-screen" in prompt.system_prompt
     assert "instructor" in prompt.system_prompt
@@ -77,7 +77,7 @@ def test_whiteboard_prompt_preserves_script_anchors(planning_input, script_paylo
     script = SceneScript.from_dict(script_payload)
     prompt = build_whiteboard_prompt(planning_input, script)
 
-    assert WHITEBOARD_PROMPT_VERSION == "1.4.0"
+    assert WHITEBOARD_PROMPT_VERSION == "1.5.0"
     assert "Whiteboard Director Agent" in prompt.system_prompt
     assert "Never include an instructor" in prompt.system_prompt
     assert "fresh_board" in prompt.system_prompt

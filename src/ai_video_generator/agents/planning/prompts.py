@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from ...models.source import source_excerpt_to_prompt_dict
 from .contracts import LessonPlannerRequest
 
-LESSON_PLANNER_PROMPT_VERSION = "1.0.0"
+LESSON_PLANNER_PROMPT_VERSION = "1.1.0"
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,15 +51,20 @@ Pedagogical rules:
    exists, then conclude with a short recap.
 6. Each scene must have one focused teaching objective and a small set of
    concrete topics. Do not split one idea across scenes or repeat the same idea.
-7. Write a specific lesson title, a short description, one to six learning
-   objectives, and prerequisites only when the source supports them.
-8. Match the requested audience level and language. Use plain language for
+7. Every declared learning objective must be explicitly mapped to at least one
+   scene using `covered_objectives`, copying the objective text exactly. A scene
+   may cover more than one objective only when it genuinely teaches both.
+8. Write a specific lesson title, a short description, one to six learning
+   objectives, and prerequisites only when the source supports them. Define
+   terms before using them and keep source facts, derived explanations, and
+   generated examples conceptually distinct.
+9. Match the requested audience level and language. Use plain language for
    beginners and preserve necessary technical terminology.
-9. Respect the requested total duration. Allocate roughly 8 to 25 seconds per
+10. Respect the requested total duration. Allocate roughly 8 to 25 seconds per
    scene unless the requested duration is shorter. The sum of scene durations
    should be close to the requested total. The planner will normalize the final
    timing deterministically.
-10. Return exactly one JSON object matching the supplied schema. Do not return
+11. Return exactly one JSON object matching the supplied schema. Do not return
     Markdown, commentary, or text outside the JSON.
 """
 

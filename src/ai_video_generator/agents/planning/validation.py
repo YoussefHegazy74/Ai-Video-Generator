@@ -49,6 +49,7 @@ class SceneDraft:
     topics: tuple[str, ...]
     target_duration_seconds: float
     source_ids: tuple[str, ...]
+    covered_objectives: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -122,6 +123,7 @@ def parse_planner_output(
                 "topics",
                 "target_duration_seconds",
                 "source_ids",
+                "covered_objectives",
             },
             required={
                 "title",
@@ -156,6 +158,12 @@ def parse_planner_output(
                     f"{field}.source_ids",
                     min_items=1,
                     max_items=20,
+                ),
+                covered_objectives=require_text_tuple(
+                    scene.get("covered_objectives", []),
+                    f"{field}.covered_objectives",
+                    max_items=10,
+                    max_length=1_000,
                 ),
             )
         )
@@ -276,6 +284,44 @@ def validate_planner_draft(
             )
         cited.update(scene.source_ids)
 
+    declared_objectives = {
+        _normalized_text(objective)
+        for objective in (*request.learning_objectives, *draft.learning_objectives)
+    }
+    covered_objectives: set[str] = set()
+    for index, scene in enumerate(draft.scenes):
+        unknown = [
+            objective
+            for objective in scene.covered_objectives
+            if _normalized_text(objective) not in declared_objectives
+        ]
+        if unknown:
+            issues.append(
+                _error(
+                    "planner.unknown_covered_objective",
+                    f"scene at index {index} covers objective text that is not "
+                    "declared by the lesson: " + "; ".join(unknown),
+                    f"lesson_plan.scenes[{index}].covered_objectives",
+                )
+            )
+        covered_objectives.update(
+            _normalized_text(objective) for objective in scene.covered_objectives
+        )
+    uncovered = [
+        objective
+        for objective in (*request.learning_objectives, *draft.learning_objectives)
+        if _normalized_text(objective) not in covered_objectives
+    ]
+    if uncovered:
+        issues.append(
+            _warning(
+                "planner.objective_not_explicitly_covered",
+                "objective(s) are not explicitly mapped to a scene: "
+                + "; ".join(uncovered),
+                "lesson_plan.learning_objectives",
+            )
+        )
+
     raw_total = sum(scene.target_duration_seconds for scene in draft.scenes)
     requested = request.requested_duration_seconds
     if abs(raw_total - requested) > max(2.0, requested * 0.5):
@@ -373,6 +419,7 @@ def build_lesson_plan(
                 for excerpt in request.source_excerpts
                 if excerpt.source_id in set(scene.source_ids)
             ),
+            covered_objectives=scene.covered_objectives,
         )
         for index, scene in enumerate(draft.scenes, start=1)
     )

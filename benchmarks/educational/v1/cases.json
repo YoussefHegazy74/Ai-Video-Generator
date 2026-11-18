@@ -1,0 +1,2307 @@
+{
+  "schema_version": "1.0",
+  "benchmark_version": "1.0.0",
+  "suite_id": "core",
+  "title": "Educational Intelligence Core Benchmark",
+  "description": "Curated, source-grounded cases spanning fractions, algebra, geometry, coordinate graphs, computer science, physics, source figures, worked examples, multiple representations, a real PDF, and OCR-dependent source understanding.",
+  "cases": [
+    {
+      "case_id": "fractions-core",
+      "subject": "mathematics",
+      "difficulty": "beginner",
+      "title": "Fractions as equal parts and addition with like denominators",
+      "source": {
+        "kind": "text",
+        "document_id": "bench-fractions",
+        "text": "A fraction represents a part of a whole. The top number is the numerator. The bottom number is the denominator and shows how many equal parts the whole is divided into. To add fractions with the same denominator, add the numerators and keep the denominator unchanged. One fifth plus two fifths equals three fifths.",
+        "excerpts": [
+          {
+            "source_id": "src-frac-1",
+            "page_number": 1,
+            "section_title": "What Is a Fraction?",
+            "text": "A fraction represents a part of a whole. The top number is the numerator. The bottom number is the denominator and shows how many equal parts the whole is divided into."
+          },
+          {
+            "source_id": "src-frac-2",
+            "page_number": 2,
+            "section_title": "Adding Like Fractions",
+            "text": "To add fractions with the same denominator, add the numerators and keep the denominator unchanged. One fifth plus two fifths equals three fifths."
+          }
+        ]
+      },
+      "expected_objectives": [
+        "Identify the numerator and denominator of a fraction.",
+        "Add fractions that share the same denominator."
+      ],
+      "essential_concepts": [
+        "numerator",
+        "denominator",
+        "equal parts",
+        "common denominator"
+      ],
+      "required_facts": [
+        {
+          "fact_id": "fact-part-whole",
+          "text": "A fraction represents a part of a whole.",
+          "source_id": "src-frac-1",
+          "keywords": [
+            "fraction",
+            "part",
+            "whole"
+          ]
+        },
+        {
+          "fact_id": "fact-numerator",
+          "text": "The numerator is the top number.",
+          "source_id": "src-frac-1",
+          "keywords": [
+            "numerator",
+            "top"
+          ]
+        },
+        {
+          "fact_id": "fact-denominator",
+          "text": "The denominator is the bottom number and counts equal parts.",
+          "source_id": "src-frac-1",
+          "keywords": [
+            "denominator",
+            "bottom",
+            "equal"
+          ]
+        },
+        {
+          "fact_id": "fact-add-like",
+          "text": "Add the numerators and keep the denominator unchanged.",
+          "source_id": "src-frac-2",
+          "keywords": [
+            "add",
+            "numerator",
+            "denominator",
+            "unchanged"
+          ]
+        }
+      ],
+      "required_formulas": [
+        {
+          "formula_id": "formula-fifths",
+          "formula": "1/5 + 2/5 = 3/5",
+          "source_id": "src-frac-2",
+          "narration_required": true,
+          "visual_required": true
+        }
+      ],
+      "math_checks": [
+        {
+          "check_id": "fraction-sum",
+          "kind": "fraction_arithmetic",
+          "expression": "1/5 + 2/5",
+          "expected": "3/5"
+        },
+        {
+          "check_id": "fraction-equivalence",
+          "kind": "fraction_arithmetic",
+          "expression": "2/4",
+          "expected": "1/2"
+        }
+      ],
+      "worked_examples": [
+        {
+          "example_id": "fifths",
+          "steps": [
+            {
+              "step_id": "s1",
+              "expression": "1/5 + 2/5",
+              "result": "3/5"
+            }
+          ],
+          "final_answer": "3/5"
+        }
+      ],
+      "expected_diagrams": [
+        {
+          "diagram_id": "fraction-bar-fifths",
+          "kind": "fraction_bar",
+          "required_labels": [
+            "1/5",
+            "2/5",
+            "3/5"
+          ],
+          "required_relationships": [
+            "five equal parts",
+            "two parts shaded"
+          ]
+        }
+      ],
+      "expected_scene_progression": [
+        "Define fraction, numerator, and denominator.",
+        "Add one fifth and two fifths with a common denominator."
+      ],
+      "expected_source_ids": [
+        "src-frac-1",
+        "src-frac-2"
+      ],
+      "acceptable_generated_additions": [
+        "A pizza or chocolate-bar analogy that preserves the fraction values."
+      ],
+      "known_failure_cases": [
+        "Adding denominators",
+        "Changing the denominator without renaming fractions",
+        "Claiming 1/5 + 2/5 = 3/10"
+      ],
+      "forbidden_claims": [
+        {
+          "claim_id": "bad-fraction-sum",
+          "keywords": [
+            "3/10",
+            "add the denominators"
+          ]
+        }
+      ],
+      "media": {
+        "lesson_title": "Adding Fractions",
+        "description": "A beginner lesson on fraction parts and adding like fractions.",
+        "objectives": [
+          "Identify the numerator and denominator of a fraction.",
+          "Add fractions that share the same denominator."
+        ],
+        "prerequisites": [
+          "Counting equal parts"
+        ],
+        "scenes": [
+          {
+            "scene_id": "scene-001",
+            "title": "What Is a Fraction?",
+            "learning_objective": "Identify the numerator and denominator.",
+            "section_title": "What Is a Fraction?",
+            "source_ids": [
+              "src-frac-1"
+            ],
+            "covered_objectives": [
+              "Identify the numerator and denominator of a fraction."
+            ],
+            "narration": "A fraction represents a part of a whole. The top number is the numerator. The bottom number is the denominator, and it counts the equal parts in the whole.",
+            "target_duration_seconds": 8.0,
+            "text_elements": [
+              {
+                "text": "A fraction is part of a whole",
+                "kind": "body"
+              },
+              {
+                "text": "Numerator = top number",
+                "kind": "label"
+              },
+              {
+                "text": "Denominator = bottom number",
+                "kind": "label"
+              }
+            ],
+            "drawing_actions": [
+              {
+                "action_type": "write_text",
+                "text": "Numerator = top number",
+                "order": 1
+              },
+              {
+                "action_type": "write_text",
+                "text": "Denominator = bottom number",
+                "order": 2
+              }
+            ]
+          },
+          {
+            "scene_id": "scene-002",
+            "title": "Adding Like Fractions",
+            "learning_objective": "Add fractions with the same denominator.",
+            "section_title": "Adding Like Fractions",
+            "source_ids": [
+              "src-frac-2"
+            ],
+            "covered_objectives": [
+              "Add fractions that share the same denominator."
+            ],
+            "narration": "Because both fractions have the common denominator five, add the numerators and keep the denominator unchanged. One fifth plus two fifths equals three fifths. So the sum is three fifths.",
+            "target_duration_seconds": 13.0,
+            "text_elements": [
+              {
+                "text": "1/5 + 2/5 = 3/5",
+                "kind": "equation"
+              },
+              {
+                "text": "Keep the denominator unchanged",
+                "kind": "body"
+              }
+            ],
+            "drawing_actions": [
+              {
+                "action_type": "write_equation",
+                "text": "1/5 + 2/5 = 3/5",
+                "order": 1
+              },
+              {
+                "action_type": "write_text",
+                "text": "Keep the denominator unchanged",
+                "order": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "algebra-linear",
+      "subject": "mathematics",
+      "difficulty": "intermediate",
+      "title": "Solving a two-step linear equation",
+      "source": {
+        "kind": "text",
+        "document_id": "bench-algebra",
+        "text": "An equation states that two expressions are equal. The variable x is the unknown value. Solve two x plus three equals eleven. Subtract three from both sides to get two x equals eight. Divide both sides by two to get x equals four. These inverse operations undo the addition and multiplication. Check by substitution.",
+        "excerpts": [
+          {
+            "source_id": "src-alg-1",
+            "page_number": 1,
+            "section_title": "Equations and inverse operations",
+            "text": "An equation states that two expressions are equal. The variable x is the unknown value. Solve two x plus three equals eleven. Subtract three from both sides to get two x equals eight. Divide both sides by two to get x equals four. These inverse operations undo the addition and multiplication. Check by substitution."
+          }
+        ]
+      },
+      "expected_objectives": [
+        "Solve a two-step linear equation using inverse operations.",
+        "Check a solution by substitution."
+      ],
+      "essential_concepts": [
+        "variable",
+        "equation",
+        "inverse operation",
+        "substitution"
+      ],
+      "required_facts": [
+        {
+          "fact_id": "alg-subtract",
+          "text": "Subtract three from both sides.",
+          "source_id": "src-alg-1",
+          "keywords": [
+            "subtract",
+            "three",
+            "both sides"
+          ]
+        },
+        {
+          "fact_id": "alg-divide",
+          "text": "Divide both sides by two.",
+          "source_id": "src-alg-1",
+          "keywords": [
+            "divide",
+            "two",
+            "both sides"
+          ]
+        },
+        {
+          "fact_id": "alg-answer",
+          "text": "x equals four.",
+          "source_id": "src-alg-1",
+          "keywords": [
+            "x",
+            "four",
+            "4"
+          ]
+        }
+      ],
+      "required_formulas": [
+        {
+          "formula_id": "alg-start",
+          "formula": "2*x + 3 = 11",
+          "source_id": "src-alg-1",
+          "narration_required": true,
+          "visual_required": true
+        },
+        {
+          "formula_id": "alg-solution",
+          "formula": "x = 4",
+          "source_id": "src-alg-1",
+          "narration_required": true,
+          "visual_required": true
+        }
+      ],
+      "math_checks": [
+        {
+          "check_id": "alg-solve",
+          "kind": "linear_equation",
+          "equation": "2*x + 3 = 11",
+          "expected": "4"
+        },
+        {
+          "check_id": "alg-check",
+          "kind": "expression_value",
+          "expression": "2*x + 3",
+          "variables": {
+            "x": 4
+          },
+          "expected": "11"
+        }
+      ],
+      "worked_examples": [
+        {
+          "example_id": "alg-worked",
+          "steps": [
+            {
+              "step_id": "s1",
+              "equation": "2*x + 3 = 11",
+              "result": "2*x = 8"
+            },
+            {
+              "step_id": "s2",
+              "equation": "2*x = 8",
+              "result": "x = 4"
+            }
+          ],
+          "final_answer": "x = 4"
+        }
+      ],
+      "expected_diagrams": [
+        {
+          "diagram_id": "balance-equation",
+          "kind": "equation_steps",
+          "required_labels": [
+            "2*x + 3 = 11",
+            "2*x = 8",
+            "x = 4"
+          ]
+        }
+      ],
+      "expected_scene_progression": [
+        "Set up the equation.",
+        "Apply inverse operations step by step.",
+        "Check x equals four by substitution."
+      ],
+      "expected_source_ids": [
+        "src-alg-1"
+      ],
+      "acceptable_generated_additions": [
+        "A balance-scale analogy that preserves each operation."
+      ],
+      "known_failure_cases": [
+        "Subtracting three only from the left side",
+        "Dividing only the left side",
+        "Claiming x = 7"
+      ],
+      "forbidden_claims": [
+        {
+          "claim_id": "alg-bad-answer",
+          "keywords": [
+            "x = 7",
+            "x=7"
+          ]
+        }
+      ],
+      "media": {
+        "lesson_title": "Solving Two-Step Equations",
+        "description": "Solve 2x + 3 = 11 with inverse operations and a check.",
+        "objectives": [
+          "Solve a two-step linear equation using inverse operations.",
+          "Check a solution by substitution."
+        ],
+        "prerequisites": [
+          "One-step equations"
+        ],
+        "scenes": [
+          {
+            "scene_id": "scene-001",
+            "title": "Undo Addition",
+            "learning_objective": "Subtract three from both sides.",
+            "section_title": "Two-step equations",
+            "source_ids": [
+              "src-alg-1"
+            ],
+            "covered_objectives": [
+              "Solve a two-step linear equation using inverse operations."
+            ],
+            "narration": "An equation states that two expressions are equal. The variable x is the unknown value. Start with the equation two x plus three equals eleven. Use inverse operations: subtract three from both sides. Two x equals eight.",
+            "target_duration_seconds": 13.0,
+            "text_elements": [
+              {
+                "text": "2*x + 3 = 11",
+                "kind": "equation"
+              },
+              {
+                "text": "2*x = 8",
+                "kind": "equation"
+              },
+              {
+                "text": "Equation: 2*x + 3 = 11",
+                "kind": "label"
+              },
+              {
+                "text": "The variable x is the unknown",
+                "kind": "body"
+              }
+            ],
+            "drawing_actions": [
+              {
+                "action_type": "write_equation",
+                "text": "2*x + 3 = 11",
+                "order": 1
+              },
+              {
+                "action_type": "write_equation",
+                "text": "2*x = 8",
+                "order": 2
+              },
+              {
+                "action_type": "write_text",
+                "text": "Equation: 2*x + 3 = 11",
+                "order": 3
+              }
+            ]
+          },
+          {
+            "scene_id": "scene-002",
+            "title": "Divide and Check",
+            "learning_objective": "Divide both sides by two and check the answer.",
+            "section_title": "Two-step equations",
+            "source_ids": [
+              "src-alg-1"
+            ],
+            "covered_objectives": [
+              "Check a solution by substitution."
+            ],
+            "narration": "Divide both sides by two. x equals four. Check by substitution: two times four plus three equals eleven.",
+            "target_duration_seconds": 8.0,
+            "text_elements": [
+              {
+                "text": "x = 4",
+                "kind": "equation"
+              },
+              {
+                "text": "2(4) + 3 = 11",
+                "kind": "equation"
+              }
+            ],
+            "drawing_actions": [
+              {
+                "action_type": "write_equation",
+                "text": "x = 4",
+                "order": 1
+              },
+              {
+                "action_type": "write_equation",
+                "text": "2(4) + 3 = 11",
+                "order": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "geometry-area",
+      "subject": "geometry",
+      "difficulty": "beginner",
+      "title": "Area of rectangles and triangles",
+      "source": {
+        "kind": "text",
+        "document_id": "bench-geometry",
+        "text": "The area of a rectangle is length times width. A rectangle six units long and four units wide has area twenty-four square units. The area of a triangle is one half times base times height. A triangle with base six and height four has area twelve square units.",
+        "excerpts": [
+          {
+            "source_id": "src-geo-1",
+            "page_number": 1,
+            "section_title": "Area",
+            "text": "The area of a rectangle is length times width. A rectangle six units long and four units wide has area twenty-four square units. The area of a triangle is one half times base times height. A triangle with base six and height four has area twelve square units."
+          }
+        ]
+      },
+      "expected_objectives": [
+        "Compute the area of a rectangle.",
+        "Compute the area of a triangle."
+      ],
+      "essential_concepts": [
+        "area",
+        "rectangle",
+        "triangle",
+        "base",
+        "height"
+      ],
+      "required_facts": [
+        {
+          "fact_id": "geo-rect-formula",
+          "text": "Rectangle area is length times width.",
+          "source_id": "src-geo-1",
+          "keywords": [
+            "rectangle",
+            "area",
+            "length",
+            "width"
+          ]
+        },
+        {
+          "fact_id": "geo-rect-value",
+          "text": "A six by four rectangle has area twenty-four.",
+          "source_id": "src-geo-1",
+          "keywords": [
+            "six",
+            "four",
+            "twenty-four"
+          ]
+        },
+        {
+          "fact_id": "geo-triangle-formula",
+          "text": "Triangle area is one half base times height.",
+          "source_id": "src-geo-1",
+          "keywords": [
+            "triangle",
+            "half",
+            "base",
+            "height"
+          ]
+        }
+      ],
+      "required_formulas": [
+        {
+          "formula_id": "geo-rect",
+          "formula": "6 * 4 = 24",
+          "source_id": "src-geo-1",
+          "narration_required": true,
+          "visual_required": true
+        },
+        {
+          "formula_id": "geo-triangle",
+          "formula": "1/2 * 6 * 4 = 12",
+          "source_id": "src-geo-1",
+          "narration_required": true,
+          "visual_required": true
+        }
+      ],
+      "math_checks": [
+        {
+          "check_id": "rect-area",
+          "kind": "rectangle_area",
+          "width": 6,
+          "height": 4,
+          "expected": "24"
+        },
+        {
+          "check_id": "tri-area",
+          "kind": "triangle_area",
+          "base": 6,
+          "height": 4,
+          "expected": "12"
+        }
+      ],
+      "worked_examples": [
+        {
+          "example_id": "rect-worked",
+          "steps": [
+            {
+              "step_id": "s1",
+              "expression": "6 * 4",
+              "result": "24"
+            }
+          ],
+          "final_answer": "24 square units"
+        },
+        {
+          "example_id": "tri-worked",
+          "steps": [
+            {
+              "step_id": "s1",
+              "expression": "1/2 * 6 * 4",
+              "result": "12"
+            }
+          ],
+          "final_answer": "12 square units"
+        }
+      ],
+      "expected_diagrams": [
+        {
+          "diagram_id": "rectangle-area",
+          "kind": "rectangle",
+          "required_labels": [
+            "6",
+            "4",
+            "Area = 6 * 4 = 24"
+          ]
+        },
+        {
+          "diagram_id": "triangle-area",
+          "kind": "triangle",
+          "required_labels": [
+            "base 6",
+            "height 4",
+            "Area = 1/2 * 6 * 4 = 12"
+          ]
+        }
+      ],
+      "expected_scene_progression": [
+        "Explain the rectangle area formula and example.",
+        "Explain the triangle area formula and example."
+      ],
+      "expected_source_ids": [
+        "src-geo-1"
+      ],
+      "acceptable_generated_additions": [
+        "A grid representation of square units."
+      ],
+      "known_failure_cases": [
+        "Using perimeter instead of area",
+        "Forgetting one half for a triangle",
+        "Claiming the six by four rectangle has area 20"
+      ],
+      "forbidden_claims": [
+        {
+          "claim_id": "geo-bad-area",
+          "keywords": [
+            "Area = 20",
+            "area 20"
+          ]
+        }
+      ],
+      "media": {
+        "lesson_title": "Area of Rectangles and Triangles",
+        "description": "Compute rectangle and triangle areas from dimensions.",
+        "objectives": [
+          "Compute the area of a rectangle.",
+          "Compute the area of a triangle."
+        ],
+        "prerequisites": [
+          "Multiplication"
+        ],
+        "scenes": [
+          {
+            "scene_id": "scene-001",
+            "title": "Rectangle Area",
+            "learning_objective": "Compute rectangle area.",
+            "section_title": "Area",
+            "source_ids": [
+              "src-geo-1"
+            ],
+            "covered_objectives": [
+              "Compute the area of a rectangle."
+            ],
+            "narration": "The area of a rectangle is length times width. A rectangle six units long and four units wide has area twenty-four square units.",
+            "target_duration_seconds": 8.0,
+            "text_elements": [
+              {
+                "text": "Area = 6 * 4 = 24",
+                "kind": "equation"
+              }
+            ],
+            "drawing_actions": [
+              {
+                "action_type": "draw_rectangle",
+                "points": [
+                  [
+                    0.18,
+                    0.26
+                  ],
+                  [
+                    0.62,
+                    0.66
+                  ]
+                ],
+                "label": "6 by 4 rectangle",
+                "order": 1
+              },
+              {
+                "action_type": "write_equation",
+                "text": "Area = 6 * 4 = 24",
+                "order": 2
+              }
+            ]
+          },
+          {
+            "scene_id": "scene-002",
+            "title": "Triangle Area",
+            "learning_objective": "Compute triangle area.",
+            "section_title": "Area",
+            "source_ids": [
+              "src-geo-1"
+            ],
+            "covered_objectives": [
+              "Compute the area of a triangle."
+            ],
+            "narration": "The area of a triangle is one half times base times height. A triangle with base six and height four has area twelve square units.",
+            "target_duration_seconds": 8.0,
+            "text_elements": [
+              {
+                "text": "Area = 1/2 * 6 * 4 = 12",
+                "kind": "equation"
+              }
+            ],
+            "drawing_actions": [
+              {
+                "action_type": "draw_path",
+                "points": [
+                  [
+                    0.18,
+                    0.66
+                  ],
+                  [
+                    0.42,
+                    0.24
+                  ],
+                  [
+                    0.66,
+                    0.66
+                  ],
+                  [
+                    0.18,
+                    0.66
+                  ]
+                ],
+                "label": "base 6, height 4",
+                "order": 1
+              },
+              {
+                "action_type": "write_equation",
+                "text": "Area = 1/2 * 6 * 4 = 12",
+                "order": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "coordinate-graph",
+      "subject": "mathematics",
+      "difficulty": "intermediate",
+      "title": "Distance on the coordinate plane",
+      "source": {
+        "kind": "text",
+        "document_id": "bench-coordinate",
+        "text": "An ordered pair names a point by an x-coordinate and a y-coordinate. On the coordinate plane, the origin is (0,0). The distance between the origin and the point (3,4) is five units because three squared plus four squared equals twenty-five and the square root of twenty-five is five.",
+        "excerpts": [
+          {
+            "source_id": "src-coord-1",
+            "page_number": 1,
+            "section_title": "Coordinate distance",
+            "text": "An ordered pair names a point by an x-coordinate and a y-coordinate. On the coordinate plane, the origin is (0,0). The distance between the origin and the point (3,4) is five units because three squared plus four squared equals twenty-five and the square root of twenty-five is five."
+          }
+        ]
+      },
+      "expected_objectives": [
+        "Identify x and y coordinates.",
+        "Compute the distance between two plotted points."
+      ],
+      "essential_concepts": [
+        "x-axis",
+        "y-axis",
+        "ordered pair",
+        "distance"
+      ],
+      "required_facts": [
+        {
+          "fact_id": "coord-order",
+          "text": "A point is named by x then y.",
+          "source_id": "src-coord-1",
+          "keywords": [
+            "x-coordinate",
+            "y-coordinate"
+          ]
+        },
+        {
+          "fact_id": "coord-distance",
+          "text": "The distance from (0,0) to (3,4) is five.",
+          "source_id": "src-coord-1",
+          "keywords": [
+            "distance",
+            "(3,4)",
+            "five"
+          ]
+        }
+      ],
+      "required_formulas": [
+        {
+          "formula_id": "distance-formula",
+          "formula": "3^2 + 4^2 = 25",
+          "source_id": "src-coord-1",
+          "narration_required": true,
+          "visual_required": true
+        },
+        {
+          "formula_id": "distance-result",
+          "formula": "sqrt(25) = 5",
+          "source_id": "src-coord-1",
+          "narration_required": true,
+          "visual_required": true
+        }
+      ],
+      "math_checks": [
+        {
+          "check_id": "coord-distance",
+          "kind": "coordinate_distance",
+          "points": [
+            [
+              0,
+              0
+            ],
+            [
+              3,
+              4
+            ]
+          ],
+          "expected": "5"
+        }
+      ],
+      "worked_examples": [
+        {
+          "example_id": "distance-worked",
+          "steps": [
+            {
+              "step_id": "s1",
+              "expression": "3^2 + 4^2",
+              "result": "25"
+            },
+            {
+              "step_id": "s2",
+              "expression": "sqrt(25)",
+              "result": "5"
+            }
+          ],
+          "final_answer": "5 units"
+        }
+      ],
+      "expected_diagrams": [
+        {
+          "diagram_id": "coordinate-axes",
+          "kind": "coordinate_graph",
+          "required_labels": [
+            "x",
+            "y",
+            "(3,4)",
+            "5"
+          ]
+        }
+      ],
+      "expected_scene_progression": [
+        "Introduce ordered pairs.",
+        "Compute the distance using squares and the square root."
+      ],
+      "expected_source_ids": [
+        "src-coord-1"
+      ],
+      "acceptable_generated_additions": [
+        "A right triangle drawn from the axes to the point."
+      ],
+      "known_failure_cases": [
+        "Adding coordinates instead of squares",
+        "Claiming distance four",
+        "Using the y-coordinate as the x-coordinate"
+      ],
+      "forbidden_claims": [
+        {
+          "claim_id": "coord-bad-distance",
+          "keywords": [
+            "distance = 4",
+            "distance is four"
+          ]
+        }
+      ],
+      "media": {
+        "lesson_title": "Distance on the Coordinate Plane",
+        "description": "Find the distance from (0,0) to (3,4).",
+        "objectives": [
+          "Identify x and y coordinates.",
+          "Compute the distance between two plotted points."
+        ],
+        "prerequisites": [
+          "Squares and square roots"
+        ],
+        "scenes": [
+          {
+            "scene_id": "scene-001",
+            "title": "Plot the Point",
+            "learning_objective": "Identify x and y coordinates.",
+            "section_title": "Coordinate distance",
+            "source_ids": [
+              "src-coord-1"
+            ],
+            "covered_objectives": [
+              "Identify x and y coordinates."
+            ],
+            "narration": "An ordered pair names a point by an x-coordinate and a y-coordinate. The point three, four is three units right and four units up from the origin.",
+            "target_duration_seconds": 8.0,
+            "text_elements": [
+              {
+                "text": "Ordered pair (3,4)",
+                "kind": "label"
+              }
+            ],
+            "drawing_actions": [
+              {
+                "action_type": "draw_line",
+                "points": [
+                  [
+                    0.15,
+                    0.7
+                  ],
+                  [
+                    0.75,
+                    0.7
+                  ]
+                ],
+                "label": "x-axis",
+                "order": 1
+              },
+              {
+                "action_type": "draw_line",
+                "points": [
+                  [
+                    0.15,
+                    0.7
+                  ],
+                  [
+                    0.15,
+                    0.2
+                  ]
+                ],
+                "label": "y-axis",
+                "order": 2
+              },
+              {
+                "action_type": "draw_circle",
+                "points": [
+                  [
+                    0.47,
+                    0.31
+                  ],
+                  [
+                    0.5,
+                    0.34
+                  ]
+                ],
+                "label": "(3,4)",
+                "order": 3
+              }
+            ]
+          },
+          {
+            "scene_id": "scene-002",
+            "title": "Compute Distance",
+            "learning_objective": "Compute the distance between points.",
+            "section_title": "Coordinate distance",
+            "source_ids": [
+              "src-coord-1"
+            ],
+            "covered_objectives": [
+              "Compute the distance between two plotted points."
+            ],
+            "narration": "Three squared plus four squared equals twenty-five. The square root of twenty-five is five, so the distance is five units.",
+            "target_duration_seconds": 8.0,
+            "text_elements": [
+              {
+                "text": "3^2 + 4^2 = 25",
+                "kind": "equation"
+              },
+              {
+                "text": "sqrt(25) = 5",
+                "kind": "equation"
+              }
+            ],
+            "drawing_actions": [
+              {
+                "action_type": "write_equation",
+                "text": "3^2 + 4^2 = 25",
+                "order": 1
+              },
+              {
+                "action_type": "write_equation",
+                "text": "sqrt(25) = 5",
+                "order": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "cs-loop",
+      "subject": "computer_science",
+      "difficulty": "beginner",
+      "title": "Accumulating a total with a loop",
+      "source": {
+        "kind": "text",
+        "document_id": "bench-cs",
+        "text": "Initialization sets the accumulator variable total to zero. For each number in the list, add the number to total. After the loop, total contains the sum of all the numbers. For the list [2, 3, 5], the final total is 10.",
+        "excerpts": [
+          {
+            "source_id": "src-cs-1",
+            "page_number": 1,
+            "section_title": "Loops and accumulators",
+            "text": "Initialization sets the accumulator variable total to zero. For each number in the list, add the number to total. After the loop, total contains the sum of all the numbers. For the list [2, 3, 5], the final total is 10."
+          }
+        ]
+      },
+      "expected_objectives": [
+        "Explain how an accumulator variable is updated in a loop.",
+        "Trace a loop over a short list."
+      ],
+      "essential_concepts": [
+        "initialization",
+        "loop",
+        "accumulator",
+        "trace"
+      ],
+      "required_facts": [
+        {
+          "fact_id": "cs-init",
+          "text": "Initialize total to zero.",
+          "source_id": "src-cs-1",
+          "keywords": [
+            "initialize|initialization",
+            "total",
+            "zero"
+          ]
+        },
+        {
+          "fact_id": "cs-update",
+          "text": "Add each number to total.",
+          "source_id": "src-cs-1",
+          "keywords": [
+            "add",
+            "number",
+            "total"
+          ]
+        },
+        {
+          "fact_id": "cs-result",
+          "text": "The list 2, 3, 5 has total 10.",
+          "source_id": "src-cs-1",
+          "keywords": [
+            "2",
+            "3",
+            "5",
+            "10"
+          ]
+        }
+      ],
+      "required_formulas": [
+        {
+          "formula_id": "cs-trace",
+          "formula": "total = 0 + 2 + 3 + 5 = 10",
+          "source_id": "src-cs-1",
+          "narration_required": true,
+          "visual_required": true
+        }
+      ],
+      "math_checks": [
+        {
+          "check_id": "cs-sum",
+          "kind": "arithmetic",
+          "expression": "2 + 3 + 5",
+          "expected": "10"
+        }
+      ],
+      "worked_examples": [
+        {
+          "example_id": "loop-trace",
+          "steps": [
+            {
+              "step_id": "s1",
+              "expression": "0 + 2",
+              "result": "2"
+            },
+            {
+              "step_id": "s2",
+              "expression": "2 + 3",
+              "result": "5"
+            },
+            {
+              "step_id": "s3",
+              "expression": "5 + 5",
+              "result": "10"
+            }
+          ],
+          "final_answer": "10"
+        }
+      ],
+      "expected_diagrams": [
+        {
+          "diagram_id": "loop-flow",
+          "kind": "flowchart",
+          "required_labels": [
+            "start",
+            "for each number",
+            "total = total + number",
+            "end"
+          ]
+        }
+      ],
+      "expected_scene_progression": [
+        "Initialize the accumulator.",
+        "Trace the loop updates.",
+        "Report the final sum."
+      ],
+      "expected_source_ids": [
+        "src-cs-1"
+      ],
+      "acceptable_generated_additions": [
+        "A table showing one row per loop iteration."
+      ],
+      "known_failure_cases": [
+        "Forgetting initialization",
+        "Updating total before adding",
+        "Reporting 8 instead of 10"
+      ],
+      "forbidden_claims": [
+        {
+          "claim_id": "cs-bad-total",
+          "keywords": [
+            "total is 8",
+            "final total 8"
+          ]
+        }
+      ],
+      "media": {
+        "lesson_title": "Loop Accumulators",
+        "description": "Trace an accumulator loop over [2, 3, 5].",
+        "objectives": [
+          "Explain how an accumulator variable is updated in a loop.",
+          "Trace a loop over a short list."
+        ],
+        "prerequisites": [
+          "Variables"
+        ],
+        "scenes": [
+          {
+            "scene_id": "scene-001",
+            "title": "Initialize the Total",
+            "learning_objective": "Initialize an accumulator.",
+            "section_title": "Loops and accumulators",
+            "source_ids": [
+              "src-cs-1"
+            ],
+            "covered_objectives": [
+              "Explain how an accumulator variable is updated in a loop."
+            ],
+            "narration": "Initialization sets the accumulator variable total to zero. For each number in the list, add the number to total.",
+            "target_duration_seconds": 8.0,
+            "text_elements": [
+              {
+                "text": "total = 0",
+                "kind": "code"
+              },
+              {
+                "text": "Initialization: total = 0",
+                "kind": "body"
+              },
+              {
+                "text": "Start: for each number: total = total + number: End",
+                "kind": "body"
+              }
+            ],
+            "drawing_actions": [
+              {
+                "action_type": "write_text",
+                "text": "total = 0",
+                "order": 1
+              }
+            ]
+          },
+          {
+            "scene_id": "scene-002",
+            "title": "Trace the Loop",
+            "learning_objective": "Trace the final sum.",
+            "section_title": "Loops and accumulators",
+            "source_ids": [
+              "src-cs-1"
+            ],
+            "covered_objectives": [
+              "Trace a loop over a short list."
+            ],
+            "narration": "For the list two, three, five, the updates are two, then five, then ten. The final total is ten. So the accumulator sum is ten.",
+            "target_duration_seconds": 8.0,
+            "text_elements": [
+              {
+                "text": "total = 0 + 2 + 3 + 5 = 10",
+                "kind": "code"
+              }
+            ],
+            "drawing_actions": [
+              {
+                "action_type": "write_text",
+                "text": "total = 0 + 2 + 3 + 5 = 10",
+                "order": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "physics-speed",
+      "subject": "physics",
+      "difficulty": "beginner",
+      "title": "Speed as distance divided by time",
+      "source": {
+        "kind": "text",
+        "document_id": "bench-physics",
+        "text": "Speed is distance divided by time. Keep distance and time in matching units. A car travels one hundred twenty kilometers in two hours. Its average speed is one hundred twenty divided by two, which equals sixty kilometers per hour.",
+        "excerpts": [
+          {
+            "source_id": "src-phys-1",
+            "page_number": 1,
+            "section_title": "Speed",
+            "text": "Speed is distance divided by time. Keep distance and time in matching units. A car travels one hundred twenty kilometers in two hours. Its average speed is one hundred twenty divided by two, which equals sixty kilometers per hour."
+          }
+        ]
+      },
+      "expected_objectives": [
+        "State the relationship between speed, distance, and time.",
+        "Compute average speed from distance and time."
+      ],
+      "essential_concepts": [
+        "speed",
+        "distance",
+        "time",
+        "units"
+      ],
+      "required_facts": [
+        {
+          "fact_id": "phys-formula",
+          "text": "Speed equals distance divided by time.",
+          "source_id": "src-phys-1",
+          "keywords": [
+            "speed",
+            "distance",
+            "time"
+          ]
+        },
+        {
+          "fact_id": "phys-value",
+          "text": "120 km in 2 hours is 60 km/h.",
+          "source_id": "src-phys-1",
+          "keywords": [
+            "120|one hundred twenty",
+            "2|two",
+            "60|sixty"
+          ]
+        }
+      ],
+      "required_formulas": [
+        {
+          "formula_id": "speed-formula",
+          "formula": "speed = distance / time",
+          "source_id": "src-phys-1",
+          "narration_required": true,
+          "visual_required": true
+        },
+        {
+          "formula_id": "speed-value",
+          "formula": "120 / 2 = 60",
+          "source_id": "src-phys-1",
+          "narration_required": true,
+          "visual_required": true
+        }
+      ],
+      "math_checks": [
+        {
+          "check_id": "speed-value",
+          "kind": "arithmetic",
+          "expression": "120/2",
+          "expected": "60"
+        }
+      ],
+      "worked_examples": [
+        {
+          "example_id": "speed-worked",
+          "steps": [
+            {
+              "step_id": "s1",
+              "expression": "120 / 2",
+              "result": "60"
+            }
+          ],
+          "final_answer": "60 km/h"
+        }
+      ],
+      "expected_diagrams": [
+        {
+          "diagram_id": "speed-triangle",
+          "kind": "formula_triangle",
+          "required_labels": [
+            "distance",
+            "speed",
+            "time"
+          ]
+        }
+      ],
+      "expected_scene_progression": [
+        "Define speed, distance, and time.",
+        "Substitute 120 and 2 and compute 60 km/h."
+      ],
+      "expected_source_ids": [
+        "src-phys-1"
+      ],
+      "acceptable_generated_additions": [
+        "A car-trip illustration with labels."
+      ],
+      "known_failure_cases": [
+        "Multiplying distance by time",
+        "Dropping the unit km/h",
+        "Claiming speed is 240 km/h"
+      ],
+      "forbidden_claims": [
+        {
+          "claim_id": "phys-bad-speed",
+          "keywords": [
+            "speed = 240",
+            "240 km/h"
+          ]
+        }
+      ],
+      "media": {
+        "lesson_title": "Average Speed",
+        "description": "Compute average speed from distance and time.",
+        "objectives": [
+          "State the relationship between speed, distance, and time.",
+          "Compute average speed from distance and time."
+        ],
+        "prerequisites": [
+          "Division"
+        ],
+        "scenes": [
+          {
+            "scene_id": "scene-001",
+            "title": "The Speed Relationship",
+            "learning_objective": "State the speed relationship.",
+            "section_title": "Speed",
+            "source_ids": [
+              "src-phys-1"
+            ],
+            "covered_objectives": [
+              "State the relationship between speed, distance, and time."
+            ],
+            "narration": "Speed is distance divided by time. Keep the distance and time in matching units.",
+            "target_duration_seconds": 8.0,
+            "text_elements": [
+              {
+                "text": "speed = distance / time",
+                "kind": "equation"
+              }
+            ],
+            "drawing_actions": [
+              {
+                "action_type": "write_equation",
+                "text": "speed = distance / time",
+                "order": 1
+              }
+            ]
+          },
+          {
+            "scene_id": "scene-002",
+            "title": "Compute the Car Speed",
+            "learning_objective": "Compute average speed.",
+            "section_title": "Speed",
+            "source_ids": [
+              "src-phys-1"
+            ],
+            "covered_objectives": [
+              "Compute average speed from distance and time."
+            ],
+            "narration": "A car travels one hundred twenty kilometers in two hours. One hundred twenty divided by two equals sixty, so the average speed is sixty kilometers per hour.",
+            "target_duration_seconds": 8.0,
+            "text_elements": [
+              {
+                "text": "120 / 2 = 60 km/h",
+                "kind": "equation"
+              }
+            ],
+            "drawing_actions": [
+              {
+                "action_type": "write_equation",
+                "text": "120 / 2 = 60 km/h",
+                "order": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "source-figure-circle",
+      "subject": "mathematics",
+      "difficulty": "beginner",
+      "title": "A source figure showing four equal parts",
+      "source": {
+        "kind": "mixed",
+        "document_id": "bench-figure",
+        "text": "Figure 1 shows a circle divided into four equal parts. One part is shaded. The shaded part is one fourth of the whole circle.",
+        "excerpts": [
+          {
+            "source_id": "src-fig-1",
+            "page_number": 1,
+            "section_title": "Equal parts",
+            "text": "Figure 1 shows a circle divided into four equal parts. One part is shaded. The shaded part is one fourth of the whole circle."
+          }
+        ]
+      },
+      "expected_objectives": [
+        "Interpret a source figure showing equal parts.",
+        "Name the fraction represented by one shaded part."
+      ],
+      "essential_concepts": [
+        "equal parts",
+        "one fourth",
+        "whole"
+      ],
+      "required_facts": [
+        {
+          "fact_id": "fig-four-parts",
+          "text": "The circle is divided into four equal parts.",
+          "source_id": "src-fig-1",
+          "keywords": [
+            "four",
+            "equal parts"
+          ]
+        },
+        {
+          "fact_id": "fig-one-fourth",
+          "text": "One shaded part is one fourth.",
+          "source_id": "src-fig-1",
+          "keywords": [
+            "one fourth",
+            "shaded"
+          ]
+        }
+      ],
+      "required_formulas": [
+        {
+          "formula_id": "fig-fraction",
+          "formula": "1/4",
+          "source_id": "src-fig-1",
+          "narration_required": true,
+          "visual_required": true
+        }
+      ],
+      "math_checks": [
+        {
+          "check_id": "fig-fraction",
+          "kind": "fraction_arithmetic",
+          "expression": "1/4",
+          "expected": "1/4"
+        }
+      ],
+      "worked_examples": [
+        {
+          "example_id": "fig-fraction",
+          "steps": [
+            {
+              "step_id": "s1",
+              "expression": "1 part / 4 equal parts",
+              "result": "1/4"
+            }
+          ],
+          "final_answer": "1/4"
+        }
+      ],
+      "expected_diagrams": [
+        {
+          "diagram_id": "source-circle",
+          "kind": "source_figure",
+          "required_labels": [
+            "four equal parts",
+            "1/4"
+          ]
+        }
+      ],
+      "expected_scene_progression": [
+        "Show the source figure.",
+        "Explain that one of four equal parts is one fourth."
+      ],
+      "expected_source_ids": [
+        "src-fig-1"
+      ],
+      "acceptable_generated_additions": [
+        "A matching generated fraction bar for comparison."
+      ],
+      "known_failure_cases": [
+        "Calling the shaded part one third",
+        "Drawing a different number of parts",
+        "Hiding the source figure"
+      ],
+      "forbidden_claims": [
+        {
+          "claim_id": "fig-bad-fraction",
+          "keywords": [
+            "one third",
+            "1/3"
+          ]
+        }
+      ],
+      "media": {
+        "lesson_title": "Reading a Fraction Figure",
+        "description": "Explain a source figure divided into four equal parts.",
+        "objectives": [
+          "Interpret a source figure showing equal parts.",
+          "Name the fraction represented by one shaded part."
+        ],
+        "prerequisites": [
+          "Counting equal parts"
+        ],
+        "scenes": [
+          {
+            "scene_id": "scene-001",
+            "title": "The Source Figure",
+            "learning_objective": "Interpret a source figure.",
+            "section_title": "Equal parts",
+            "source_ids": [
+              "src-fig-1"
+            ],
+            "covered_objectives": [
+              "Interpret a source figure showing equal parts."
+            ],
+            "narration": "Figure one shows a circle divided into four equal parts. One part is shaded, so the shaded part is one fourth of the whole circle.",
+            "target_duration_seconds": 8.0,
+            "text_elements": [
+              {
+                "text": "1/4 of the circle",
+                "kind": "label"
+              }
+            ],
+            "drawing_actions": [],
+            "figure": {
+              "caption": "Figure 1: a circle divided into four equal parts.",
+              "association_source": "Equal parts",
+              "source_excerpt": "Figure 1 shows a circle divided into four equal parts. One part is shaded."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "worked-example-equation",
+      "subject": "mathematics",
+      "difficulty": "intermediate",
+      "title": "Worked example with a fractional coefficient",
+      "source": {
+        "kind": "text",
+        "document_id": "bench-worked",
+        "text": "Solve x divided by two plus one equals three. This equation has a fractional coefficient. Subtract one from both sides to get x divided by two equals two. Multiply both sides by two to get x equals four. These inverse operations isolate x. Check by substitution: four divided by two plus one equals three.",
+        "excerpts": [
+          {
+            "source_id": "src-work-1",
+            "page_number": 1,
+            "section_title": "Fractional coefficients and inverse operations",
+            "text": "Solve x divided by two plus one equals three. This equation has a fractional coefficient. Subtract one from both sides to get x divided by two equals two. Multiply both sides by two to get x equals four. These inverse operations isolate x. Check by substitution: four divided by two plus one equals three."
+          }
+        ]
+      },
+      "expected_objectives": [
+        "Solve an equation with a fractional coefficient.",
+        "Verify the solution by substitution."
+      ],
+      "essential_concepts": [
+        "fractional coefficient",
+        "inverse operations",
+        "substitution"
+      ],
+      "required_facts": [
+        {
+          "fact_id": "work-subtract",
+          "text": "Subtract one from both sides.",
+          "source_id": "src-work-1",
+          "keywords": [
+            "subtract",
+            "one",
+            "both sides"
+          ]
+        },
+        {
+          "fact_id": "work-multiply",
+          "text": "Multiply both sides by two.",
+          "source_id": "src-work-1",
+          "keywords": [
+            "multiply",
+            "two",
+            "both sides"
+          ]
+        },
+        {
+          "fact_id": "work-answer",
+          "text": "x equals four.",
+          "source_id": "src-work-1",
+          "keywords": [
+            "x",
+            "four"
+          ]
+        }
+      ],
+      "required_formulas": [
+        {
+          "formula_id": "work-start",
+          "formula": "x/2 + 1 = 3",
+          "source_id": "src-work-1",
+          "narration_required": true,
+          "visual_required": true
+        },
+        {
+          "formula_id": "work-answer",
+          "formula": "x = 4",
+          "source_id": "src-work-1",
+          "narration_required": true,
+          "visual_required": true
+        }
+      ],
+      "math_checks": [
+        {
+          "check_id": "work-solve",
+          "kind": "linear_equation",
+          "equation": "x/2 + 1 = 3",
+          "expected": "4"
+        }
+      ],
+      "worked_examples": [
+        {
+          "example_id": "work-steps",
+          "steps": [
+            {
+              "step_id": "s1",
+              "equation": "x/2 + 1 = 3",
+              "result": "x/2 = 2"
+            },
+            {
+              "step_id": "s2",
+              "equation": "x/2 = 2",
+              "result": "x = 4"
+            }
+          ],
+          "final_answer": "x = 4"
+        }
+      ],
+      "expected_diagrams": [
+        {
+          "diagram_id": "worked-steps",
+          "kind": "equation_steps",
+          "required_labels": [
+            "x/2 + 1 = 3",
+            "x/2 = 2",
+            "x = 4"
+          ]
+        }
+      ],
+      "expected_scene_progression": [
+        "Subtract one from both sides.",
+        "Multiply both sides by two.",
+        "Check x equals four."
+      ],
+      "expected_source_ids": [
+        "src-work-1"
+      ],
+      "acceptable_generated_additions": [
+        "A balance-scale or inverse-operation diagram."
+      ],
+      "known_failure_cases": [
+        "Multiplying before subtracting",
+        "Only multiplying the left side",
+        "Claiming x = 8"
+      ],
+      "forbidden_claims": [
+        {
+          "claim_id": "work-bad-answer",
+          "keywords": [
+            "x = 8",
+            "x=8"
+          ]
+        }
+      ],
+      "media": {
+        "lesson_title": "Equation with a Fractional Coefficient",
+        "description": "Solve x/2 + 1 = 3 with a checked worked example.",
+        "objectives": [
+          "Solve an equation with a fractional coefficient.",
+          "Verify the solution by substitution."
+        ],
+        "prerequisites": [
+          "Two-step equations"
+        ],
+        "scenes": [
+          {
+            "scene_id": "scene-001",
+            "title": "Undo the Addition",
+            "learning_objective": "Subtract one from both sides.",
+            "section_title": "Fractional coefficients",
+            "source_ids": [
+              "src-work-1"
+            ],
+            "covered_objectives": [
+              "Solve an equation with a fractional coefficient."
+            ],
+            "narration": "This equation has a fractional coefficient. Start with x divided by two plus one equals three. Use inverse operations: subtract one from both sides. x divided by two equals two.",
+            "target_duration_seconds": 14.0,
+            "text_elements": [
+              {
+                "text": "x/2 + 1 = 3",
+                "kind": "equation"
+              },
+              {
+                "text": "x/2 = 2",
+                "kind": "equation"
+              }
+            ],
+            "drawing_actions": [
+              {
+                "action_type": "write_equation",
+                "text": "x/2 + 1 = 3",
+                "order": 1
+              },
+              {
+                "action_type": "write_equation",
+                "text": "x/2 = 2",
+                "order": 2
+              }
+            ]
+          },
+          {
+            "scene_id": "scene-002",
+            "title": "Multiply and Check",
+            "learning_objective": "Multiply by two and verify.",
+            "section_title": "Fractional coefficients",
+            "source_ids": [
+              "src-work-1"
+            ],
+            "covered_objectives": [
+              "Verify the solution by substitution."
+            ],
+            "narration": "Multiply both sides by two. x equals four. Check by substitution: four divided by two plus one equals three. So the solution is four.",
+            "target_duration_seconds": 8.0,
+            "text_elements": [
+              {
+                "text": "x = 4",
+                "kind": "equation"
+              },
+              {
+                "text": "4/2 + 1 = 3",
+                "kind": "equation"
+              }
+            ],
+            "drawing_actions": [
+              {
+                "action_type": "write_equation",
+                "text": "x = 4",
+                "order": 1
+              },
+              {
+                "action_type": "write_equation",
+                "text": "4/2 + 1 = 3",
+                "order": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "multi-concept-fraction-decimal-percent",
+      "subject": "mathematics",
+      "difficulty": "beginner",
+      "title": "Connecting fractions, decimals, and percentages",
+      "source": {
+        "kind": "text",
+        "document_id": "bench-multi",
+        "text": "Equivalent representations of the same number can use fractions, decimals, and percentages. One half equals zero point five, written 0.5. Zero point five equals fifty percent, written 50%. To convert a fraction to a decimal, divide the numerator by the denominator. To convert a decimal to a percentage, multiply by one hundred and add the percent sign.",
+        "excerpts": [
+          {
+            "source_id": "src-multi-1",
+            "page_number": 1,
+            "section_title": "Equivalent representations",
+            "text": "Equivalent representations of the same number can use fractions, decimals, and percentages. One half equals zero point five, written 0.5. Zero point five equals fifty percent, written 50%. To convert a fraction to a decimal, divide the numerator by the denominator. To convert a decimal to a percentage, multiply by one hundred and add the percent sign."
+          }
+        ]
+      },
+      "expected_objectives": [
+        "Convert a simple fraction to a decimal.",
+        "Convert a decimal to a percentage.",
+        "Recognize equivalent representations of one half."
+      ],
+      "essential_concepts": [
+        "equivalent representations",
+        "decimal",
+        "percentage"
+      ],
+      "required_facts": [
+        {
+          "fact_id": "multi-half",
+          "text": "One half equals zero point five.",
+          "source_id": "src-multi-1",
+          "keywords": [
+            "one half|1/2",
+            "0.5|zero point five"
+          ]
+        },
+        {
+          "fact_id": "multi-percent",
+          "text": "Zero point five equals fifty percent.",
+          "source_id": "src-multi-1",
+          "keywords": [
+            "0.5|zero point five",
+            "50%|fifty percent"
+          ]
+        },
+        {
+          "fact_id": "multi-convert",
+          "text": "Divide numerator by denominator to get a decimal.",
+          "source_id": "src-multi-1",
+          "keywords": [
+            "divide",
+            "numerator",
+            "denominator"
+          ]
+        }
+      ],
+      "required_formulas": [
+        {
+          "formula_id": "multi-half",
+          "formula": "1/2 = 0.5",
+          "source_id": "src-multi-1",
+          "narration_required": true,
+          "visual_required": true
+        },
+        {
+          "formula_id": "multi-percent",
+          "formula": "0.5 = 50%",
+          "source_id": "src-multi-1",
+          "narration_required": true,
+          "visual_required": true
+        }
+      ],
+      "math_checks": [
+        {
+          "check_id": "multi-fraction",
+          "kind": "fraction_arithmetic",
+          "expression": "1/2",
+          "expected": "0.5"
+        },
+        {
+          "check_id": "multi-percent",
+          "kind": "percentage",
+          "value": 50,
+          "whole": 1,
+          "expected": "0.5"
+        }
+      ],
+      "worked_examples": [
+        {
+          "example_id": "multi-worked",
+          "steps": [
+            {
+              "step_id": "s1",
+              "expression": "1/2",
+              "result": "0.5"
+            },
+            {
+              "step_id": "s2",
+              "expression": "0.5 * 100",
+              "result": "50"
+            }
+          ],
+          "final_answer": "50%"
+        }
+      ],
+      "expected_diagrams": [
+        {
+          "diagram_id": "equivalence-table",
+          "kind": "table",
+          "required_labels": [
+            "1/2",
+            "0.5",
+            "50%"
+          ]
+        }
+      ],
+      "expected_scene_progression": [
+        "Convert one half to a decimal.",
+        "Convert the decimal to a percentage.",
+        "Connect all three representations."
+      ],
+      "expected_source_ids": [
+        "src-multi-1"
+      ],
+      "acceptable_generated_additions": [
+        "A number line or bar model showing one half."
+      ],
+      "known_failure_cases": [
+        "Claiming one half equals five percent",
+        "Multiplying by ten instead of one hundred",
+        "Treating 0.5 and 50% as unrelated"
+      ],
+      "forbidden_claims": [
+        {
+          "claim_id": "multi-bad-percent",
+          "keywords": [
+            "1/2 = 5%",
+            "0.5 = 5%"
+          ]
+        }
+      ],
+      "media": {
+        "lesson_title": "Fractions, Decimals, and Percentages",
+        "description": "Connect 1/2, 0.5, and 50%.",
+        "objectives": [
+          "Convert a simple fraction to a decimal.",
+          "Convert a decimal to a percentage.",
+          "Recognize equivalent representations of one half."
+        ],
+        "prerequisites": [
+          "Division"
+        ],
+        "scenes": [
+          {
+            "scene_id": "scene-001",
+            "title": "Fraction to Decimal",
+            "learning_objective": "Convert one half to a decimal.",
+            "section_title": "Equivalent representations",
+            "source_ids": [
+              "src-multi-1"
+            ],
+            "covered_objectives": [
+              "Convert a simple fraction to a decimal."
+            ],
+            "narration": "Equivalent representations of the same number include fractions and decimals. One half equals zero point five, written zero point five. To convert a fraction to a decimal, divide the numerator by the denominator.",
+            "target_duration_seconds": 14.0,
+            "text_elements": [
+              {
+                "text": "1/2 = 0.5",
+                "kind": "equation"
+              }
+            ],
+            "drawing_actions": [
+              {
+                "action_type": "write_equation",
+                "text": "1/2 = 0.5",
+                "order": 1
+              }
+            ]
+          },
+          {
+            "scene_id": "scene-002",
+            "title": "Decimal to Percentage",
+            "learning_objective": "Convert a decimal to a percentage.",
+            "section_title": "Equivalent representations",
+            "source_ids": [
+              "src-multi-1"
+            ],
+            "covered_objectives": [
+              "Convert a decimal to a percentage.",
+              "Recognize equivalent representations of one half."
+            ],
+            "narration": "Zero point five equals fifty percent, written fifty percent. Multiply a decimal by one hundred and add the percent sign. So one half, zero point five, and fifty percent are equivalent.",
+            "target_duration_seconds": 14.0,
+            "text_elements": [
+              {
+                "text": "0.5 = 50%",
+                "kind": "equation"
+              }
+            ],
+            "drawing_actions": [
+              {
+                "action_type": "write_equation",
+                "text": "0.5 = 50%",
+                "order": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "pdf-mini-lesson",
+      "subject": "mathematics",
+      "difficulty": "beginner",
+      "title": "Real PDF source: fractions from mini_lesson.pdf",
+      "source": {
+        "kind": "pdf",
+        "document_id": "mini_lesson",
+        "pdf_path": "examples/mini_lesson.pdf",
+        "text": "Selected pages from mini_lesson.pdf.",
+        "excerpts": [
+          {
+            "source_id": "src-p1",
+            "page_number": 1,
+            "section_title": "What Is a Fraction?",
+            "text": "A fraction represents a part of a whole. The numerator is the top number. The denominator is the bottom number."
+          },
+          {
+            "source_id": "src-p2",
+            "page_number": 2,
+            "section_title": "Adding Fractions",
+            "text": "To add fractions with the same denominator, add the numerators. Keep the denominator unchanged. One fifth plus two fifths equals three fifths."
+          }
+        ]
+      },
+      "expected_objectives": [
+        "Define numerator and denominator.",
+        "Add fractions with a common denominator."
+      ],
+      "essential_concepts": [
+        "numerator",
+        "denominator",
+        "like denominators"
+      ],
+      "required_facts": [
+        {
+          "fact_id": "pdf-numerator",
+          "text": "The numerator is the top number.",
+          "source_id": "src-p1",
+          "keywords": [
+            "numerator",
+            "top"
+          ]
+        },
+        {
+          "fact_id": "pdf-add",
+          "text": "Add numerators and keep the denominator.",
+          "source_id": "src-p2",
+          "keywords": [
+            "add",
+            "numerators",
+            "denominator"
+          ]
+        }
+      ],
+      "required_formulas": [
+        {
+          "formula_id": "pdf-fifths",
+          "formula": "1/5 + 2/5 = 3/5",
+          "source_id": "src-p2",
+          "narration_required": true,
+          "visual_required": true
+        }
+      ],
+      "math_checks": [
+        {
+          "check_id": "pdf-sum",
+          "kind": "fraction_arithmetic",
+          "expression": "1/5 + 2/5",
+          "expected": "3/5"
+        }
+      ],
+      "worked_examples": [],
+      "expected_diagrams": [
+        {
+          "diagram_id": "pdf-fraction-bar",
+          "kind": "fraction_bar",
+          "required_labels": [
+            "1/5",
+            "2/5",
+            "3/5"
+          ]
+        }
+      ],
+      "expected_scene_progression": [
+        "Define numerator and denominator.",
+        "Add one fifth and two fifths."
+      ],
+      "expected_source_ids": [
+        "src-p1",
+        "src-p2"
+      ],
+      "acceptable_generated_additions": [
+        "A simple bar model."
+      ],
+      "known_failure_cases": [
+        "Changing the denominator while adding",
+        "Using page 3 which has no text"
+      ],
+      "forbidden_claims": [
+        {
+          "claim_id": "pdf-bad-add",
+          "keywords": [
+            "add the denominators"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "ocr-mixed",
+      "subject": "mathematics",
+      "difficulty": "beginner",
+      "title": "OCR-dependent mixed source",
+      "source": {
+        "kind": "mixed",
+        "document_id": "bench-ocr",
+        "text": "A scanned page states that three fourths equals zero point seven five.",
+        "excerpts": [
+          {
+            "source_id": "src-ocr-1",
+            "page_number": 1,
+            "section_title": "Scanned fractions",
+            "text": "Three fourths equals zero point seven five."
+          }
+        ]
+      },
+      "expected_objectives": [
+        "Convert three fourths to a decimal."
+      ],
+      "essential_concepts": [
+        "three fourths",
+        "decimal"
+      ],
+      "required_facts": [
+        {
+          "fact_id": "ocr-fact",
+          "text": "Three fourths equals zero point seven five.",
+          "source_id": "src-ocr-1",
+          "keywords": [
+            "three fourths",
+            "0.75"
+          ]
+        }
+      ],
+      "required_formulas": [
+        {
+          "formula_id": "ocr-formula",
+          "formula": "3/4 = 0.75",
+          "source_id": "src-ocr-1",
+          "narration_required": true,
+          "visual_required": true
+        }
+      ],
+      "math_checks": [
+        {
+          "check_id": "ocr-value",
+          "kind": "fraction_arithmetic",
+          "expression": "3/4",
+          "expected": "0.75"
+        }
+      ],
+      "worked_examples": [],
+      "expected_diagrams": [
+        {
+          "diagram_id": "ocr-bar",
+          "kind": "fraction_bar",
+          "required_labels": [
+            "3/4",
+            "0.75"
+          ]
+        }
+      ],
+      "expected_scene_progression": [
+        "Read the OCR-derived source.",
+        "Convert three fourths to a decimal."
+      ],
+      "expected_source_ids": [
+        "src-ocr-1"
+      ],
+      "acceptable_generated_additions": [],
+      "known_failure_cases": [
+        "OCR unavailable",
+        "OCR text misread"
+      ],
+      "forbidden_claims": [],
+      "notes": "Requires local OCR for a scanned source PDF; not run as a media benchmark when OCR is unavailable."
+    },
+    {
+      "case_id": "cached-demo-fractions",
+      "subject": "mathematics",
+      "difficulty": "beginner",
+      "title": "Cached demo artifacts: fractions",
+      "source": {
+        "kind": "text",
+        "document_id": "demo-fractions",
+        "text": "A fraction represents a part of a whole. The numerator is the top number. The denominator is the bottom number and shows how many equal parts the whole is divided into. To add fractions with the same denominator, add the numerators and keep the denominator unchanged. One fifth plus two fifths equals three fifths.",
+        "excerpts": [
+          {
+            "source_id": "src-frac-1",
+            "page_number": 1,
+            "section_title": "What Is a Fraction?",
+            "text": "A fraction represents a part of a whole. The top number is the numerator. The bottom number is the denominator and shows how many equal parts the whole is divided into."
+          },
+          {
+            "source_id": "src-frac-2",
+            "page_number": 2,
+            "section_title": "Adding Like Fractions",
+            "text": "To add fractions with the same denominator, add the numerators and keep the denominator unchanged. One fifth plus two fifths equals three fifths."
+          }
+        ]
+      },
+      "expected_objectives": [
+        "Identify the numerator and denominator.",
+        "Add fractions with a common denominator."
+      ],
+      "essential_concepts": [
+        "numerator",
+        "denominator",
+        "fraction",
+        "denominator"
+      ],
+      "required_facts": [
+        {
+          "fact_id": "demo-num",
+          "text": "The numerator is the top number.",
+          "source_id": "src-frac-1",
+          "keywords": [
+            "numerator",
+            "top"
+          ]
+        },
+        {
+          "fact_id": "demo-add",
+          "text": "Add numerators and keep the denominator.",
+          "source_id": "src-frac-2",
+          "keywords": [
+            "add",
+            "numerator",
+            "denominator"
+          ]
+        }
+      ],
+      "required_formulas": [
+        {
+          "formula_id": "demo-fifths",
+          "formula": "1/5 + 2/5 = 3/5",
+          "source_id": "src-frac-2",
+          "narration_required": true,
+          "visual_required": true
+        }
+      ],
+      "math_checks": [
+        {
+          "check_id": "demo-sum",
+          "kind": "fraction_arithmetic",
+          "expression": "1/5 + 2/5",
+          "expected": "3/5"
+        }
+      ],
+      "worked_examples": [],
+      "expected_diagrams": [
+        {
+          "diagram_id": "demo-fraction-bar",
+          "kind": "fraction_bar",
+          "required_labels": [
+            "1/2",
+            "1/5",
+            "2/5",
+            "3/5"
+          ]
+        }
+      ],
+      "expected_scene_progression": [
+        "Define numerator and denominator.",
+        "Add one fifth and two fifths."
+      ],
+      "expected_source_ids": [
+        "src-frac-1",
+        "src-frac-2"
+      ],
+      "acceptable_generated_additions": [
+        "Pizza analogy."
+      ],
+      "known_failure_cases": [
+        "Lesson plan has no declared learning objectives",
+        "Visual 1/2 is not a fraction-bar model"
+      ],
+      "forbidden_claims": [
+        {
+          "claim_id": "demo-bad-add",
+          "keywords": [
+            "add the denominators"
+          ]
+        }
+      ],
+      "default_workflow": "examples/demo_lesson",
+      "notes": "Cached authored demo artifacts. Expected to expose the missing objective declarations and visual mismatch without rerunning an LLM."
+    }
+  ]
+}

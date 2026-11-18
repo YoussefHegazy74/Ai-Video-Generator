@@ -133,3 +133,14 @@ Document ingestion, personalization, lesson planning, and a live LLM provider
 adapter are not implemented. There is no human review UI, model-based lesson
 planning, or task queue. The full CLI starts from a `LessonPlan` plus validated
 per-scene planning artifacts; the runtime CLI starts from a `SceneSet` JSON file.
+
+
+## Educational quality additions
+
+The planner schema now supports `covered_objectives` on each scene, copied
+exactly from the lesson objectives. The planner warns when an objective is not
+explicitly covered. Prompt versions `1.1.0` (planner), `1.2.0` (script),
+`1.5.0` (whiteboard), and `1.1.0` (visual) require definition-before-use,
+step-by-step reasoning, symbol explanation, educational visual purpose, and
+formula consistency. The benchmark evaluator separately checks these artifacts
+against curated source-grounded expectations.

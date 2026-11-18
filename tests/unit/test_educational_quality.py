@@ -48,3 +48,12 @@ def test_no_artifacts_is_an_explicit_warning():
     assert coverage == {}
     assert checks[0].status == "warning"
     assert "lesson plan is unavailable" in checks[0].message
+
+
+def test_pdf_quality_report_integrates_education_dimensions_and_gate():
+    from ai_video_generator.video.quality_report import evaluate_pdf_workflow
+
+    report = evaluate_pdf_workflow(workflow_dir=DEMO)
+    assert "education" in report.coverage
+    assert "quality_gate" in report.coverage
+    assert report.coverage["quality_gate"] in {"blocked", "review_required", "passed"}

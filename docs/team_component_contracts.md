@@ -174,6 +174,7 @@ SceneBrief(
     topics: tuple[str, ...],
     target_duration_seconds: float,
     source_excerpts: tuple[SourceExcerpt, ...],
+    covered_objectives: tuple[str, ...] = (),
 )
 
 LessonPlan(

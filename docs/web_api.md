@@ -44,7 +44,7 @@ with RTL support. Switching language does not clear the session or active form.
 | POST | `/api/jobs` | create a PDF generation job |
 | POST | `/api/demo-jobs` | create a cached real-engine demo job |
 | GET | `/api/jobs/{id}` | status, scenes, quality summary, media URL |
-| GET | `/api/jobs/{id}/quality` | quality report JSON |
+| GET | `/api/jobs/{id}/quality` | quality report JSON, including educational dimensions and publication gate |
 | GET | `/api/jobs/{id}/log` | tail of the CLI log |
 | GET | `/api/jobs/{id}/video` | safe final MP4 response |
 | GET | `/api/jobs/{id}/figures` | owner-scoped figure review records |

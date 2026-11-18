@@ -546,7 +546,6 @@ def _figure_quality_checks(
                     "figure_sha256"
                 ):
                     integrity_errors.append(f"{figure_id}: asset hash mismatch")
-        manifest_path = job_dir / "scenes" / str(scene.get("scene_id"))
         # Renderer manifests are recorded through the scene media metadata, and
         # validator checks already inspect them. Here we verify the scene
         # contract's layout/caption metadata remains coherent.
@@ -1239,7 +1238,43 @@ def evaluate_pdf_workflow(
                     )
                 )
 
+    # Educational dimensions are part of the persisted quality report, not a
+    # separate opt-in score. Figure checks are already emitted above; add the
+    # education.* dimensions and keep their coverage separate.
+    try:
+        from .educational_quality import evaluate_educational_quality
+
+        education_checks, education_coverage = evaluate_educational_quality(
+            workflow_dir=root, job_dir=job_dir
+        )
+        checks.extend(
+            check
+            for check in education_checks
+            if check.name.startswith("education.")
+        )
+        coverage["education"] = education_coverage
+    except Exception as exc:  # pragma: no cover - defensive report path
+        checks.append(
+            _pdf_check(
+                "education.evaluator",
+                "warning",
+                f"educational evaluator failed: {type(exc).__name__}: {exc}",
+            )
+        )
+
     failing = [check for check in checks if check.status == "fail"]
+    blocking_education = [
+        check
+        for check in checks
+        if check.name.startswith("education.") and check.status == "fail"
+    ]
+    coverage["quality_gate"] = (
+        "blocked"
+        if failing
+        else "review_required"
+        if blocking_education or any(check.status == "warning" for check in checks)
+        else "passed"
+    )
     status = (
         "failed"
         if failing

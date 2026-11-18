@@ -151,6 +151,23 @@ window; referenced uploads are kept.
 Downloads/extracts Tesseract and English/Arabic language data under `.tools/ocr`
 without sudo. See `docs/ocr_setup.md`.
 
+## `run_educational_benchmark.py`
+
+Runs the versioned educational benchmark. `render` compiles authored case media
+into the real runtime pipeline, renders with local TTS, validates, assembles,
+and inspects final MP4 frames. `evaluate` inspects supplied workflow/job
+artifacts. `cached` evaluates authored cached artifacts. JSON and Markdown
+reports are written under the run directory.
+
+```bash
+python scripts/run_educational_benchmark.py --list
+python scripts/run_educational_benchmark.py --mode render --json
+python scripts/run_educational_benchmark.py --mode evaluate \
+  --case fractions-core --workflow-dir artifacts/pdf_runs/<run> --job-dir artifacts/jobs/<job>
+python scripts/run_educational_benchmark.py --mode cached \
+  --case cached-demo-fractions --no-video
+```
+
 ## `evaluate_education.py`
 
 Reports separate educational dimensions (objectives, progression, grounding,

@@ -69,6 +69,7 @@ silently replaced, and OCR-derived pages are marked explicitly.
 | Deterministic whiteboard renderer | Implemented: geometry, labels, highlights, Pillow frames, local TTS, FFmpeg mux | `integrations/deterministic_whiteboard_provider.py` |
 | Gemini Omni adapter (optional) | Contract-tested only; no live call; paid; no duration control | `integrations/gemini_omni_provider.py` |
 | Scene validation | Implemented: streams, codecs, duration, audio, black/blank frames, exact-text manifest, source-figure provenance/layout/caption checks, semantic diagram checks | `video/audio_video_validation.py`, `whiteboard/diagram_validation.py` |
+| Educational benchmark | Implemented: 12 grounded cases, deterministic math/claim/objective/consistency checks, final-MP4 evaluation, JSON/Markdown reports, quality gates | `education/`, `benchmarks/educational/v1/`, `scripts/run_educational_benchmark.py` |
 | Final assembly | Implemented: normalization, title cards, overlays, cuts/fades, FFprobe verification | `video/assembly.py` |
 | Storage | Implemented: atomic local storage, artifact registry, locks, job temp dirs | `storage/`, `services/storage_service.py` |
 | Configuration | Implemented: YAML + `AIVG_*` overrides, typed settings | `core/settings.py`, `config/` |
@@ -191,6 +192,33 @@ full-width, side-by-side with generated whiteboard explanation, or with a
 reviewed highlight region. See
 `docs/multi_user_and_source_figure_rendering_report.md` for the architecture,
 validation checks, quality dimensions, and migration details.
+
+## Educational benchmark
+
+The benchmark evaluates the whole chain, not just whether an MP4 exists:
+
+```bash
+# List the curated core suite
+python scripts/run_educational_benchmark.py --list
+
+# Render authored offline cases with real local TTS, validation, assembly, and
+# final-MP4 frame inspection
+python scripts/run_educational_benchmark.py --mode render --json
+
+# Evaluate existing PDF-workflow and media-job artifacts
+python scripts/run_educational_benchmark.py \
+  --mode evaluate --case fractions-core \
+  --workflow-dir artifacts/pdf_runs/<run> \
+  --job-dir artifacts/jobs/<job>
+```
+
+The benchmark reports separate dimensions for subject accuracy, source fidelity,
+objective coverage, explanation quality, visual pedagogy, narration quality,
+agent consistency, and video integrity. It blocks critical factual/forbidden
+claims and corrupt or missing required video; warnings and `needs_review` remain
+visible rather than being averaged away. See
+[`docs/educational_intelligence_benchmark_report.md`](docs/educational_intelligence_benchmark_report.md)
+and [`benchmarks/educational/v1/README.md`](benchmarks/educational/v1/README.md).
 
 ## Configuration
 
@@ -493,6 +521,7 @@ data/                   Reserved runtime data directories
 - `docs/web_api.md` - web studio startup, auth modes, API contract, ownership, and security model.
 - `docs/deployment.md` - local/LAN deployment guard, accounts/proxy/token modes, and security limits.
 - `docs/multi_user_and_source_figure_rendering_report.md` - accounts, sessions, CSRF, ownership migration, source-figure review/rendering, validation, quality, tests, and limitations.
+- `docs/educational_intelligence_benchmark_report.md` - educational benchmark framework, dataset, deterministic validators, agent changes, MP4 inspection, scoring gates, offline results, and limitations.
 - `docs/backup_restore.md` - hash-verified backup, restore, and recovery.
 - `docs/production_readiness_milestone_report.md` - durable worker, assembly
   checkpoints, OCR, figure mapping, localization, security, backup, and acceptance.
