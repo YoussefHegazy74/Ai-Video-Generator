@@ -1,0 +1,83 @@
+{
+  "schema_version": "1.0",
+  "dataset_id": "real-world-education-v1",
+  "license": "CC0-1.0 for project-authored text; examples/mini_lesson.pdf is a repository-authored fixture",
+  "sources": [
+    {
+      "source_id": "source-fractions-mini",
+      "subject": "mathematics",
+      "level": "beginner",
+      "filename": "examples/mini_lesson.pdf",
+      "page_range": "1-2",
+      "extractable_text": true,
+      "ocr_required": false,
+      "expected_objectives": [
+        "Identify the numerator and denominator of a fraction.",
+        "Add fractions with a common denominator."
+      ],
+      "essential_facts": [
+        "A fraction represents a part of a whole.",
+        "The numerator is the top number.",
+        "The denominator is the bottom number.",
+        "Adding like fractions keeps the denominator unchanged.",
+        "1/5 + 2/5 = 3/5"
+      ],
+      "must_not_claim": [
+        "Add the denominators",
+        "1/5 + 2/5 = 3/10"
+      ],
+      "permission": "Repository-authored integration fixture; redistribution permitted with the repository."
+    },
+    {
+      "source_id": "source-geometry-area",
+      "subject": "geometry",
+      "level": "beginner",
+      "filename": "benchmarks/real_world/v1/sources/geometry_area.pdf",
+      "page_range": "1",
+      "extractable_text": true,
+      "ocr_required": false,
+      "expected_objectives": [
+        "Compute the area of a rectangle.",
+        "Compute the area of a triangle.",
+        "Distinguish area from perimeter."
+      ],
+      "essential_facts": [
+        "Rectangle area is length times width.",
+        "A 6 by 4 rectangle has area 24 square units.",
+        "Triangle area is one half times base times height.",
+        "A triangle with base 6 and height 4 has area 12 square units.",
+        "Area is measured in square units."
+      ],
+      "must_not_claim": [
+        "A 6 by 4 rectangle has area 20",
+        "Triangle area is base times height without one half"
+      ],
+      "permission": "Project-authored CC0-1.0; source text in adjacent .txt."
+    },
+    {
+      "source_id": "source-coordinate-distance",
+      "subject": "mathematics",
+      "level": "intermediate",
+      "filename": "benchmarks/real_world/v1/sources/coordinate_distance.pdf",
+      "page_range": "1",
+      "extractable_text": true,
+      "ocr_required": false,
+      "expected_objectives": [
+        "Identify x and y coordinates in an ordered pair.",
+        "Compute the distance from (0,0) to (3,4)."
+      ],
+      "essential_facts": [
+        "An ordered pair names a point by x and y coordinates.",
+        "The point (3,4) is 3 right and 4 up from the origin.",
+        "3 squared plus 4 squared equals 25.",
+        "The square root of 25 is 5.",
+        "The distance is 5 units."
+      ],
+      "must_not_claim": [
+        "The distance is 4 units",
+        "Add the coordinates directly to find distance"
+      ],
+      "permission": "Project-authored CC0-1.0; source text in adjacent .txt."
+    }
+  ]
+}

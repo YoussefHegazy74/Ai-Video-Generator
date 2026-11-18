@@ -1,0 +1,7 @@
+Distance on the Coordinate Plane
+
+An ordered pair names a point by an x-coordinate and a y-coordinate. The origin is (0,0).
+
+The point (3,4) is 3 units right and 4 units up from the origin. The distance between (0,0) and (3,4) is 5 units.
+
+To check the distance, compute 3 squared plus 4 squared. This equals 9 + 16 = 25. The square root of 25 is 5.

@@ -200,6 +200,11 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
         help="Immutable owner identifier persisted in job manifests",
     )
     parser.add_argument(
+        "--usage-json",
+        default=None,
+        help="Write provider token-usage records to this JSON file",
+    )
+    parser.add_argument(
         "--figure-decisions",
         default=None,
         help="Reviewed source-figure decisions JSON",
@@ -315,7 +320,31 @@ def main(argv: list[str] | None = None) -> int:
             reuse_planning=args.reuse_planning,
             job_id=job_id,
         )
+        usage_history = []
+        if not args.dry_run and not args.reuse_planning:
+            try:
+                client = workflow._get_llm_client()
+                usage_history = list(getattr(client, "usage_history", []))
+            except Exception:
+                usage_history = []
+        if args.usage_json:
+            usage_path = Path(args.usage_json).expanduser().resolve()
+            usage_path.parent.mkdir(parents=True, exist_ok=True)
+            usage_path.write_text(
+                json.dumps(
+                    {
+                        "provider": settings.llm.provider,
+                        "model": settings.llm.selected_model,
+                        "requests": usage_history,
+                    },
+                    indent=2,
+                    ensure_ascii=False,
+                )
+                + "\n",
+                encoding="utf-8",
+            )
         payload = result.to_dict()
+        payload["llm_usage"] = usage_history
         payload.update(
             {
                 "provider": settings.llm.provider,

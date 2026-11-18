@@ -151,6 +151,12 @@ window; referenced uploads are kept.
 Downloads/extracts Tesseract and English/Arabic language data under `.tools/ocr`
 without sudo. See `docs/ocr_setup.md`.
 
+## Provider usage capture
+
+`run_pdf_to_video.py --usage-json <path>` writes per-request provider token usage
+when the adapter exposes it. Groq responses record prompt, completion, and total
+tokens. No estimates are generated when the provider omits usage.
+
 ## `run_educational_benchmark.py`
 
 Runs the versioned educational benchmark. `render` compiles authored case media

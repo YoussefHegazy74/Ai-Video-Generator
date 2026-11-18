@@ -64,6 +64,7 @@ class LLMResponse:
     content: str
     model: str | None = None
     provider: str | None = None
+    usage: Mapping[str, Any] | None = None
 
     def __post_init__(self) -> None:
         require_text(self.content, "llm_response.content", max_length=500_000)
@@ -71,6 +72,8 @@ class LLMResponse:
             require_text(self.model, "llm_response.model", max_length=200)
         if self.provider is not None:
             require_text(self.provider, "llm_response.provider", max_length=200)
+        if self.usage is not None:
+            ensure_mapping(self.usage, "llm_response.usage")
 
 
 @runtime_checkable

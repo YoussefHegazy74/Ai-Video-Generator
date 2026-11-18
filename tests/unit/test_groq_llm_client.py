@@ -591,3 +591,23 @@ def test_daily_quota_exhaustion_is_not_retried():
     assert len(sdk.chat.completions.calls) == 1
     assert sleeps == []
     assert "error_category=quota_exhausted" in excinfo.value.details
+
+
+def test_groq_captures_token_usage_when_provider_exposes_it():
+    response = FakeResponse(json.dumps({"answer": "ok"}))
+    response.usage = SimpleNamespace(
+        prompt_tokens=120,
+        completion_tokens=30,
+        total_tokens=150,
+    )
+    client, _sdk = _client(response)
+
+    result = client.generate(_request())
+
+    assert result.usage == {
+        "prompt_tokens": 120,
+        "completion_tokens": 30,
+        "total_tokens": 150,
+    }
+    assert client.usage_history[0]["usage"]["total_tokens"] == 150
+    assert client.usage_history[0]["agent"] == "test_agent"

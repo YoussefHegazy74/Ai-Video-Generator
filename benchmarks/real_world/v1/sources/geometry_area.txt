@@ -1,0 +1,7 @@
+Area of Rectangles and Triangles
+
+The area of a rectangle is length times width. A rectangle that is 6 units long and 4 units wide has an area of 24 square units.
+
+The area of a triangle is one half times base times height. A triangle with base 6 units and height 4 units has an area of 12 square units.
+
+Area is measured in square units. Perimeter is a different measurement and is not the same as area.

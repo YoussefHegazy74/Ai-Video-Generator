@@ -220,6 +220,19 @@ visible rather than being averaged away. See
 [`docs/educational_intelligence_benchmark_report.md`](docs/educational_intelligence_benchmark_report.md)
 and [`benchmarks/educational/v1/README.md`](benchmarks/educational/v1/README.md).
 
+## Real-world validation and live-provider status
+
+A small Groq live validation was executed with `openai/gpt-oss-120b`. Two real
+PDF lesson plans were produced; scene planning stopped on whiteboard semantic
+validation in one case and on Groq's 8,000-token/minute limit in the other. No
+live MP4 was produced. Live calls were stopped immediately on rate limiting.
+
+Three offline authored-plan cases rendered successfully with local TTS and were
+verified through the existing MP4/frame evaluators. The human-review package is
+at `artifacts/real_world_validation/review_package/` and is explicitly awaiting
+review. See
+[`docs/real_world_educational_validation_report.md`](docs/real_world_educational_validation_report.md).
+
 ## Configuration
 
 Precedence, lowest to highest:
@@ -522,6 +535,7 @@ data/                   Reserved runtime data directories
 - `docs/deployment.md` - local/LAN deployment guard, accounts/proxy/token modes, and security limits.
 - `docs/multi_user_and_source_figure_rendering_report.md` - accounts, sessions, CSRF, ownership migration, source-figure review/rendering, validation, quality, tests, and limitations.
 - `docs/educational_intelligence_benchmark_report.md` - educational benchmark framework, dataset, deterministic validators, agent changes, MP4 inspection, scoring gates, offline results, and limitations.
+- `docs/real_world_educational_validation_report.md` - Groq live execution status, source dataset, partial live results, offline comparison, OCR status, human-review package, release gates, and pilot-study design.
 - `docs/backup_restore.md` - hash-verified backup, restore, and recovery.
 - `docs/production_readiness_milestone_report.md` - durable worker, assembly
   checkpoints, OCR, figure mapping, localization, security, backup, and acceptance.

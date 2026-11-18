@@ -322,6 +322,19 @@ def describe_request(request: LLMRequest, *, model: str) -> dict[str, Any]:
     }
 
 
+def _usage_dict(value: Any) -> dict[str, Any] | None:
+    if value is None:
+        return None
+    if isinstance(value, Mapping):
+        return {str(key): item for key, item in value.items()}
+    result: dict[str, Any] = {}
+    for name in ("prompt_tokens", "completion_tokens", "total_tokens"):
+        item = getattr(value, name, None)
+        if item is not None:
+            result[name] = item
+    return result or None
+
+
 class GroqLLMClient:
     """Structured-output ``LLMClient`` backed by Groq Chat Completions.
 
@@ -385,6 +398,7 @@ class GroqLLMClient:
         self._client_factory = client_factory
         self._sleep = sleep
         self._random = random_source or random.Random()
+        self.usage_history: list[dict[str, Any]] = []
 
     def __repr__(self) -> str:
         return (
@@ -496,10 +510,20 @@ class GroqLLMClient:
                         "structured_output_mode": "json_schema_best_effort",
                     },
                 )
+                usage = _usage_dict(getattr(response, "usage", None))
+                self.usage_history.append(
+                    {
+                        "agent": agent,
+                        "model": str(getattr(response, "model", None) or self.model),
+                        "schema": request.response_schema_name,
+                        "usage": usage,
+                    }
+                )
                 return LLMResponse(
                     content=text,
                     model=str(getattr(response, "model", None) or self.model),
                     provider=self.provider,
+                    usage=usage,
                 )
             except LLMResponseFormatError:
                 if attempt >= self.max_attempts:
