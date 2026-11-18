@@ -53,7 +53,9 @@ from ...whiteboard.drawing_instructions import (
 )
 from ...whiteboard.handwriting_plan import MAX_HANDWRITING_CUES, HandwritingMode
 from ...whiteboard.highlighting import MAX_HIGHLIGHT_CUES, HighlightStyle
-from ...whiteboard.layout_contract import LAYOUT_CONTRACT_VERSION
+from ...whiteboard.layout_contract import (
+    SUPPORTED_LAYOUT_CONTRACT_VERSIONS,
+)
 from ...whiteboard.plan import WHITEBOARD_PLAN_SCHEMA_VERSION
 from ...whiteboard.visual_continuity import (
     MAX_CONTINUITY_IDS,
@@ -189,7 +191,7 @@ WHITEBOARD_PLAN_OUTPUT_SCHEMA: dict[str, Any] = {
             "properties": {
                 "version": {
                     "type": "string",
-                    "enum": [LAYOUT_CONTRACT_VERSION],
+                    "enum": sorted(SUPPORTED_LAYOUT_CONTRACT_VERSIONS),
                 }
             },
         },
@@ -217,6 +219,12 @@ WHITEBOARD_PLAN_OUTPUT_SCHEMA: dict[str, Any] = {
                     "region_id": _ID,
                     "segment_id": _ID,
                     "source_concept": {"type": "string", "maxLength": 300},
+                    "start_object_id": _ID,
+                    "terminal_object_ids": {
+                        "type": "array",
+                        "maxItems": 10,
+                        "items": _ID,
+                    },
                     "objects": {
                         "type": "array",
                         "minItems": 1,
@@ -238,6 +246,16 @@ WHITEBOARD_PLAN_OUTPUT_SCHEMA: dict[str, Any] = {
                                     "minItems": 1,
                                     "maxItems": MAX_OBJECT_ACTIONS,
                                     "items": _ID,
+                                },
+                                "plot_x": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1,
+                                },
+                                "plot_y": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1,
                                 },
                             },
                         },
@@ -296,6 +314,21 @@ WHITEBOARD_PLAN_OUTPUT_SCHEMA: dict[str, Any] = {
                                     "items": _ID,
                                 },
                                 "equal": {"type": "boolean"},
+                                "numerator": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 100,
+                                },
+                                "denominator": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 100,
+                                },
+                                "highlighted_segment_object_ids": {
+                                    "type": "array",
+                                    "maxItems": MAX_PARTITION_BOUNDARIES,
+                                    "items": _ID,
+                                },
                             },
                         },
                     },
@@ -331,6 +364,10 @@ WHITEBOARD_PLAN_OUTPUT_SCHEMA: dict[str, Any] = {
                                     "minimum": 0,
                                     "maximum": 100,
                                 },
+                                "purpose": {
+                                    "type": "string",
+                                    "maxLength": 200,
+                                },
                             },
                         },
                     },
@@ -347,6 +384,24 @@ WHITEBOARD_PLAN_OUTPUT_SCHEMA: dict[str, Any] = {
                                 "style": {
                                     "type": "string",
                                     "enum": [item.value for item in HighlightStyle],
+                                },
+                                "target_role": {
+                                    "type": "string",
+                                    "enum": [
+                                        item.value for item in DiagramObjectRole
+                                    ],
+                                },
+                                "purpose": {
+                                    "type": "string",
+                                    "maxLength": 200,
+                                },
+                                "instructional": {"type": "boolean"},
+                                "allow_construction": {"type": "boolean"},
+                                "allow_redundant_style": {"type": "boolean"},
+                                "priority": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 100,
                                 },
                             },
                         },

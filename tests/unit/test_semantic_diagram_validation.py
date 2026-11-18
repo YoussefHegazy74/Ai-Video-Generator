@@ -224,8 +224,12 @@ def test_four_equal_sectors_pass_semantic_validation(planning_input, script_payl
         planning_input,
         script_payload,
     )
-    diagram_codes = {code for code in _codes(report) if code.startswith("diagram.")}
-    assert not diagram_codes
+    diagram_errors = {
+        issue.code
+        for issue in report.errors
+        if issue.code.startswith("diagram.")
+    }
+    assert not diagram_errors
     assert report.is_valid
 
 
@@ -719,3 +723,268 @@ def test_geometry_false_perpendicular_relationship_is_rejected(
         script_payload,
     )
     assert "diagram.objects_not_perpendicular" in _codes(report)
+
+
+def _quality_layout() -> dict:
+    return {"version": "1.1"}
+
+
+def _fraction_two_fifths_payload(**overrides) -> dict:
+    bar_points = [(0.2, 0.25), (0.8, 0.6)]
+    actions = [
+        _action("bar", "draw_rectangle", order=1, label="whole", points=bar_points),
+        _action("b1", "draw_line", order=2, segment_id="seg-2", points=[(0.32, 0.25), (0.32, 0.6)]),
+        _action("b2", "draw_line", order=3, segment_id="seg-2", points=[(0.44, 0.25), (0.44, 0.6)]),
+        _action("b3", "draw_line", order=4, segment_id="seg-2", points=[(0.56, 0.25), (0.56, 0.6)]),
+        _action("b4", "draw_line", order=5, segment_id="seg-2", points=[(0.68, 0.25), (0.68, 0.6)]),
+        _action("s1", "draw_rectangle", order=6, segment_id="seg-2", points=[(0.2, 0.25), (0.32, 0.6)]),
+        _action("s2", "draw_rectangle", order=7, segment_id="seg-2", points=[(0.32, 0.25), (0.44, 0.6)]),
+        _action("label", "write_text", order=8, segment_id="seg-3", text="2/5"),
+    ]
+    objects = [
+        {"object_id": "bar", "role": "bar", "action_ids": ["bar"]},
+        *[
+            {"object_id": f"b{i}", "role": "partition_boundary", "action_ids": [f"b{i}"]}
+            for i in range(1, 5)
+        ],
+        {"object_id": "s1", "role": "segment", "action_ids": ["s1"]},
+        {"object_id": "s2", "role": "segment", "action_ids": ["s2"]},
+    ]
+    diagram = {
+        "diagram_id": "two-fifths",
+        "diagram_type": "fraction_bar",
+        "purpose": "Show two of five equal parts.",
+        "region_id": "diagram",
+        "segment_id": "seg-1",
+        "objects": objects,
+        "partitions": [
+            {
+                "partition_id": "fifths",
+                "container_object_id": "bar",
+                "expected_count": 5,
+                "boundary_object_ids": ["b1", "b2", "b3", "b4"],
+                "equal": True,
+                "numerator": 2,
+                "denominator": 5,
+                "highlighted_segment_object_ids": ["s1", "s2"],
+            }
+        ],
+        "labels": [
+            {"label_id": "fraction", "text": "2/5", "target_object_id": "bar", "required": True}
+        ],
+        "highlights": [
+            {"highlight_id": "h1", "target_object_id": "s1", "style": "marker"},
+            {"highlight_id": "h2", "target_object_id": "s2", "style": "marker"},
+        ],
+        "invariants": ["equal_partitions"],
+    }
+    highlights = [
+        {"highlight_id": "h1", "target_action_id": "s1", "segment_id": "seg-2", "style": "marker", "order": 1},
+        {"highlight_id": "h2", "target_action_id": "s2", "segment_id": "seg-2", "style": "marker", "order": 2},
+    ]
+    payload = _base_payload(
+        actions,
+        diagrams=[diagram],
+        highlights=highlights,
+        layout_contract=_quality_layout(),
+    )
+    payload.update(overrides)
+    return payload
+
+
+def test_fraction_two_fifths_with_two_highlighted_segments_passes(planning_input, script_payload):
+    report = _report(_fraction_two_fifths_payload(), planning_input, script_payload)
+    assert report.is_valid, [issue.code for issue in report.errors]
+
+
+def test_fraction_wrong_denominator_is_rejected(planning_input, script_payload):
+    payload = _fraction_two_fifths_payload()
+    payload["diagrams"][0]["partitions"][0]["denominator"] = 4
+    report = _report(payload, planning_input, script_payload)
+    assert "diagram.fraction_denominator_mismatch" in _codes(report)
+
+
+def test_fraction_wrong_highlight_count_is_rejected(planning_input, script_payload):
+    payload = _fraction_two_fifths_payload()
+    payload["diagrams"][0]["partitions"][0]["highlighted_segment_object_ids"] = ["s1"]
+    report = _report(payload, planning_input, script_payload)
+    assert "diagram.fraction_highlight_count" in _codes(report)
+
+
+def test_fraction_label_mismatch_is_rejected(planning_input, script_payload):
+    payload = _fraction_two_fifths_payload()
+    payload["diagrams"][0]["partitions"][0]["numerator"] = 1
+    payload["diagrams"][0]["partitions"][0]["highlighted_segment_object_ids"] = ["s1"]
+    report = _report(payload, planning_input, script_payload)
+    assert "diagram.fraction_label_mismatch" in _codes(report)
+
+
+def test_fraction_segment_overlap_is_rejected(planning_input, script_payload):
+    payload = _fraction_two_fifths_payload()
+    payload["drawing"]["actions"][6]["points"] = [
+        {"x": 0.2, "y": 0.25},
+        {"x": 0.32, "y": 0.6},
+    ]
+    report = _report(payload, planning_input, script_payload)
+    assert "diagram.fraction_segment_overlap" in _codes(report)
+
+
+def test_fraction_segment_without_runtime_cue_is_rejected(planning_input, script_payload):
+    payload = _fraction_two_fifths_payload()
+    payload["highlights"]["cues"] = payload["highlights"]["cues"][:1]
+    report = _report(payload, planning_input, script_payload)
+    assert "diagram.fraction_segment_highlight_missing" in _codes(report)
+
+
+def _circle_with_construction_highlight(allow: bool = False, layout_version: str = "1.1") -> dict:
+    diagram = _circle_diagram()
+    diagram["highlights"] = [
+        {
+            "highlight_id": "diameter-highlight",
+            "target_object_id": "horizontal",
+            "style": "box",
+            "target_role": "diameter",
+            "purpose": "show a construction line",
+            "allow_construction": allow,
+        }
+    ]
+    highlights = [
+        {
+            "highlight_id": "hl-diameter",
+            "target_action_id": "line-h",
+            "segment_id": "seg-2",
+            "style": "box",
+            "order": 1,
+        }
+    ]
+    return _base_payload(
+        _circle_actions(),
+        diagrams=[diagram],
+        highlights=highlights,
+        layout_contract={"version": layout_version},
+    )
+
+
+def test_construction_highlight_is_warning_on_legacy_policy(planning_input, script_payload):
+    report = _report(_circle_with_construction_highlight(layout_version="1.0"), planning_input, script_payload)
+    assert report.is_valid
+    assert "diagram.construction_highlight" in _codes(report)
+
+
+def test_construction_highlight_is_blocking_on_quality_policy(planning_input, script_payload):
+    report = _report(_circle_with_construction_highlight(), planning_input, script_payload)
+    assert not report.is_valid
+    assert "diagram.construction_highlight" in _codes(report)
+
+
+def test_construction_highlight_can_be_explicitly_allowed(planning_input, script_payload):
+    report = _report(
+        _circle_with_construction_highlight(allow=True),
+        planning_input,
+        script_payload,
+    )
+    assert report.is_valid, [issue.code for issue in report.errors]
+
+
+def _circle_with_redundant_style(allow: bool = False) -> dict:
+    diagram = _circle_diagram()
+    diagram["highlights"] = [
+        {
+            "highlight_id": "circle-outline",
+            "target_object_id": "whole",
+            "style": "circle",
+            "allow_redundant_style": allow,
+        }
+    ]
+    highlights = [
+        {
+            "highlight_id": "hl-circle",
+            "target_action_id": "circle",
+            "segment_id": "seg-1",
+            "style": "circle",
+            "order": 1,
+        }
+    ]
+    return _base_payload(
+        _circle_actions(),
+        diagrams=[diagram],
+        highlights=highlights,
+        layout_contract=_quality_layout(),
+    )
+
+
+def test_redundant_circle_highlight_is_blocking(planning_input, script_payload):
+    report = _report(_circle_with_redundant_style(), planning_input, script_payload)
+    assert "diagram.redundant_circle_highlight" in _codes(report)
+    assert not report.is_valid
+
+
+def test_redundant_circle_highlight_can_be_explicitly_allowed(planning_input, script_payload):
+    report = _report(_circle_with_redundant_style(allow=True), planning_input, script_payload)
+    assert report.is_valid
+
+
+def test_circle_labels_are_blocking_on_quality_policy(planning_input, script_payload):
+    diagram = _circle_diagram()
+    diagram["labels"] = []
+    payload = _base_payload(
+        _circle_actions(),
+        diagrams=[diagram],
+        highlights=_circle_highlights(),
+        layout_contract=_quality_layout(),
+    )
+    report = _report(payload, planning_input, script_payload)
+    assert not report.is_valid
+    assert "diagram.circle_missing_labels" in _codes(report)
+
+
+def test_flowchart_start_terminal_and_dangling_edge_validation(planning_input, script_payload):
+    payload = _flowchart_payload()
+    payload["diagrams"][0]["start_object_id"] = "start"
+    payload["diagrams"][0]["terminal_object_ids"] = ["end"]
+    assert _report(payload, planning_input, script_payload).is_valid
+
+    payload = _flowchart_payload()
+    payload["diagrams"][0]["start_object_id"] = "start"
+    payload["diagrams"][0]["terminal_object_ids"] = ["end"]
+    payload["diagrams"][0]["relationships"] = []
+    report = _report(payload, planning_input, script_payload)
+    assert "diagram.dangling_edges" in _codes(report)
+    assert "diagram.terminal_unreachable" in _codes(report)
+
+
+def test_graph_point_coordinate_mismatch_is_rejected(planning_input, script_payload):
+    payload = _graph_payload()
+    payload["diagrams"][0]["objects"][2]["plot_x"] = 0.75
+    payload["diagrams"][0]["objects"][2]["plot_y"] = 0.75
+    report = _report(payload, planning_input, script_payload)
+    assert "diagram.graph_point_coordinate_mismatch" in _codes(report)
+
+
+def test_graph_axis_labels_invariant_requires_two_axis_labels(planning_input, script_payload):
+    payload = _graph_payload()
+    payload["diagrams"][0]["labels"] = [
+        item for item in payload["diagrams"][0]["labels"] if item["label_id"] != "y-label"
+    ]
+    report = _report(payload, planning_input, script_payload)
+    assert "diagram.graph_axis_labels" in _codes(report)
+
+
+def test_duplicate_label_is_blocking_on_quality_policy(planning_input, script_payload):
+    diagram = _circle_diagram()
+    diagram["labels"].append(
+        {
+            "label_id": "duplicate-whole",
+            "text": "whole",
+            "target_object_id": "whole",
+        }
+    )
+    payload = _base_payload(
+        _circle_actions(),
+        diagrams=[diagram],
+        highlights=_circle_highlights(),
+        layout_contract=_quality_layout(),
+    )
+    report = _report(payload, planning_input, script_payload)
+    assert "diagram.duplicate_label" in _codes(report)
+    assert not report.is_valid

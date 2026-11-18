@@ -23,6 +23,7 @@ from .board_layout import BoardRegionKind
 from .diagram_intent import (
     DiagramIntent,
     DiagramInvariant,
+    DiagramLabelPosition,
     DiagramObject,
     DiagramObjectRole,
     DiagramPartition,
@@ -30,6 +31,7 @@ from .diagram_intent import (
     DiagramType,
 )
 from .drawing_instructions import DrawingAction, DrawingActionType
+from .highlighting import HighlightStyle
 from .layout_contract import (
     CAPTION_BAND_BOTTOM,
     CAPTION_BAND_TOP,
@@ -110,6 +112,33 @@ def _is_write(action: DrawingAction) -> bool:
         DrawingActionType.WRITE_TEXT,
         DrawingActionType.WRITE_EQUATION,
     }
+
+
+def _quality_policy_active(plan: "WhiteboardPlan") -> bool:
+    return bool(
+        plan.layout_contract is not None
+        and plan.layout_contract.quality_policy_active
+    )
+
+
+def _is_construction_object(
+    diagram: DiagramIntent, object_value: DiagramObject
+) -> bool:
+    if object_value.role in {
+        DiagramObjectRole.DIAMETER,
+        DiagramObjectRole.PARTITION_BOUNDARY,
+        DiagramObjectRole.AXIS,
+    }:
+        return True
+    if diagram.diagram_type is DiagramType.CIRCLE_PARTITION and (
+        object_value.role is DiagramObjectRole.LINE
+    ):
+        return True
+    if diagram.diagram_type is DiagramType.FRACTION_BAR and (
+        object_value.role is DiagramObjectRole.LINE
+    ):
+        return True
+    return False
 
 
 def _points(action: DrawingAction) -> tuple[tuple[float, float], ...]:
@@ -224,7 +253,30 @@ def _label_findings(
     plan: "WhiteboardPlan", diagram: DiagramIntent
 ) -> list[DiagramFinding]:
     findings: list[DiagramFinding] = []
+    seen_labels: set[tuple[str, str]] = set()
+    policy = _quality_policy_active(plan)
     for label in diagram.labels:
+        key = (
+            " ".join(label.text.casefold().split()),
+            label.target_object_id,
+        )
+        if key in seen_labels:
+            findings.append(
+                _error(
+                    "diagram.duplicate_label",
+                    f"label {label.text!r} is declared more than once for object "
+                    f"'{label.target_object_id}'",
+                    "whiteboard.diagrams.labels",
+                )
+                if policy
+                else _warning(
+                    "diagram.duplicate_label",
+                    f"label {label.text!r} is declared more than once for object "
+                    f"'{label.target_object_id}'",
+                    "whiteboard.diagrams.labels",
+                )
+            )
+        seen_labels.add(key)
         target = _object_by_id(diagram, label.target_object_id)
         if target is None:
             findings.append(
@@ -280,6 +332,8 @@ def _highlight_findings(
     plan: "WhiteboardPlan", diagram: DiagramIntent
 ) -> list[DiagramFinding]:
     findings: list[DiagramFinding] = []
+    policy = _quality_policy_active(plan)
+    seen_targets: set[str] = set()
     for declaration in diagram.highlights:
         target = _object_by_id(diagram, declaration.target_object_id)
         if target is None:
@@ -292,6 +346,95 @@ def _highlight_findings(
                 )
             )
             continue
+        if (
+            declaration.target_role is not None
+            and declaration.target_role is not target.role
+        ):
+            findings.append(
+                _error(
+                    "diagram.highlight_role_mismatch",
+                    f"highlight '{declaration.highlight_id}' declares role "
+                    f"'{declaration.target_role.value}' but object "
+                    f"'{target.object_id}' is '{target.role.value}'",
+                    "whiteboard.diagrams.highlights",
+                )
+            )
+        if target.object_id in seen_targets:
+            findings.append(
+                _error(
+                    "diagram.duplicate_highlight",
+                    f"object '{target.object_id}' has more than one declared "
+                    "highlight",
+                    "whiteboard.diagrams.highlights",
+                )
+                if policy
+                else _warning(
+                    "diagram.duplicate_highlight",
+                    f"object '{target.object_id}' has more than one declared "
+                    "highlight",
+                    "whiteboard.diagrams.highlights",
+                )
+            )
+        seen_targets.add(target.object_id)
+
+        construction = (
+            not declaration.instructional
+            or _is_construction_object(diagram, target)
+        )
+        if construction and not declaration.allow_construction:
+            findings.append(
+                _error(
+                    "diagram.construction_highlight",
+                    f"highlight '{declaration.highlight_id}' targets construction "
+                    f"object '{target.object_id}' ({target.role.value}); set "
+                    "allow_construction=true only when the construction line is "
+                    "itself the intended teaching object",
+                    "whiteboard.diagrams.highlights",
+                )
+                if policy
+                else _warning(
+                    "diagram.construction_highlight",
+                    f"highlight '{declaration.highlight_id}' targets construction "
+                    f"object '{target.object_id}' ({target.role.value}); legacy "
+                    "policy allows it but the result may be visually noisy",
+                    "whiteboard.diagrams.highlights",
+                )
+            )
+        if (
+            target.role is DiagramObjectRole.CIRCLE
+            and declaration.style is HighlightStyle.CIRCLE
+            and not declaration.allow_redundant_style
+        ):
+            findings.append(
+                _error(
+                    "diagram.redundant_circle_highlight",
+                    f"highlight '{declaration.highlight_id}' draws a circle outline "
+                    "over a circle object; use marker for a filled teaching region "
+                    "or set allow_redundant_style=true",
+                    "whiteboard.diagrams.highlights",
+                )
+                if policy
+                else _warning(
+                    "diagram.redundant_circle_highlight",
+                    f"highlight '{declaration.highlight_id}' draws a circle outline "
+                    "over a circle object and may create a double ring",
+                    "whiteboard.diagrams.highlights",
+                )
+            )
+        for label in diagram.labels:
+            if (
+                label.target_object_id == target.object_id
+                and label.position is DiagramLabelPosition.INSIDE
+                and declaration.style in {HighlightStyle.MARKER, HighlightStyle.BOX}
+            ):
+                findings.append(
+                    _warning(
+                        "diagram.highlight_may_obscure_label",
+                        f"highlight '{declaration.highlight_id}' may cover inside "
+                        f"label '{label.label_id}' on object '{target.object_id}'",
+                        "whiteboard.diagrams.highlights",
+                    )
+                )
         matching = [
             cue
             for cue in plan.highlights.cues
@@ -310,6 +453,28 @@ def _highlight_findings(
                     "whiteboard.diagrams.highlights",
                 )
             )
+    # Duplicate runtime cues on the same action/style are visually redundant.
+    cue_keys: dict[tuple[str, str], str] = {}
+    for cue in plan.highlights.cues:
+        key = (cue.target_action_id, cue.style.value)
+        if key in cue_keys:
+            findings.append(
+                _error(
+                    "diagram.duplicate_highlight_cue",
+                    f"highlights '{cue_keys[key]}' and '{cue.highlight_id}' use "
+                    f"the same style on action '{cue.target_action_id}'",
+                    "whiteboard.highlights.cues",
+                )
+                if policy
+                else _warning(
+                    "diagram.duplicate_highlight_cue",
+                    f"highlights '{cue_keys[key]}' and '{cue.highlight_id}' use "
+                    f"the same style on action '{cue.target_action_id}'",
+                    "whiteboard.highlights.cues",
+                )
+            )
+        else:
+            cue_keys[key] = cue.highlight_id
     return findings
 
 
@@ -654,6 +819,151 @@ def _fraction_bar_findings(
                 "whiteboard.diagrams.labels",
             )
         )
+
+    numerator = partition.numerator
+    denominator = partition.denominator
+    if (numerator is None) != (denominator is None):
+        findings.append(
+            _error(
+                "diagram.fraction_incomplete",
+                "fraction numerator and denominator must be declared together",
+                "whiteboard.diagrams.partitions",
+            )
+        )
+    if denominator is not None and denominator != partition.expected_count:
+        findings.append(
+            _error(
+                "diagram.fraction_denominator_mismatch",
+                f"declared denominator {denominator} does not match the "
+                f"{partition.expected_count} equal parts",
+                "whiteboard.diagrams.partitions",
+            )
+        )
+    if numerator is not None and denominator is not None:
+        if numerator > denominator:
+            findings.append(
+                _error(
+                    "diagram.fraction_numerator_invalid",
+                    f"numerator {numerator} exceeds denominator {denominator}",
+                    "whiteboard.diagrams.partitions",
+                )
+            )
+        expected_label = f"{numerator}/{denominator}"
+        normalized_labels = {
+            " ".join(label.text.casefold().split()) for label in diagram.labels
+        }
+        if expected_label not in normalized_labels:
+            findings.append(
+                _error(
+                    "diagram.fraction_label_mismatch",
+                    f"fraction diagram must declare the label "
+                    f"{expected_label!r}; declared labels were "
+                    f"{sorted(normalized_labels)}",
+                    "whiteboard.diagrams.labels",
+                )
+            )
+        segment_ids = partition.highlighted_segment_object_ids
+        if len(segment_ids) != numerator:
+            findings.append(
+                _error(
+                    "diagram.fraction_highlight_count",
+                    f"fraction {numerator}/{denominator} requires "
+                    f"{numerator} highlighted segment(s), got "
+                    f"{len(segment_ids)}",
+                    "whiteboard.diagrams.partitions",
+                )
+            )
+        cell_width = width / partition.expected_count
+        used_cells: set[int] = set()
+        for segment_id in segment_ids:
+            segment = _object_by_id(diagram, segment_id)
+            if segment is None:
+                findings.append(
+                    _error(
+                        "diagram.unknown_fraction_segment",
+                        f"highlighted segment '{segment_id}' is not declared",
+                        "whiteboard.diagrams.partitions",
+                    )
+                )
+                continue
+            if segment.role is not DiagramObjectRole.SEGMENT:
+                findings.append(
+                    _error(
+                        "diagram.fraction_segment_role",
+                        f"segment '{segment_id}' must use role 'segment'",
+                        "whiteboard.diagrams.objects",
+                    )
+                )
+            segment_actions = _object_actions(segment, actions)
+            if len(segment_actions) != 1 or segment_actions[0].action_type not in {
+                DrawingActionType.DRAW_RECTANGLE,
+                DrawingActionType.DRAW_PATH,
+            }:
+                findings.append(
+                    _error(
+                        "diagram.fraction_segment_action",
+                        f"segment '{segment_id}' must reference one rectangle or "
+                        "path action",
+                        "whiteboard.diagrams.objects",
+                    )
+                )
+                continue
+            segment_box = _bbox(segment_actions[0])
+            if segment_box is None:
+                continue
+            left_seg, top_seg, right_seg, bottom_seg = segment_box
+            if not (
+                left - 0.01 <= left_seg
+                and right_seg <= right + 0.01
+                and top - 0.01 <= top_seg
+                and bottom_seg <= bottom + 0.01
+            ):
+                findings.append(
+                    _error(
+                        "diagram.fraction_segment_outside_bar",
+                        f"segment '{segment_id}' is not inside the bar",
+                        "whiteboard.diagrams.partitions",
+                    )
+                )
+            center_x = (left_seg + right_seg) / 2.0
+            index = max(
+                0,
+                min(
+                    partition.expected_count - 1,
+                    int((center_x - left) / max(cell_width, 1e-6)),
+                ),
+            )
+            if index in used_cells:
+                findings.append(
+                    _error(
+                        "diagram.fraction_segment_overlap",
+                        f"segment '{segment_id}' duplicates highlighted cell {index}",
+                        "whiteboard.diagrams.partitions",
+                    )
+                )
+            used_cells.add(index)
+            if abs((right_seg - left_seg) - cell_width) > max(0.02, width * 0.08):
+                findings.append(
+                    _error(
+                        "diagram.fraction_segment_width",
+                        f"segment '{segment_id}' width does not match one "
+                        f"of {partition.expected_count} equal cells",
+                        "whiteboard.diagrams.partitions",
+                    )
+                )
+            cue_exists = any(
+                cue.target_action_id in segment.action_ids
+                for cue in plan.highlights.cues
+            )
+            if not cue_exists:
+                findings.append(
+                    _error(
+                        "diagram.fraction_segment_highlight_missing",
+                        f"highlighted segment '{segment_id}' has no runtime "
+                        "highlight cue",
+                        "whiteboard.diagrams.partitions",
+                    )
+                )
     return findings
 
 
@@ -714,6 +1024,20 @@ def _object_type_findings(
                 _error(
                     "diagram.line_object_invalid",
                     f"object '{object_value.object_id}' must reference line actions",
+                    "whiteboard.diagrams.objects",
+                )
+            )
+    elif object_value.role is DiagramObjectRole.SEGMENT:
+        if any(
+            action.action_type
+            not in {DrawingActionType.DRAW_RECTANGLE, DrawingActionType.DRAW_PATH}
+            for action in resolved
+        ):
+            findings.append(
+                _error(
+                    "diagram.segment_object_invalid",
+                    f"segment object '{object_value.object_id}' must reference a "
+                    "rectangle or path action",
                     "whiteboard.diagrams.objects",
                 )
             )
@@ -960,7 +1284,14 @@ def _diagram_type_findings(
     if diagram.diagram_type is DiagramType.CIRCLE_PARTITION:
         if not diagram.labels:
             findings.append(
-                _warning(
+                _error(
+                    "diagram.circle_missing_labels",
+                    "circle partition diagrams must declare at least one label "
+                    "for policy 1.1+",
+                    "whiteboard.diagrams.labels",
+                )
+                if _quality_policy_active(plan)
+                else _warning(
                     "diagram.circle_missing_labels",
                     "circle partition diagrams should declare at least one label",
                     "whiteboard.diagrams.labels",
@@ -1027,6 +1358,72 @@ def _diagram_type_findings(
                     "whiteboard.diagrams.relationships",
                 )
             )
+        if diagram.start_object_id is not None:
+            start = _object_by_id(diagram, diagram.start_object_id)
+            if start is None or start.role is not DiagramObjectRole.NODE:
+                findings.append(
+                    _error(
+                        "diagram.flowchart_start_invalid",
+                        f"start object '{diagram.start_object_id}' must be a node",
+                        "whiteboard.diagrams.start_object_id",
+                    )
+                )
+        for terminal_id in diagram.terminal_object_ids:
+            terminal = _object_by_id(diagram, terminal_id)
+            if terminal is None or terminal.role is not DiagramObjectRole.NODE:
+                findings.append(
+                    _error(
+                        "diagram.flowchart_terminal_invalid",
+                        f"terminal object '{terminal_id}' must be a node",
+                        "whiteboard.diagrams.terminal_object_ids",
+                    )
+                )
+        edge_ids = {
+            item.object_id
+            for item in diagram.objects
+            if item.role is DiagramObjectRole.EDGE
+        }
+        used_edges = {
+            item.via_object_id
+            for item in diagram.relationships
+            if item.kind is DiagramRelationshipKind.DIRECTED_EDGE
+            and item.via_object_id is not None
+        }
+        dangling = sorted(edge_ids - used_edges)
+        if dangling:
+            findings.append(
+                _error(
+                    "diagram.dangling_edges",
+                    "edge object(s) are not used by a directed relationship: "
+                    + ", ".join(dangling),
+                    "whiteboard.diagrams.relationships",
+                )
+            )
+        if diagram.start_object_id is not None and diagram.terminal_object_ids:
+            adjacency: dict[str, set[str]] = {}
+            for relationship in diagram.relationships:
+                if relationship.kind is DiagramRelationshipKind.DIRECTED_EDGE:
+                    adjacency.setdefault(
+                        relationship.source_object_id, set()
+                    ).add(relationship.target_object_id)
+            reachable = {diagram.start_object_id}
+            frontier = [diagram.start_object_id]
+            while frontier:
+                current = frontier.pop()
+                for nxt in adjacency.get(current, ()):
+                    if nxt not in reachable:
+                        reachable.add(nxt)
+                        frontier.append(nxt)
+            unreachable = sorted(set(diagram.terminal_object_ids) - reachable)
+            if unreachable:
+                findings.append(
+                    _error(
+                        "diagram.terminal_unreachable",
+                        "terminal node(s) are not reachable from the start node: "
+                        + ", ".join(unreachable),
+                        "whiteboard.diagrams.relationships",
+                    )
+                )
     elif diagram.diagram_type is DiagramType.COORDINATE_GRAPH:
         if roles.count(DiagramObjectRole.AXIS) < 2:
             findings.append(
@@ -1055,6 +1452,61 @@ def _diagram_type_findings(
                     "whiteboard.diagrams.labels",
                 )
             )
+        if DiagramInvariant.AXIS_LABELS in diagram.invariants:
+            axis_ids = {
+                item.object_id
+                for item in diagram.objects
+                if item.role is DiagramObjectRole.AXIS
+            }
+            labelled_axes = {
+                label.target_object_id
+                for label in diagram.labels
+                if label.target_object_id in axis_ids
+            }
+            if len(labelled_axes) < 2:
+                findings.append(
+                    _error(
+                        "diagram.graph_axis_labels",
+                        "axis_labels invariant requires a declared label for at "
+                        "least two axes",
+                        "whiteboard.diagrams.labels",
+                    )
+                )
+        for point in (
+            item
+            for item in diagram.objects
+            if item.role is DiagramObjectRole.POINT
+        ):
+            if point.plot_x is None or point.plot_y is None:
+                findings.append(
+                    _warning(
+                        "diagram.graph_point_coordinates_missing",
+                        f"point '{point.object_id}' does not declare normalized "
+                        "plot_x/plot_y coordinates",
+                        "whiteboard.diagrams.objects",
+                    )
+                )
+                continue
+            point_box = _object_bbox(point, actions)
+            if point_box is None:
+                continue
+            center = (
+                (point_box[0] + point_box[2]) / 2.0,
+                (point_box[1] + point_box[3]) / 2.0,
+            )
+            if (
+                abs(center[0] - point.plot_x) > 0.04
+                or abs(center[1] - point.plot_y) > 0.04
+            ):
+                findings.append(
+                    _error(
+                        "diagram.graph_point_coordinate_mismatch",
+                        f"point '{point.object_id}' is drawn at "
+                        f"({center[0]:.3f}, {center[1]:.3f}) but declares "
+                        f"({point.plot_x:.3f}, {point.plot_y:.3f})",
+                        "whiteboard.diagrams.objects",
+                    )
+                )
 
     # Every semantic object action must live in the declared diagram region.
     for object_value in diagram.objects:

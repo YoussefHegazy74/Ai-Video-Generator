@@ -622,6 +622,7 @@ def evaluate_pdf_workflow(
             coverage["planning_scenes"] = len(artifacts)
             semantic_errors: list[str] = []
             semantic_warnings: list[str] = []
+            semantic_error_categories: dict[str, list[str]] = {}
             diagram_types: set[str] = set()
             strict_layout_scenes = 0
             for brief, (planning_result, _visual_result) in zip(
@@ -652,10 +653,40 @@ def evaluate_pdf_workflow(
                     validate_diagram_intents(whiteboard),
                     validate_layout_contract(whiteboard),
                 ):
-                    semantic_errors.extend(
-                        f"{brief.scene_id} {finding.code}: {finding.message}"
-                        for finding in semantic_report.errors
-                    )
+                    for finding in semantic_report.errors:
+                        message = (
+                            f"{brief.scene_id} {finding.code}: {finding.message}"
+                        )
+                        semantic_errors.append(message)
+                        code = finding.code
+                        if "highlight" in code:
+                            category = "highlight_policy"
+                        elif "label" in code:
+                            category = "label_policy"
+                        elif any(
+                            token in code
+                            for token in (
+                                "fraction",
+                                "partition",
+                                "diameter",
+                                "circle",
+                                "bar_",
+                                "segment",
+                                "graph",
+                                "flowchart",
+                                "axis",
+                                "geometry",
+                                "perpendicular",
+                                "parallel",
+                                "endpoint",
+                            )
+                        ):
+                            category = "geometry_semantics"
+                        else:
+                            category = "semantic_structure"
+                        semantic_error_categories.setdefault(
+                            category, []
+                        ).append(message)
                     semantic_warnings.extend(
                         f"{brief.scene_id} {finding.code}: {finding.message}"
                         for finding in semantic_report.warnings
@@ -686,6 +717,16 @@ def evaluate_pdf_workflow(
                         "warning",
                         "no semantic diagram metadata; diagrams cannot be "
                         "proven complete",
+                    )
+                )
+            for category, messages in sorted(
+                semantic_error_categories.items()
+            ):
+                checks.append(
+                    _pdf_check(
+                        f"planning.{category}",
+                        "fail",
+                        "; ".join(messages),
                     )
                 )
             if semantic_warnings:

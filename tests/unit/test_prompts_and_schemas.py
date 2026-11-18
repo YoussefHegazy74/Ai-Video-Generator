@@ -77,7 +77,7 @@ def test_whiteboard_prompt_preserves_script_anchors(planning_input, script_paylo
     script = SceneScript.from_dict(script_payload)
     prompt = build_whiteboard_prompt(planning_input, script)
 
-    assert WHITEBOARD_PROMPT_VERSION == "1.3.0"
+    assert WHITEBOARD_PROMPT_VERSION == "1.4.0"
     assert "Whiteboard Director Agent" in prompt.system_prompt
     assert "Never include an instructor" in prompt.system_prompt
     assert "fresh_board" in prompt.system_prompt
@@ -278,6 +278,8 @@ def test_whiteboard_prompt_requires_geometric_completeness():
     assert "layout_contract" in lowered
     assert "safe area" in lowered
     assert "semantic diagram" in lowered
+    assert "highlight policy" in lowered
+    assert "construction" in lowered
 
 
 def test_whiteboard_schema_accepts_semantic_layout_fields(whiteboard_payload):

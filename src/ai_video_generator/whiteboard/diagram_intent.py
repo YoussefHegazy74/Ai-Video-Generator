@@ -31,6 +31,7 @@ from ..models.base import (
     require_id_tuple,
     require_int,
     require_keys,
+    require_number,
     require_text,
     require_unique,
 )
@@ -68,6 +69,7 @@ class DiagramObjectRole(str, Enum):
     POINT = "point"
     CURVE = "curve"
     SHAPE = "shape"
+    SEGMENT = "segment"
 
 
 class DiagramRelationshipKind(str, Enum):
@@ -104,6 +106,8 @@ class DiagramObject(ContractModel):
     object_id: str
     role: DiagramObjectRole
     action_ids: tuple[str, ...]
+    plot_x: float | None = None
+    plot_y: float | None = None
 
     def __post_init__(self) -> None:
         require_id(self.object_id, "diagram_object.object_id")
@@ -121,12 +125,29 @@ class DiagramObject(ContractModel):
         )
         require_unique(actions, "diagram_object.action_ids")
         object.__setattr__(self, "action_ids", actions)
+        if (self.plot_x is None) != (self.plot_y is None):
+            raise ContractError(
+                "diagram_object.plot_x and plot_y must be provided together"
+            )
+        if self.plot_x is not None:
+            require_number(
+                self.plot_x, "diagram_object.plot_x", min_value=0.0, max_value=1.0
+            )
+            require_number(
+                self.plot_y, "diagram_object.plot_y", min_value=0.0, max_value=1.0
+            )
 
     @classmethod
     def from_dict(cls, data: Any) -> "DiagramObject":
         mapping = require_keys(
             data,
-            allowed={"object_id", "role", "action_ids"},
+            allowed={
+                "object_id",
+                "role",
+                "action_ids",
+                "plot_x",
+                "plot_y",
+            },
             required={"object_id", "role", "action_ids"},
             field="diagram_object",
         )
@@ -143,6 +164,26 @@ class DiagramObject(ContractModel):
                 "diagram_object.action_ids",
                 min_items=1,
                 max_items=MAX_OBJECT_ACTIONS,
+            ),
+            plot_x=(
+                require_number(
+                    mapping["plot_x"],
+                    "diagram_object.plot_x",
+                    min_value=0.0,
+                    max_value=1.0,
+                )
+                if mapping.get("plot_x") is not None
+                else None
+            ),
+            plot_y=(
+                require_number(
+                    mapping["plot_y"],
+                    "diagram_object.plot_y",
+                    min_value=0.0,
+                    max_value=1.0,
+                )
+                if mapping.get("plot_y") is not None
+                else None
             ),
         )
 
@@ -238,6 +279,9 @@ class DiagramPartition(ContractModel):
     expected_count: int
     boundary_object_ids: tuple[str, ...]
     equal: bool = True
+    numerator: int | None = None
+    denominator: int | None = None
+    highlighted_segment_object_ids: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         require_id(self.partition_id, "diagram_partition.partition_id")
@@ -262,6 +306,31 @@ class DiagramPartition(ContractModel):
         object.__setattr__(self, "boundary_object_ids", boundaries)
         if not isinstance(self.equal, bool):
             raise ContractError("diagram_partition.equal must be a boolean")
+        if self.numerator is not None:
+            require_int(
+                self.numerator,
+                "diagram_partition.numerator",
+                min_value=0,
+                max_value=100,
+            )
+        if self.denominator is not None:
+            require_int(
+                self.denominator,
+                "diagram_partition.denominator",
+                min_value=1,
+                max_value=100,
+            )
+        segments = require_id_tuple(
+            self.highlighted_segment_object_ids,
+            "diagram_partition.highlighted_segment_object_ids",
+            max_items=MAX_PARTITION_BOUNDARIES,
+        )
+        require_unique(
+            segments, "diagram_partition.highlighted_segment_object_ids"
+        )
+        object.__setattr__(
+            self, "highlighted_segment_object_ids", segments
+        )
 
     @classmethod
     def from_dict(cls, data: Any) -> "DiagramPartition":
@@ -273,6 +342,9 @@ class DiagramPartition(ContractModel):
                 "expected_count",
                 "boundary_object_ids",
                 "equal",
+                "numerator",
+                "denominator",
+                "highlighted_segment_object_ids",
             },
             required={
                 "partition_id",
@@ -310,6 +382,34 @@ class DiagramPartition(ContractModel):
                 max_items=MAX_PARTITION_BOUNDARIES,
             ),
             equal=equal,
+            numerator=(
+                require_int(
+                    mapping["numerator"],
+                    "diagram_partition.numerator",
+                    min_value=0,
+                    max_value=100,
+                )
+                if mapping.get("numerator") is not None
+                else None
+            ),
+            denominator=(
+                require_int(
+                    mapping["denominator"],
+                    "diagram_partition.denominator",
+                    min_value=1,
+                    max_value=100,
+                )
+                if mapping.get("denominator") is not None
+                else None
+            ),
+            highlighted_segment_object_ids=require_id_tuple(
+                ensure_sequence(
+                    mapping.get("highlighted_segment_object_ids", []),
+                    "diagram_partition.highlighted_segment_object_ids",
+                ),
+                "diagram_partition.highlighted_segment_object_ids",
+                max_items=MAX_PARTITION_BOUNDARIES,
+            ),
         )
 
 
@@ -321,6 +421,7 @@ class DiagramLabel(ContractModel):
     position: DiagramLabelPosition = DiagramLabelPosition.ABOVE
     required: bool = True
     priority: int = 50
+    purpose: str = ""
 
     def __post_init__(self) -> None:
         require_id(self.label_id, "diagram_label.label_id")
@@ -343,6 +444,12 @@ class DiagramLabel(ContractModel):
         require_int(
             self.priority, "diagram_label.priority", min_value=0, max_value=100
         )
+        require_text(
+            self.purpose,
+            "diagram_label.purpose",
+            max_length=200,
+            allow_empty=True,
+        )
 
     @classmethod
     def from_dict(cls, data: Any) -> "DiagramLabel":
@@ -355,6 +462,7 @@ class DiagramLabel(ContractModel):
                 "position",
                 "required",
                 "priority",
+                "purpose",
             },
             required={"label_id", "text", "target_object_id"},
             field="diagram_label",
@@ -383,6 +491,12 @@ class DiagramLabel(ContractModel):
                 min_value=0,
                 max_value=100,
             ),
+            purpose=require_text(
+                mapping.get("purpose", ""),
+                "diagram_label.purpose",
+                max_length=200,
+                allow_empty=True,
+            ),
         )
 
 
@@ -391,6 +505,12 @@ class DiagramHighlight(ContractModel):
     highlight_id: str
     target_object_id: str
     style: HighlightStyle | None = None
+    target_role: DiagramObjectRole | None = None
+    purpose: str = ""
+    instructional: bool = True
+    allow_construction: bool = False
+    allow_redundant_style: bool = False
+    priority: int = 50
 
     def __post_init__(self) -> None:
         require_id(self.highlight_id, "diagram_highlight.highlight_id")
@@ -405,15 +525,67 @@ class DiagramHighlight(ContractModel):
                     self.style, HighlightStyle, "diagram_highlight.style"
                 ),
             )
+        if self.target_role is not None and not isinstance(
+            self.target_role, DiagramObjectRole
+        ):
+            object.__setattr__(
+                self,
+                "target_role",
+                require_enum(
+                    self.target_role,
+                    DiagramObjectRole,
+                    "diagram_highlight.target_role",
+                ),
+            )
+        require_text(
+            self.purpose,
+            "diagram_highlight.purpose",
+            max_length=200,
+            allow_empty=True,
+        )
+        for field_name, value in (
+            ("instructional", self.instructional),
+            ("allow_construction", self.allow_construction),
+            ("allow_redundant_style", self.allow_redundant_style),
+        ):
+            if not isinstance(value, bool):
+                raise ContractError(
+                    f"diagram_highlight.{field_name} must be a boolean"
+                )
+        require_int(
+            self.priority,
+            "diagram_highlight.priority",
+            min_value=0,
+            max_value=100,
+        )
 
     @classmethod
     def from_dict(cls, data: Any) -> "DiagramHighlight":
         mapping = require_keys(
             data,
-            allowed={"highlight_id", "target_object_id", "style"},
+            allowed={
+                "highlight_id",
+                "target_object_id",
+                "style",
+                "target_role",
+                "purpose",
+                "instructional",
+                "allow_construction",
+                "allow_redundant_style",
+                "priority",
+            },
             required={"highlight_id", "target_object_id"},
             field="diagram_highlight",
         )
+        for field_name in (
+            "instructional",
+            "allow_construction",
+            "allow_redundant_style",
+        ):
+            if not isinstance(mapping.get(field_name, True), bool):
+                raise ContractError(
+                    f"diagram_highlight.{field_name} must be a boolean"
+                )
         return cls(
             highlight_id=require_id(
                 mapping["highlight_id"], "diagram_highlight.highlight_id"
@@ -428,6 +600,30 @@ class DiagramHighlight(ContractModel):
                 )
                 if mapping.get("style") is not None
                 else None
+            ),
+            target_role=(
+                require_enum(
+                    mapping["target_role"],
+                    DiagramObjectRole,
+                    "diagram_highlight.target_role",
+                )
+                if mapping.get("target_role") is not None
+                else None
+            ),
+            purpose=require_text(
+                mapping.get("purpose", ""),
+                "diagram_highlight.purpose",
+                max_length=200,
+                allow_empty=True,
+            ),
+            instructional=mapping.get("instructional", True),
+            allow_construction=mapping.get("allow_construction", False),
+            allow_redundant_style=mapping.get("allow_redundant_style", False),
+            priority=require_int(
+                mapping.get("priority", 50),
+                "diagram_highlight.priority",
+                min_value=0,
+                max_value=100,
             ),
         )
 
@@ -446,6 +642,8 @@ class DiagramIntent(ContractModel):
     highlights: tuple[DiagramHighlight, ...] = ()
     invariants: tuple[DiagramInvariant, ...] = ()
     source_concept: str = ""
+    start_object_id: str | None = None
+    terminal_object_ids: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         require_id(self.diagram_id, "diagram.diagram_id")
@@ -466,6 +664,15 @@ class DiagramIntent(ContractModel):
             max_length=300,
             allow_empty=True,
         )
+        if self.start_object_id is not None:
+            require_id(self.start_object_id, "diagram.start_object_id")
+        terminals = require_id_tuple(
+            self.terminal_object_ids,
+            "diagram.terminal_object_ids",
+            max_items=10,
+        )
+        require_unique(terminals, "diagram.terminal_object_ids")
+        object.__setattr__(self, "terminal_object_ids", terminals)
 
         objects = ensure_sequence(self.objects, "diagram.objects")
         if not objects:
@@ -538,6 +745,8 @@ class DiagramIntent(ContractModel):
                 "highlights",
                 "invariants",
                 "source_concept",
+                "start_object_id",
+                "terminal_object_ids",
             },
             required={
                 "diagram_id",
@@ -594,6 +803,22 @@ class DiagramIntent(ContractModel):
                 "diagram.source_concept",
                 max_length=300,
                 allow_empty=True,
+            ),
+            start_object_id=(
+                require_id(
+                    mapping["start_object_id"],
+                    "diagram.start_object_id",
+                )
+                if mapping.get("start_object_id") is not None
+                else None
+            ),
+            terminal_object_ids=require_id_tuple(
+                ensure_sequence(
+                    mapping.get("terminal_object_ids", []),
+                    "diagram.terminal_object_ids",
+                ),
+                "diagram.terminal_object_ids",
+                max_items=10,
             ),
         )
 

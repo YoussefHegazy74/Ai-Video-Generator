@@ -358,10 +358,11 @@ synthetic clips, and a full lesson-pipeline run through real FFmpeg assembly.
 - Scene titles, equations, diagrams, and labels now share a deterministic layout
   contract: titles fit above geometry, geometry is shifted below same-region text,
   circle diameters follow the visible screen circle, and labels avoid occupied
-  boxes. New plans can opt into `layout_contract` safe-area validation and
-  semantic `diagrams` metadata; legacy plans keep their previous behavior with
-  explicit warnings. Bottom-band content in legacy plans can still be lifted over
-  a diagram; add a layout contract and keep content above y=0.84.
+  boxes. New plans can opt into `layout_contract` 1.1 safe-area and quality-policy
+  validation; semantic `diagrams` declare objects, partitions, labels, and
+  highlights. Legacy plans keep their previous behavior with explicit warnings.
+  Bottom-band content in legacy plans can still be lifted over a diagram; add a
+  layout contract and keep content above y=0.84.
 
 ## Repository layout
 
@@ -396,6 +397,7 @@ data/                   Reserved runtime data directories
 - `docs/autonomous_engineering_mission_report.md` - earlier geometry/pacing/ingestion milestone.
 - `docs/pdf_to_video_milestone_report.md` - PDF→LessonPlan→MP4 architecture, validation, live run, frames, and remaining work.
 - `docs/semantic_diagram_layout_milestone_report.md` - semantic diagram contracts, safe-area layout, label placement, validation, and live probes.
+- `docs/semantic_diagram_quality_policy_report.md` - highlight/label/fraction quality policies, stronger flow/graph/geometry checks, and policy-1.0/1.1 compatibility.
 - `docs/llm_adapter_integration_report.md` - Gemini adapter decisions, tests, and limits.
 - `docs/full_team_integration_report.md` - what was integrated, tested, and left open.
 - `docs/system_architecture.md` - layers, dependency direction, storage, configuration.

@@ -1,5 +1,9 @@
 # Semantic Diagram Planning & Whiteboard Layout Milestone Report
 
+**Follow-up:** highlight/label/fraction quality policies are implemented in
+`docs/semantic_diagram_quality_policy_report.md`. Policy-1.0 behavior described
+here remains backward-compatible.
+
 **Date:** 2026-11-18
 **Branch:** `integration/full-team-integration`
 **Starting commit:** `f8a516a`

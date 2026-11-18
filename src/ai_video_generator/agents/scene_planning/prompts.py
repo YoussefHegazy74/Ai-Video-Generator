@@ -23,7 +23,7 @@ from ...whiteboard.layout_contract import LAYOUT_CONTRACT_PROMPT
 from ...whiteboard.plan import WhiteboardPlan
 
 SCRIPT_PROMPT_VERSION = "1.1.0"
-WHITEBOARD_PROMPT_VERSION = "1.3.0"
+WHITEBOARD_PROMPT_VERSION = "1.4.0"
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,7 +96,7 @@ Rules:
    region_ids that exist in the previous layout.
 8. Do not rewrite the narration. The script is authoritative and has already
    passed validation.
-9. Include ``layout_contract`` with version 1.0 on every new plan. Use the
+9. Include ``layout_contract`` with version 1.1 on every new plan. Use the
    shared safe area: x in [0.03, 0.97], y in [0.02, 0.84]. The bottom 16% is
    reserved for the assembly overlay. Keep title regions in y [0, 0.15] and
    captions/summaries in y [0.72, 0.84]. Never place content or diagram
@@ -113,13 +113,23 @@ Rules:
     non-zero width and height. Every label must name the object it describes.
 12. For circle partitions, declare the circle, one diameter per pair of
     sectors, a shared center, the expected sector count, and at least one
-    label such as "1/4". For fraction bars, declare the bar, one boundary line
-    per internal division, the expected part count, and required labels. For
-    flowcharts, declare nodes and directed edges. For graphs, declare axes,
-    points/curves, and labels. Highlight only the final intended object or
-    sector, not every construction line. Do not draw decorative geometry that
-    is not part of the declared diagram.
-13. Return exactly one JSON object matching the supplied schema. Do not return
+    required label such as "1/4". For fraction bars, declare the bar, one
+    boundary line per internal division, the expected part count, numerator,
+    denominator, required labels, and one segment object plus highlight for
+    each highlighted part (for 2/5: five parts, numerator 2, denominator 5,
+    two highlighted segment objects). For flowcharts, declare nodes, directed
+    edges, and start/terminal nodes when applicable. For graphs, declare axes,
+    point/curve objects, normalized plot_x/plot_y for points, and axis/point
+    labels.
+13. Highlight policy: do not highlight construction lines, diameters, axes,
+    or partition boundaries by default. Highlight only the intended final
+    object, selected sector/segment, relevant graph point, or important
+    flowchart node. Use marker for filled teaching regions; do not draw a
+    circle-style highlight over a circle object. Do not duplicate a highlight
+    on the same object. If a construction line is genuinely the teaching
+    object, set allow_construction=true and explain its purpose.
+14. Do not draw decorative geometry that is not part of the declared diagram.
+15. Return exactly one JSON object matching the supplied schema. Do not return
     Markdown, commentary, or text outside the JSON.
 """
 

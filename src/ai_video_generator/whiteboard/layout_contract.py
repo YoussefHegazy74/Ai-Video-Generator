@@ -21,8 +21,12 @@ from typing import Any
 
 from ..models.base import ContractError, ContractModel, require_keys, require_text
 
-LAYOUT_CONTRACT_VERSION = "1.0"
-SUPPORTED_LAYOUT_CONTRACT_VERSIONS = frozenset({LAYOUT_CONTRACT_VERSION})
+LAYOUT_CONTRACT_VERSION = "1.1"
+LEGACY_LAYOUT_CONTRACT_VERSION = "1.0"
+QUALITY_POLICY_VERSION = "1.1"
+SUPPORTED_LAYOUT_CONTRACT_VERSIONS = frozenset(
+    {LEGACY_LAYOUT_CONTRACT_VERSION, LAYOUT_CONTRACT_VERSION}
+)
 
 # The assembly stage draws a footer/progress overlay over the bottom of the
 # frame. The renderer has historically reserved this fraction; the same value is
@@ -49,7 +53,7 @@ LAYOUT_CONTRACT_PROMPT = (
 
 @dataclass(frozen=True, slots=True)
 class LayoutContract(ContractModel):
-    """Opt-in marker that a plan follows the shared safe-area contract."""
+    """Opt-in marker for safe-area and semantic quality policies."""
 
     version: str = LAYOUT_CONTRACT_VERSION
 
@@ -63,6 +67,11 @@ class LayoutContract(ContractModel):
                 + ", ".join(sorted(SUPPORTED_LAYOUT_CONTRACT_VERSIONS))
             )
         object.__setattr__(self, "version", version)
+
+    @property
+    def quality_policy_active(self) -> bool:
+        """Whether construction/label/highlight quality rules are blocking."""
+        return self.version == QUALITY_POLICY_VERSION
 
     @classmethod
     def from_dict(cls, data: Any) -> "LayoutContract":
@@ -86,6 +95,8 @@ __all__ = [
     "CAPTION_BAND_TOP",
     "LAYOUT_CONTRACT_PROMPT",
     "LAYOUT_CONTRACT_VERSION",
+    "LEGACY_LAYOUT_CONTRACT_VERSION",
+    "QUALITY_POLICY_VERSION",
     "LayoutContract",
     "RESERVED_BOTTOM_FRACTION",
     "SAFE_BOTTOM",
