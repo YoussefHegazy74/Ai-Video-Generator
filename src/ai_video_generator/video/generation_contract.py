@@ -99,6 +99,11 @@ class TextElement(BaseModel):
     text: str = Field(min_length=1)
     kind: Literal["title", "body", "code", "equation", "label", "caption"] = "body"
     emphasis: bool = False
+    language: Literal["auto", "en", "ar-EG", "math", "code", "mixed"] = "auto"
+    direction: Literal["auto", "ltr", "rtl"] = "auto"
+    alignment: Literal["auto", "left", "right", "center"] = "auto"
+    semantic_role: str | None = Field(default=None, max_length=64)
+    explanation: str | None = Field(default=None, max_length=600)
 
     @field_validator("text")
     @classmethod
@@ -175,7 +180,9 @@ class DrawingActionSpec(BaseModel):
     text: str | None = None
     label: str | None = None
     label_position: Literal["above", "below", "left", "right", "inside"] | None = None
+    label_required: bool = False
     color: str | None = Field(default=None, max_length=32)
+    fill: str | None = Field(default=None, max_length=32)
     stroke_width: float | None = Field(default=None, ge=0.5, le=20.0)
     duration_seconds: float | None = Field(default=None, ge=0.1, le=600.0)
     segment_id: str | None = None
@@ -183,8 +190,30 @@ class DrawingActionSpec(BaseModel):
     region: DrawingRegion | None = None
     start_fraction: float = Field(default=0.0, ge=0.0, le=1.0)
     end_fraction: float = Field(default=1.0, ge=0.0, le=1.0)
+    # Legacy actions use end_fraction as the reveal end and remain visible for
+    # readback.  New sentence-scoped text (headlines, handoffs, detail chips)
+    # opts in to display expiry explicitly.
+    expires: bool = False
     handwriting_mode: Literal["handwrite", "code", "equation"] | None = None
     emphasis: bool = False
+    language: Literal["auto", "en", "ar-EG", "math", "code", "mixed"] = "auto"
+    direction: Literal["auto", "ltr", "rtl"] = "auto"
+    alignment: Literal["auto", "left", "right", "center"] = "auto"
+    semantic_role: str | None = Field(default=None, max_length=64)
+    explanation: str | None = Field(default=None, max_length=600)
+    # Professional motion primitives. "draw" preserves the historical
+    # progressive line/path reveal and remains the default for every legacy
+    # action and plan.
+    motion: Literal[
+        "draw",
+        "fade",
+        "slide_up",
+        "scale_in",
+        "grow_up",
+        "grow_right",
+        "none",
+    ] = "draw"
+    easing: Literal["linear", "ease_out", "ease_in_out"] = "linear"
 
     @model_validator(mode="after")
     def _valid_shape(self) -> Self:
@@ -224,6 +253,10 @@ class HighlightSpec(BaseModel):
     color: str | None = Field(default=None, max_length=32)
     start_fraction: float = Field(default=0.0, ge=0.0, le=1.0)
     end_fraction: float = Field(default=1.0, ge=0.0, le=1.0)
+    # Legacy actions use end_fraction as the reveal end and remain visible for
+    # readback.  New sentence-scoped text (headlines, handoffs, detail chips)
+    # opts in to display expiry explicitly.
+    expires: bool = False
 
     @model_validator(mode="after")
     def _valid_window(self) -> Self:
@@ -329,6 +362,57 @@ class SourceFigureSpec(BaseModel):
         return self
 
 
+class StoryEvent(BaseModel):
+    """One narration-linked visual beat for storytelling and coverage QA."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    event_id: str = Field(min_length=1, max_length=96)
+    segment_id: str = Field(min_length=1, max_length=128)
+    start_fraction: float = Field(ge=0.0, le=1.0)
+    end_fraction: float = Field(ge=0.0, le=1.0)
+    start_seconds: float = Field(ge=0.0)
+    end_seconds: float = Field(ge=0.0)
+    objective: str = Field(min_length=1, max_length=600)
+    visual_type: Literal[
+        "concept",
+        "illustration",
+        "workflow",
+        "comparison",
+        "chart",
+        "code",
+        "emphasis",
+        "summary",
+    ]
+    key_terms: list[str] = Field(default_factory=list, max_length=20)
+    narration_excerpt: str = Field(default="", max_length=800)
+    action_ids: list[str] = Field(default_factory=list, max_length=80)
+    # Structured teaching semantics for professional planning and QA. These
+    # fields are optional so every existing SceneSet and renderer remains
+    # backward compatible.
+    concept: str | None = Field(default=None, max_length=160)
+    concept_id: str | None = Field(default=None, max_length=96)
+    composition_family: str | None = Field(default=None, max_length=64)
+    unsupported_concept: bool = False
+    relationships: list[str] = Field(default_factory=list, max_length=12)
+    expected_understanding: str | None = Field(default=None, max_length=600)
+    visual_intent: str | None = Field(default=None, max_length=600)
+    semantic_source: Literal[
+        "narration",
+        "narration+design",
+        "lesson_structure",
+        "illustration",
+    ] = "narration"
+
+    @model_validator(mode="after")
+    def _ordering(self) -> Self:
+        if self.end_fraction < self.start_fraction:
+            raise ValueError("story event end_fraction must be >= start_fraction")
+        if self.end_seconds < self.start_seconds:
+            raise ValueError("story event end_seconds must be >= start_seconds")
+        return self
+
+
 class VisualSpec(BaseModel):
     """Whiteboard style and deterministic visual instructions."""
 
@@ -341,6 +425,7 @@ class VisualSpec(BaseModel):
     text_elements: list[TextElement] = Field(default_factory=list)
     drawing_steps: list[str] = Field(default_factory=list)
     drawing_actions: list[DrawingActionSpec] = Field(default_factory=list)
+    story_events: list[StoryEvent] = Field(default_factory=list)
     highlight_cues: list[HighlightSpec] = Field(default_factory=list)
     source_figures: list[SourceFigureSpec] = Field(default_factory=list)
     show_scene_title: bool = True
@@ -355,6 +440,14 @@ class VisualSpec(BaseModel):
             if cue.target_action_id not in action_ids:
                 raise ValueError(
                     "highlight target_action_id must reference a drawing action"
+                )
+        known_actions = set(action_ids)
+        for event in self.story_events:
+            missing = set(event.action_ids) - known_actions
+            if missing:
+                raise ValueError(
+                    f"story event {event.event_id!r} references unknown "
+                    f"drawing action(s): {', '.join(sorted(missing))}"
                 )
         figure_ids = [figure.figure_id for figure in self.source_figures]
         if len(figure_ids) != len(set(figure_ids)):
@@ -641,6 +734,63 @@ class ValidationReport(BaseModel):
         return "\n".join(lines)
 
 
+class NarrationPauseHintSpec(BaseModel):
+    """A text-anchored pause request preserved for provider adaptation."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    after_text: str = Field(min_length=1, max_length=300)
+    duration_ms: int = Field(ge=60, le=2_000)
+    kind: Literal["sentence", "clause", "emphasis", "transition"] = "clause"
+
+
+class NarrationPronunciationHintSpec(BaseModel):
+    """Provider-independent pronunciation metadata for one term."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    term: str = Field(min_length=1, max_length=300)
+    spoken: str | None = Field(default=None, max_length=300)
+    ipa: str | None = Field(default=None, max_length=300)
+    language: str = Field(default="en", min_length=1, max_length=32)
+
+
+class NarrationSegmentSpec(BaseModel):
+    """One spoken segment with canonical, visible, and provider input forms.
+
+    ``text`` remains the canonical educational wording. ``speech_text`` is the
+    exact text sent to TTS after deterministic Arabic terminology planning.
+    ``visual_text`` stays available for whiteboard/display review. Metadata is
+    preserved even when the selected provider cannot express it.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    segment_id: str = Field(min_length=1, max_length=128)
+    text: str = Field(min_length=1, max_length=4_000)
+    speech_text: str = Field(min_length=1, max_length=4_000)
+    visual_text: str = Field(min_length=1, max_length=4_000)
+    delivery_intent: Literal[
+        "explain",
+        "emphasize",
+        "question",
+        "reassure",
+        "example",
+        "contrast",
+        "conclude",
+    ] = "explain"
+    pause_hints: list[NarrationPauseHintSpec] = Field(default_factory=list, max_length=12)
+    emphasis_hints: list[str] = Field(default_factory=list, max_length=12)
+    pronunciation_hints: list[NarrationPronunciationHintSpec] = Field(
+        default_factory=list, max_length=20
+    )
+    key_point_ids: list[str] = Field(default_factory=list, max_length=20)
+    estimated_duration_seconds: float | None = Field(default=None, gt=0, le=600)
+    terminology_source: Literal[
+        "explicit", "terminology_map", "verbatim", "preserve_english_terms"
+    ] = "verbatim"
+
+
 class SceneSpec(BaseModel):
     """One coherent educational scene moving through the pipeline."""
 
@@ -654,6 +804,9 @@ class SceneSpec(BaseModel):
     section_title: str | None = None
     source_references: list[SourceReference] = Field(default_factory=list)
     narration: str = Field(min_length=1)
+    speech_narration: str | None = None
+    narration_segments: list[NarrationSegmentSpec] = Field(default_factory=list)
+    language: str = "en"
     narration_reference: str | None = None
     visual: VisualSpec
     target_duration_seconds: float = Field(gt=0, le=600)
@@ -677,7 +830,20 @@ class SceneSpec(BaseModel):
             )
         return value
 
-    @field_validator("title", "learning_objective", "narration", "section_title")
+    @field_validator("language")
+    @classmethod
+    def _valid_language(cls, value: str) -> str:
+        from ..core.languages import normalize_language
+
+        return normalize_language(value)
+
+    @field_validator(
+        "title",
+        "learning_objective",
+        "narration",
+        "speech_narration",
+        "section_title",
+    )
     @classmethod
     def _strip_required_text(cls, value: str | None) -> str | None:
         if value is None:
@@ -712,7 +878,24 @@ class SceneSpec(BaseModel):
             raise ValueError("A generating scene must not retain a prior validation report")
         if self.visual.allow_presenter:
             raise ValueError("Presenter video is not permitted by the product contract")
+        if self.narration_segments:
+            ids = [segment.segment_id for segment in self.narration_segments]
+            if len(ids) != len(set(ids)):
+                raise ValueError("narration_segments segment_id values must be unique")
+            if not self.speech_narration:
+                raise ValueError(
+                    "a scene with narration_segments must include speech_narration"
+                )
         return self
+
+    @property
+    def spoken_narration(self) -> str:
+        """Return provider input, falling back to canonical narration for legacy jobs."""
+        return self.speech_narration or self.narration
+
+    @property
+    def speech_narration_sha256(self) -> str:
+        return hashlib.sha256(self.spoken_narration.encode("utf-8")).hexdigest()
 
     @property
     def expected_visible_texts(self) -> list[str]:

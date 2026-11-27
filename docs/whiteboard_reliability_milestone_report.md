@@ -1,8 +1,8 @@
 # Whiteboard Reliability & Live Video Completion Report
 
-**Date:** 2026-11-18  
-**Branch:** `integration/full-team-integration`  
-**Base HEAD:** `969c8d5`  
+**Date:** 2026-11-18
+**Branch:** `integration/full-team-integration`
+**Base HEAD:** `969c8d5`
 **Semantic contract version:** `2.0`
 
 No push, merge, reset, rebase, clean, or history rewrite was performed. Live
@@ -249,7 +249,8 @@ When quota resets, the next live attempt should:
 
 ## 11. Remaining limitations
 
-- No live semantic MP4 exists yet; quota remains the blocker.
+- The original milestone had no live semantic MP4; section 13 records the later
+  live Qwen v10 MP4 and its curated benchmark result.
 - Semantic coordinate/number-line/flowchart layouts are deterministic but have
   not been visually reviewed by a teacher.
 - Fraction-bar labels and selected-part highlighting are compiler-derived and
@@ -267,3 +268,138 @@ When quota resets, the next live attempt should:
 - `src/ai_video_generator/services/pipeline_factory.py`
 - tests listed above and `docs/whiteboard_reliability_milestone_report.md`
 EOF
+## 13. Visual reliability follow-up (2026-11-19)
+
+The live Qwen v8 run exposed a compiler-level layout collision even though the
+technical pipeline completed. The follow-up work is documented here because it
+changes the semantic compiler and validation layer.
+
+### 13.1 Root cause
+
+- Every semantic diagram was compiled into the same `diagram` region.
+- Each diagram compiler used fixed absolute coordinates, so a fraction bar and
+  number line occupied the same pixels.
+- Diagram labels were emitted as ordinary `write_text` actions and slotted
+  against geometry.
+- The content region was only `0.07` high and the summary region `0.10` high,
+  which could not hold the generated explanations.
+- Long Visual Agent `exact_text` duplicated narration into a supplementary text
+  block.
+- Raw LaTeX from the model (`\frac{1}{5}`) was rendered literally.
+
+### 13.2 Deterministic safeguards
+
+- `whiteboard/text_metrics.py` measures text with the renderer's reference
+  canvas, fonts, indentation, and line spacing.
+- `compile_semantic_whiteboard()` allocates one explicit region per diagram and
+  maps each diagram's local coordinates into its own area.
+- Fraction and number-line labels are action labels placed by the renderer's
+  collision-aware label placer, not text slots.
+- `layout.text_overflow`, `layout.region_collision`,
+  `layout.action_outside_region`, and `diagram.region_collision` are structured
+  validation errors for strict plans.
+- Required diagram labels that cannot be placed cause a provider error instead
+  of disappearing silently.
+- Simple LaTeX fractions are normalized to plain text; duplicate equation steps
+  are removed.
+- A fraction-addition formula stated in narration is rendered as a plain equation
+  when the model omits the symbolic form.
+- A fraction bar adds the deterministic caption `N equal parts` when the
+  narration does not already state it.
+- PDF page IDs (`src-p1`) resolve to authored benchmark IDs (`src-frac-1`) only
+  when page number and section title match.
+
+### 13.3 Regression evidence
+
+- `tests/fixtures/semantic_fraction_collision.json` reproduces the previous
+  scene-1 collision.
+- The fixture compiles to `diagram-1` and `diagram-2`, non-overlapping, and
+  renders at 640x360 without a required-label failure.
+- New tests cover text overflow, overlapping diagram regions, LaTeX
+  normalization and deduplication, equation derivation, equal-parts captions,
+  and PDF-ID provenance aliases.
+- Full suite: **567 passed**, 3 dependency warnings.
+
+### 13.4 Live Qwen v10 result
+
+- Job: `qwen-fractions-visual-v10-20261119`
+- MP4: `artifacts/jobs/qwen-fractions-visual-v10-20261119/final/final.mp4`
+- 640x360, 12 fps, H.264/AAC, 30.698 s, 863,319 bytes
+- FFmpeg full decode: zero errors
+- Curated `fractions-core` benchmark: `ready_for_educational_use_after_review`,
+  **0 failed checks**, 5 warnings, 0 critical failures
+- Frame inspection: no text/region collision; formula `1/5 + 2/5 = 3/5` is
+  visibly rendered as plain text; fraction bar has five equal parts and three
+  highlighted parts with a `3/5` label.
+
+### 13.5 Bounded failure
+
+A later Qwen attempt (`qwen-fractions-visual-v11-20261119`) was rejected by the
+existing duration validator: scene 2 target `28.571 s`, measured `32.166 s`,
+delta `3.595 s` beyond the `3.0 s` failure tolerance. No MP4 was produced. This
+is recorded as model variance; the validator was not weakened.
+
+### 13.6 Remaining limitations
+
+- Qwen v10 introduced a `3/5` illustrative fraction in scene 1 that is not
+  verbatim in the page-1 source. It is mathematically consistent but should be
+  reviewed for source fidelity.
+- Display text is shortened with ellipsis when the model emits long
+  narration-like prose; the full text remains in the narration audio.
+- The curated benchmark warnings remain: symbolic formula narration, partial
+  `common denominator` wording, objective wording, TTS duration variance, and
+  OCR-unavailable page 3.
+- Human visual and pedagogical review remains required.
+
+## 14. OpenCode Go reliability follow-up (2026-11-20)
+
+OpenCode Go (`deepseek-v4.1-flash`) replaced local Qwen as the default planning
+provider. The renderer, compiler, provenance, and pacing fixes below were
+validated with three real cloud-generated lessons.
+
+### 14.1 Compiler and renderer fixes
+
+- Nested LaTeX text wrappers and square roots are normalized before rendering:
+  `\frac{\text{a}}{\text{b}}` becomes `a/b` and `\sqrt{25}` becomes `sqrt(25)`.
+- Superscript characters are normalized to caret notation (`3²` → `3^2`).
+- Point labels use diagonal fallback slots, so an origin label `(0,0)` can sit
+  clear of both axes instead of failing required-label placement.
+- Consecutive equivalent equation steps are merged deterministically, for
+  example `3^2 + 4^2` plus `9 + 16 = 25` becomes `3^2 + 4^2 = 25`.
+- Diagram action IDs are collision-safe when a scene contains two diagrams of
+  the same type (two fraction bars previously produced duplicate `bar1`,
+  `segment1`, ... IDs).
+- Generated axis ticks are excluded from provenance claims; plotted points,
+  labels, equations, and authored values remain classified.
+
+### 14.2 Evaluator and pacing fixes
+
+- Number words and digits compare equivalently (`six`/`6`, `twenty-four`/`24`).
+- Operator prefixes normalize `×` and `÷`, avoiding false contradictions such
+  as reading `÷ 2 = 12` as `2 = 12`.
+- The pacing model (`flite_calibrated_v2`) adds a numeric-token feature and was
+  refit on 13 measured flite narrations; RMSE is 0.60 s. The 3.0 s duration
+  failure tolerance was not changed.
+- Provenance counts are recomputed by the evaluator when runtime visible text
+  differs from the planning artifact; the mismatch is reported as a warning.
+
+### 14.3 Final live results
+
+| Case | Job | Result | Failures | MP4 |
+| --- | --- | --- | --- | --- |
+| Fractions | `opencode-fractions-v5-20261120` | ready after review | 0 | 26.773 s |
+| Geometry | `opencode-geometry-v3-20261120` | ready after review | 0 | 25.600 s |
+| Coordinate | `opencode-coordinate-v6-20261120` | ready after review | 0 | 31.274 s |
+
+All three MP4s decoded with zero FFmpeg errors. Final-run provenance had zero
+unsupported statements and zero source-ID errors.
+
+### 14.4 Remaining limitations
+
+- Geometry uses a rectangle diagram but still has no triangle shape; the
+  triangle area formula is rendered correctly as an equation.
+- Requested-target duration deltas remain warnings in some scenes even when
+  predicted-vs-measured runtime deltas pass the failure tolerance.
+- The persisted provenance report can lag runtime visible text; the evaluator
+  recomputes and warns instead of silently accepting the stale counts.
+- Page 3 OCR remains unavailable, and no human pedagogical review was done.

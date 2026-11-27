@@ -36,6 +36,7 @@ from ..agents.orchestration.runtime_adapter import (
 )
 from ..agents.scene_packaging.scene_packager_agent import ScenePackager
 from ..agents.scene_planning.llm import LLMClient
+from ..agents.scene_planning.pacing import duration_model_metadata
 from ..agents.scene_planning.prompts import (
     SCRIPT_PROMPT_VERSION,
     WHITEBOARD_PROMPT_VERSION,
@@ -131,6 +132,7 @@ class PDFWorkflowRequest:
     render_source_figures: bool = True
     figure_decisions: tuple[FigureUsageDecision | dict[str, Any], ...] = ()
     owner_id: str | None = None
+    measure_narration_durations: bool = False
 
     def __post_init__(self) -> None:
         path = Path(self.pdf_path)
@@ -148,8 +150,12 @@ class PDFWorkflowRequest:
             raise PDFWorkflowError(
                 "requested_duration_seconds must be between 5 and 3600"
             )
-        if not self.language.strip():
-            raise PDFWorkflowError("language must not be empty")
+        from ..core.languages import UnsupportedLanguageError, normalize_language
+
+        try:
+            object.__setattr__(self, "language", normalize_language(self.language))
+        except UnsupportedLanguageError as exc:
+            raise PDFWorkflowError(str(exc)) from exc
         if not isinstance(self.audience_level, AudienceLevel):
             raise PDFWorkflowError("audience_level must be an AudienceLevel")
         if self.max_scenes < 1 or self.max_scenes > 8:
@@ -160,6 +166,8 @@ class PDFWorkflowRequest:
             raise PDFWorkflowError("ocr_language must not be blank")
         if not isinstance(self.render_source_figures, bool):
             raise PDFWorkflowError("render_source_figures must be a boolean")
+        if not isinstance(self.measure_narration_durations, bool):
+            raise PDFWorkflowError("measure_narration_durations must be a boolean")
         if self.owner_id is not None:
             if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", self.owner_id):
                 raise PDFWorkflowError("owner_id must be a safe identifier")
@@ -485,6 +493,29 @@ class PDFWorkflow:
         return self._ingested
 
     # ------------------------------------------------------------ lesson plan
+    def _pacing_profile(self) -> str:
+        whiteboard = self.settings.provider.whiteboard
+        from ..core.languages import normalize_language
+
+        selected = (
+            whiteboard.narrator_ar
+            if normalize_language(self.request.language) == "ar-EG"
+            else whiteboard.narrator
+        )
+        kokoro = Path(whiteboard.kokoro_model_path).expanduser()
+        piper = Path(whiteboard.piper_model_path).expanduser()
+        if not kokoro.is_absolute():
+            kokoro = self.settings.project_root / kokoro
+        if not piper.is_absolute():
+            piper = self.settings.project_root / piper
+        from ..agents.scene_planning.pacing import resolve_pacing_profile
+
+        return resolve_pacing_profile(
+            selected,
+            kokoro_available=kokoro.is_file(),
+            piper_available=piper.is_file(),
+        )
+
     def _resolve_min_scene_duration(self) -> float:
         if self.request.min_scene_duration_seconds is not None:
             return float(self.request.min_scene_duration_seconds)
@@ -634,6 +665,7 @@ class PDFWorkflow:
                     )
                 result = self._planner_agent.plan(request)
             except Exception as exc:
+                self._write_planning_diagnostics(exc)
                 raise PDFWorkflowStageError("lesson_planning", exc) from exc
             _write_json(plan_path, result.lesson_plan.to_dict())
             _write_json(
@@ -660,6 +692,9 @@ class PDFWorkflow:
                 self.settings.planning.speech_words_per_second
                 if self.settings.planning.calibrate_script_durations
                 else None
+            ),
+            calibrate_script_durations=(
+                self.settings.planning.calibrate_script_durations
             ),
         )
 
@@ -774,7 +809,10 @@ class PDFWorkflow:
 
         try:
             components = build_planning_pipeline(
-                self.settings, self._get_llm_client()
+                self.settings,
+                self._get_llm_client(),
+                measure_narration_durations=self.request.measure_narration_durations,
+                language=self.request.language,
             )
             packages = list(components.planning.plan_lesson(lesson_plan))
         except Exception as exc:
@@ -800,17 +838,37 @@ class PDFWorkflow:
                     if self.settings.planning.calibrate_script_durations
                     else None
                 ),
+                "duration_model": (
+                    duration_model_metadata(
+                        words_per_second=self.settings.planning.speech_words_per_second,
+                        profile=self._pacing_profile(),
+                    )
+                    if self.settings.planning.calibrate_script_durations
+                    else {"model": "disabled"}
+                ),
             },
         )
         return packages, self.planning_dir
 
     # ---------------------------------------------------------------- runtime
     def _runtime_options(self) -> RuntimeSceneOptions:
+        from ..core.languages import normalize_language
+
+        whiteboard = self.settings.provider.whiteboard
         return RuntimeSceneOptions(
             whiteboard_style=self.settings.planning.whiteboard_style,
             background_color=self.settings.planning.background_color,
             accent_color=self.settings.planning.accent_color,
             show_scene_title=self.settings.planning.show_scene_title,
+            preserve_english_terms=(
+                normalize_language(self.request.language) == "ar-EG"
+                and whiteboard.narrator_ar == "gemini_tts"
+            ),
+            visual_storytelling=(
+                self.settings.planning.visual_storytelling
+                or self.settings.planning.professional_visuals
+            ),
+            professional_visuals=self.settings.planning.professional_visuals,
         )
 
     def _adapt(self, packages: list[Any], lesson_plan: LessonPlan) -> SceneSet:
@@ -819,6 +877,7 @@ class PDFWorkflow:
                 packages,
                 lesson_plan,
                 options=self._runtime_options(),
+                language=self.request.language,
             )
             if self.request.owner_id is not None:
                 scene_set.owner_id = self.request.owner_id
@@ -1047,6 +1106,10 @@ class PDFWorkflow:
                 "source_ids": [
                     excerpt.source_id for excerpt in package.source_excerpts
                 ],
+                "target_duration_seconds": brief.target_duration_seconds,
+                "predicted_duration_seconds": (
+                    package.timeline.total_duration_seconds
+                ),
                 "planned_duration_seconds": package.timeline.total_duration_seconds,
                 "source_figures": [
                     figure.model_dump(mode="json")
@@ -1057,6 +1120,13 @@ class PDFWorkflow:
                 zip(packages, lesson_plan.scenes)
             )
         )
+        duration_by_scene = {
+            item["scene_id"]: {
+                "target_duration_seconds": item["target_duration_seconds"],
+                "predicted_duration_seconds": item["predicted_duration_seconds"],
+            }
+            for item in scene_summaries
+        }
         if planning_only:
             quality = self._quality_report(
                 job_dir=None,
@@ -1110,6 +1180,7 @@ class PDFWorkflow:
                 sleep=self._sleep,
                 scene_cache_enabled=self._scene_cache_enabled,
                 source_root=media_job_dir,
+                language=self.request.language,
             )
             components.media_tools.ensure_available()
             job = components.orchestrator.run(scene_set, job_id=job_id)
@@ -1140,6 +1211,12 @@ class PDFWorkflow:
             {
                 "scene_id": scene.scene_id,
                 "status": scene.status.value,
+                "target_duration_seconds": duration_by_scene.get(
+                    scene.scene_id, {}
+                ).get("target_duration_seconds"),
+                "predicted_duration_seconds": duration_by_scene.get(
+                    scene.scene_id, {}
+                ).get("predicted_duration_seconds"),
                 "measured_duration_seconds": (
                     scene.media.video.duration_seconds
                     if scene.media.video is not None

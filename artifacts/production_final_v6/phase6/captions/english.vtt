@@ -1,0 +1,450 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:02.846
+Instead of writing every decision rule by hand,
+
+00:00:02.846 --> 00:00:07.025
+we show a program many examples and let it
+learn a pattern from them.
+
+00:00:07.825 --> 00:00:12.650
+The result is a model: a reusable mapping from
+input to prediction.
+
+00:00:13.450 --> 00:00:15.734
+The model does not memorize one house;
+
+00:00:15.734 --> 00:00:19.460
+it learns a relationship that can be applied to
+another house.
+
+00:00:19.760 --> 00:00:22.125
+A dataset is a collection of examples.
+
+00:00:22.495 --> 00:00:27.130
+Each example is a sample, and each sample is
+described by features.
+
+00:00:27.610 --> 00:00:30.054
+A feature is a measurable property,
+
+00:00:30.054 --> 00:00:34.245
+such as a house's size, age, or distance to the
+city center.
+
+00:00:34.725 --> 00:00:40.675
+A label is the answer we want to predict, such
+as the price or whether an email is spam.
+
+00:00:40.980 --> 00:00:44.423
+In supervised learning every training sample
+has a label,
+
+00:00:44.423 --> 00:00:47.745
+so the model can compare its prediction with
+the truth.
+
+00:00:48.020 --> 00:00:51.075
+A complete workflow starts with problem
+definition.
+
+00:00:51.485 --> 00:00:53.467
+Decide what the model will predict,
+
+00:00:53.467 --> 00:00:56.865
+who will use the prediction, and what errors
+are acceptable.
+
+00:00:57.270 --> 00:00:59.870
+Collect data that match the real use case.
+
+00:01:00.215 --> 00:01:05.600
+Inspect the data, correct obvious label errors,
+and record ambiguous cases.
+
+00:01:06.015 --> 00:01:10.980
+Split into training, validation, and test sets
+before fitting preprocessing.
+
+00:01:11.530 --> 00:01:15.210
+The validation set guides choices such as
+architecture,
+
+00:01:15.210 --> 00:01:17.485
+learning rate, and early stopping.
+
+00:01:17.985 --> 00:01:22.610
+Data quality and bias deserve as much attention
+as model architecture.
+
+00:01:23.005 --> 00:01:25.795
+Labels can be wrong or ambiguous.
+
+00:01:26.160 --> 00:01:29.630
+Features can be missing or measured differently
+across sites.
+
+00:01:30.045 --> 00:01:33.535
+A model trained on summer photographs may fail
+in winter.
+
+00:01:34.085 --> 00:01:39.565
+Clear scope, good data, and honest evaluation
+matter more than a complicated model.
+
+00:01:40.165 --> 00:01:42.720
+Regression predicts a continuous number,
+
+00:01:42.720 --> 00:01:46.360
+such as a house price, a temperature, or a
+delivery time.
+
+00:01:47.160 --> 00:01:50.270
+Here is a concrete first pass at the
+house-price problem.
+
+00:01:51.070 --> 00:01:53.495
+The table has one row per house.
+
+00:01:54.295 --> 00:01:56.230
+The label is the sale price.
+
+00:01:56.525 --> 00:01:59.465
+We split the rows into a training set and a
+test
+
+00:01:59.465 --> 00:02:02.160
+set before we compute any scaling statistic.
+
+00:02:02.580 --> 00:02:07.745
+We fit a simple linear regression on the
+training rows, then predict the test rows.
+
+00:02:08.205 --> 00:02:11.395
+The mean absolute error tells us the average
+size
+
+00:02:11.395 --> 00:02:14.585
+of the mistake in the same currency as the
+price.
+
+00:02:15.085 --> 00:02:17.791
+Classification predicts a category,
+
+00:02:17.791 --> 00:02:22.585
+such as spam or not spam, cat or dog, or a
+disease risk level.
+
+00:02:23.070 --> 00:02:26.985
+The same dataset can support different tasks
+depending on the label.
+
+00:02:27.260 --> 00:02:31.483
+A price is a regression target; a price band
+such as low,
+
+00:02:31.483 --> 00:02:35.855
+medium, or high turns the same problem into
+classification.
+
+00:02:36.655 --> 00:02:42.120
+A classification model might learn a boundary
+that separates spam from ordinary email.
+
+00:02:42.620 --> 00:02:45.495
+Unsupervised learning works without labels.
+
+00:02:45.920 --> 00:02:49.235
+Clustering groups samples that are similar to
+one another.
+
+00:02:49.705 --> 00:02:54.329
+A company might group customers by purchase
+frequency and average spending,
+
+00:02:54.329 --> 00:02:57.165
+then design different services for each group.
+
+00:02:57.490 --> 00:03:00.810
+The algorithm does not know the group names in
+advance.
+
+00:03:01.210 --> 00:03:05.970
+The analyst interprets the clusters and decides
+whether they are meaningful.
+
+00:03:06.470 --> 00:03:10.920
+A neural network is a flexible model built from
+layers of simple units.
+
+00:03:11.470 --> 00:03:15.150
+The weights and biases are the parameters
+learned during training.
+
+00:03:15.950 --> 00:03:20.575
+A forward pass carries the input through the
+layers and produces an output.
+
+00:03:21.010 --> 00:03:23.877
+Backpropagation then carries the error backward
+
+00:03:23.877 --> 00:03:26.745
+and computes how each weight contributed to it.
+
+00:03:27.070 --> 00:03:29.200
+The optimiser updates the weights.
+
+00:03:29.580 --> 00:03:31.925
+This cycle repeats many times.
+
+00:03:32.245 --> 00:03:35.012
+Training is the process of adjusting a model's
+
+00:03:35.012 --> 00:03:38.380
+parameters so its predictions move closer to
+the labels.
+
+00:03:39.180 --> 00:03:42.190
+A small training loop makes the mechanics
+concrete.
+
+00:03:42.740 --> 00:03:46.930
+A loss function measures the difference between
+a prediction and the target.
+
+00:03:47.230 --> 00:03:48.905
+Start with random weights.
+
+00:03:49.215 --> 00:03:51.832
+Take one mini-batch, compute the forward pass,
+
+00:03:51.832 --> 00:03:54.905
+and compare the output with the labels using
+the loss.
+
+00:03:55.300 --> 00:03:58.295
+Backpropagation gives the gradient for every
+weight.
+
+00:03:58.650 --> 00:04:03.005
+The optimiser updates each weight by a small
+step opposite the gradient.
+
+00:04:03.330 --> 00:04:04.950
+Repeat for the next batch.
+
+00:04:05.450 --> 00:04:10.910
+The loss turns many individual errors into one
+number that the optimiser can reduce.
+
+00:04:11.400 --> 00:04:15.207
+Gradient descent computes the slope of the loss
+with respect to
+
+00:04:15.207 --> 00:04:19.195
+each parameter and moves the parameters in the
+downhill direction.
+
+00:04:19.705 --> 00:04:22.235
+The learning rate controls the step size.
+
+00:04:22.510 --> 00:04:27.895
+If it is too large, training can jump past a
+good region, oscillate, or diverge.
+
+00:04:28.260 --> 00:04:32.770
+If it is too small, training is stable but slow
+and may appear stuck.
+
+00:04:33.020 --> 00:04:36.422
+Overfitting means learning details that are
+specific to
+
+00:04:36.422 --> 00:04:39.885
+the training examples but not to the underlying
+concept.
+
+00:04:40.375 --> 00:04:45.276
+Underfitting means the model is too simple or
+training is insufficient,
+
+00:04:45.276 --> 00:04:49.555
+so it misses the pattern in both training and
+validation data.
+
+00:04:49.860 --> 00:04:53.628
+A model with many parameters can memorize a
+small dataset,
+
+00:04:53.628 --> 00:04:58.630
+while a model with too few parameters can fail
+to represent the relationship.
+
+00:04:59.430 --> 00:05:03.390
+The right capacity depends on the amount and
+quality of data.
+
+00:05:03.945 --> 00:05:09.065
+Generalization is the ability to perform well
+on data the model has not seen.
+
+00:05:09.495 --> 00:05:12.625
+It is the central goal, not a secondary metric.
+
+00:05:12.925 --> 00:05:17.625
+Evaluation must therefore use data that were
+not used to fit the parameters.
+
+00:05:18.425 --> 00:05:23.430
+The test set is used once, at the end, to
+estimate final performance.
+
+00:05:23.735 --> 00:05:27.364
+Reusing the test set for tuning turns it into
+another
+
+00:05:27.364 --> 00:05:31.130
+validation set and makes the final estimate
+optimistic.
+
+00:05:31.930 --> 00:05:37.595
+Data leakage occurs when information from the
+test set or the future enters training.
+
+00:05:37.875 --> 00:05:43.509
+Scaling features before splitting, using a
+patient's later records to predict an earlier
+
+00:05:43.509 --> 00:05:48.695
+outcome, or including an identifier correlated
+with the label can create leakage.
+
+00:05:49.325 --> 00:05:54.438
+A clean pipeline splits first, fits
+preprocessing on training data only,
+
+00:05:54.438 --> 00:05:59.125
+and applies the frozen transformation to
+validation and test data.
+
+00:05:59.415 --> 00:06:03.660
+Leakage can produce near-perfect scores that
+collapse in production.
+
+00:06:04.160 --> 00:06:07.333
+A confusion matrix separates true positives,
+
+00:06:07.333 --> 00:06:11.155
+true negatives, false positives, and false
+negatives.
+
+00:06:11.955 --> 00:06:14.950
+Consider a spam filter with one hundred emails.
+
+00:06:15.305 --> 00:06:17.980
+The model predicts spam for twenty emails.
+
+00:06:18.355 --> 00:06:23.230
+Fifteen of those are truly spam, and five are
+ordinary messages.
+
+00:06:23.630 --> 00:06:27.515
+It also misses ten spam emails that it labels
+ordinary.
+
+00:06:28.315 --> 00:06:31.865
+Precision measures how many predicted positives
+are correct.
+
+00:06:32.155 --> 00:06:35.450
+Recall measures how many real positives were
+found.
+
+00:06:36.000 --> 00:06:40.895
+Precision is fifteen divided by twenty, which
+is 0.75.
+
+00:06:41.425 --> 00:06:45.097
+Recall is fifteen divided by twenty-five
+
+00:06:45.097 --> 00:06:48.035
+real spam emails, which is 0.60.
+
+00:06:48.595 --> 00:06:52.542
+Accuracy may still look high because most
+emails are ordinary,
+
+00:06:52.542 --> 00:06:57.635
+but the missed spam and the blocked messages
+are the errors users actually feel.
+
+00:06:57.885 --> 00:07:03.604
+Calibration asks whether predicted
+probabilities match observed frequencies:
+
+00:07:03.604 --> 00:07:06.991
+a model that says 0.9 should be correct about
+
+00:07:06.991 --> 00:07:11.205
+90 percent of the time among examples where it
+says 0.9.
+
+00:07:11.765 --> 00:07:15.905
+A model can rank examples well and still be
+poorly calibrated.
+
+00:07:16.200 --> 00:07:20.295
+When the probability itself drives a decision,
+calibration matters.
+
+00:07:20.895 --> 00:07:23.995
+Deployment is where the lesson becomes
+operational.
+
+00:07:24.795 --> 00:07:30.280
+Deployment adds latency, traffic, privacy, and
+monitoring concerns.
+
+00:07:30.575 --> 00:07:33.170
+Log predictions and confidence scores,
+
+00:07:33.170 --> 00:07:36.720
+protect user data, and watch the input
+distribution.
+
+00:07:37.520 --> 00:07:41.420
+In production, the transaction mix changes
+during a holiday,
+
+00:07:41.420 --> 00:07:45.255
+a new payment method appears, and the model's
+inputs drift.
+
+00:07:45.805 --> 00:07:50.070
+A model that was accurate at launch can decay
+without any code change.
+
+00:07:50.870 --> 00:07:53.894
+A retraining trigger should be defined in
+advance,
+
+00:07:53.894 --> 00:07:59.035
+and the new model should pass the same
+validation and shadow testing as the original.
+
+00:07:59.315 --> 00:08:01.140
+Rollback must be possible.
+
+00:08:01.440 --> 00:08:04.270
+A larger model is not automatically better,
+
+00:08:04.270 --> 00:08:07.890
+and a high test score is not automatically
+trustworthy.
+
+00:08:08.690 --> 00:08:11.623
+The goal is not a model that never changes;
+
+00:08:11.623 --> 00:08:15.375
+it is a system that detects change and responds
+safely.

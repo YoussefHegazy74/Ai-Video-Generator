@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Iterable
 
+from ...core.languages import normalize_language, script_words_per_second
 from ...models.base import ContractError, ContractModel, require_enum, require_text
 from ...models.scene import ScenePlanningInput, SceneScript
 from ...whiteboard.diagram_validation import (
@@ -36,6 +37,13 @@ class IssueSeverity(str, Enum):
 
     ERROR = "error"
     WARNING = "warning"
+
+
+def narration_word_limit(planning_input: ScenePlanningInput) -> int:
+    """Return the allowed narration word count for the scene language."""
+    rate = script_words_per_second("ar-EG")
+    budget = max(12, int(round(planning_input.target_duration_seconds * rate)))
+    return budget + max(2, int(round(budget * 0.05)))
 
 
 @dataclass(frozen=True, slots=True)
@@ -246,6 +254,36 @@ def validate_script(
                 )
             )
 
+        if normalize_language(planning_input.preferences.language) == "ar-EG":
+            # Arabic Edge TTS measures near 1.5 words/s including sentence
+            # pauses. Budget deterministically so the measured audio, not the
+            # model's optimistic duration estimate, determines chapter length.
+            allowed = narration_word_limit(planning_input)
+            if script.word_count > allowed:
+                issues.append(
+                    _warning(
+                        "script.word_budget_exceeded",
+                        f"Egyptian Arabic narration has {script.word_count} words; "
+                        f"the maximum for a {target:.1f}s scene is {allowed} "
+                        f"words at {script_words_per_second('ar-EG'):.2f} words/s. "
+                        "Shorten the narration while preserving every key point "
+                        "and worked step.",
+                        "script.segments",
+                    )
+                )
+            minimum = max(12, int(round(allowed * 0.8)))
+            if script.word_count < minimum:
+                issues.append(
+                    _warning(
+                        "script.under_budget",
+                        f"Egyptian Arabic narration has only {script.word_count} "
+                        f"words; a {target:.1f}s scene needs at least {minimum} "
+                        "words. Add a genuine explanation, derivation step, or "
+                        "worked example. Never repeat text or add filler.",
+                        "script.segments",
+                    )
+                )
+
     configured_language = planning_input.preferences.language.strip().casefold()
     script_language = script.language.strip().casefold()
     if (
@@ -263,6 +301,60 @@ def validate_script(
                 "script.language",
             )
         )
+
+    from .naturalness import narration_naturalness_issues
+
+    # Naturalness applies to what the learner hears, not to a canonical text
+    # that may deliberately preserve English terms for the whiteboard.
+    for code, message in narration_naturalness_issues(
+        script.spoken_narration,
+        normalize_language(planning_input.preferences.language),
+    ):
+        issues.append(_warning(code, message, "script.segments"))
+
+    spoken = script.spoken_narration.casefold()
+    canonical = script.narration.casefold()
+    for segment in script.segments:
+        for hint in segment.pause_hints:
+            if (
+                hint.after_text.casefold() not in spoken
+                and hint.after_text.casefold() not in canonical
+            ):
+                issues.append(
+                    _warning(
+                        "script.pause_hint_not_found",
+                        f"pause hint after '{hint.after_text}' does not occur in "
+                        f"segment '{segment.segment_id}'",
+                        "script.segments.pause_hints",
+                    )
+                )
+        for term in segment.emphasis_hints:
+            if (
+                term.casefold() not in spoken
+                and term.casefold() not in canonical
+            ):
+                issues.append(
+                    _warning(
+                        "script.emphasis_hint_not_found",
+                        f"emphasis hint '{term}' does not occur in segment "
+                        f"'{segment.segment_id}'",
+                        "script.segments.emphasis_hints",
+                    )
+                )
+        for hint in segment.pronunciation_hints:
+            if (
+                hint.term.casefold() not in spoken
+                and hint.term.casefold() not in canonical
+                and hint.term.casefold() not in (hint.spoken or "").casefold()
+            ):
+                issues.append(
+                    _warning(
+                        "script.pronunciation_hint_not_found",
+                        f"pronunciation term '{hint.term}' does not occur in "
+                        f"segment '{segment.segment_id}'",
+                        "script.segments.pronunciation_hints",
+                    )
+                )
 
     return _report(issues)
 

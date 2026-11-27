@@ -31,6 +31,7 @@ Provider facts:
 from __future__ import annotations
 
 import json
+import os
 import random
 import re
 import time
@@ -526,6 +527,10 @@ class GroqLLMClient:
                 else self.max_output_tokens
             ),
         }
+        if "gpt-oss" in self.model.casefold():
+            effort = os.environ.get("AIVG_GROQ_REASONING_EFFORT", "low").strip()
+            if effort and effort.casefold() != "default":
+                parameters["reasoning_effort"] = effort
         request_parameters = tuple(
             sorted(key for key in parameters if key != "messages")
         )

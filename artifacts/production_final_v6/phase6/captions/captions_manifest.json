@@ -1,0 +1,36 @@
+{
+  "schema_version": "6.0-bilingual-captions",
+  "timing": "absolute master_start_seconds / master_end_seconds",
+  "languages": {
+    "en": {
+      "manifest": "artifacts/production_final_v6/phase5/english/english_phase5_manifest.json",
+      "master_seconds": 495.675,
+      "cues": 121,
+      "first_start_seconds": 0.0,
+      "last_end_seconds": 495.375,
+      "tail_seconds": 0.3,
+      "max_line_chars": 47,
+      "max_lines": 2,
+      "validation": "PASS",
+      "errors": [],
+      "srt": "artifacts/production_final_v6/phase6/captions/english.srt",
+      "vtt": "artifacts/production_final_v6/phase6/captions/english.vtt"
+    },
+    "ar-EG": {
+      "manifest": "artifacts/production_final_v6/phase4/arabic/arabic_phase4_manifest.json",
+      "master_seconds": 445.235,
+      "cues": 130,
+      "first_start_seconds": 0.05,
+      "last_end_seconds": 444.835,
+      "tail_seconds": 0.4,
+      "max_line_chars": 38,
+      "max_lines": 2,
+      "validation": "PASS",
+      "errors": [],
+      "srt": "artifacts/production_final_v6/phase6/captions/arabic.srt",
+      "vtt": "artifacts/production_final_v6/phase6/captions/arabic.vtt"
+    }
+  },
+  "status": "PASS",
+  "errors": []
+}

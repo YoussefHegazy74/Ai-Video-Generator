@@ -210,6 +210,11 @@ def main(argv: list[str] | None = None) -> int:
                 background_color=settings.planning.background_color,
                 accent_color=settings.planning.accent_color,
                 show_scene_title=settings.planning.show_scene_title,
+                visual_storytelling=(
+                    settings.planning.visual_storytelling
+                    or settings.planning.professional_visuals
+                ),
+                professional_visuals=settings.planning.professional_visuals,
             ),
         )
 

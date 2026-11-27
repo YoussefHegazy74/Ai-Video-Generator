@@ -1,0 +1,1522 @@
+[
+ {
+  "index": 0,
+  "sentence": "أهلاً بيكم في درس النهارده.",
+  "match": {
+   "sentence_index": 0,
+   "tokens": 5,
+   "matched": 5,
+   "matched_fraction": 1.0,
+   "mean_similarity": 0.9714,
+   "strong_matches": 5,
+   "first_known": 0,
+   "last_known": 4,
+   "first_asr": 0,
+   "last_asr": 4
+  }
+ },
+ {
+  "index": 1,
+  "sentence": "الـ Model مش بيحفظ بيت واحد؛ هو بيتعلم علاقة تنفع لبيت تاني.",
+  "match": {
+   "sentence_index": 1,
+   "tokens": 12,
+   "matched": 10,
+   "matched_fraction": 0.8333,
+   "mean_similarity": 0.9134,
+   "strong_matches": 10,
+   "first_known": 6,
+   "last_known": 15,
+   "first_asr": 5,
+   "last_asr": 14
+  }
+ },
+ {
+  "index": 2,
+  "sentence": "جودة العلاقة دي بتعتمد على الأمثلة والـ Features وصدق التقييم.",
+  "match": {
+   "sentence_index": 2,
+   "tokens": 10,
+   "matched": 9,
+   "matched_fraction": 0.9,
+   "mean_similarity": 0.9843,
+   "strong_matches": 9,
+   "first_known": 17,
+   "last_known": 26,
+   "first_asr": 15,
+   "last_asr": 23
+  }
+ },
+ {
+  "index": 3,
+  "sentence": "النتيجة اسمها Model، وده Mapping من الـ Input للـ Prediction.",
+  "match": {
+   "sentence_index": 3,
+   "tokens": 10,
+   "matched": 7,
+   "matched_fraction": 0.7,
+   "mean_similarity": 0.8852,
+   "strong_matches": 7,
+   "first_known": 27,
+   "last_known": 33,
+   "first_asr": 24,
+   "last_asr": 30
+  }
+ },
+ {
+  "index": 4,
+  "sentence": "الـ Training هو عملية تعديل Parameters الـ Model عشان توقعاته تقرب من الـ Labels.",
+  "match": {
+   "sentence_index": 4,
+   "tokens": 14,
+   "matched": 10,
+   "matched_fraction": 0.7143,
+   "mean_similarity": 0.7318,
+   "strong_matches": 10,
+   "first_known": 38,
+   "last_known": 48,
+   "first_asr": 32,
+   "last_asr": 41
+  }
+ },
+ {
+  "index": 5,
+  "sentence": "طيب إيه هو الـ Dataset؟",
+  "match": {
+   "sentence_index": 5,
+   "tokens": 5,
+   "matched": 3,
+   "matched_fraction": 0.6,
+   "mean_similarity": 1.0,
+   "strong_matches": 3,
+   "first_known": 51,
+   "last_known": 53,
+   "first_asr": 44,
+   "last_asr": 46
+  }
+ },
+ {
+  "index": 6,
+  "sentence": "الـ Dataset مجموعة من الأمثلة.",
+  "match": {
+   "sentence_index": 6,
+   "tokens": 5,
+   "matched": 3,
+   "matched_fraction": 0.6,
+   "mean_similarity": 0.6,
+   "strong_matches": 3,
+   "first_known": 58,
+   "last_known": 60,
+   "first_asr": 49,
+   "last_asr": 51
+  }
+ },
+ {
+  "index": 7,
+  "sentence": "كل مثال اسمه Sample، وكل Sample بيوصفها Features.",
+  "match": {
+   "sentence_index": 7,
+   "tokens": 8,
+   "matched": 8,
+   "matched_fraction": 1.0,
+   "mean_similarity": 0.96,
+   "strong_matches": 8,
+   "first_known": 61,
+   "last_known": 68,
+   "first_asr": 52,
+   "last_asr": 59
+  }
+ },
+ {
+  "index": 8,
+  "sentence": "الـ Feature هي خاصية قابلة للقياس، زي مساحة البيت أو عمره أو المسافة عن المركز.",
+  "match": {
+   "sentence_index": 8,
+   "tokens": 15,
+   "matched": 14,
+   "matched_fraction": 0.9333,
+   "mean_similarity": 0.9788,
+   "strong_matches": 14,
+   "first_known": 70,
+   "last_known": 83,
+   "first_asr": 60,
+   "last_asr": 73
+  }
+ },
+ {
+  "index": 9,
+  "sentence": "الـ Label هي الإجابة اللي عايزين نتوقعها، زي السعر أو إذا كان الإيميل Spam ولا لأ.",
+  "match": {
+   "sentence_index": 9,
+   "tokens": 16,
+   "matched": 15,
+   "matched_fraction": 0.9375,
+   "mean_similarity": 0.9776,
+   "strong_matches": 15,
+   "first_known": 85,
+   "last_known": 99,
+   "first_asr": 74,
+   "last_asr": 88
+  }
+ },
+ {
+  "index": 10,
+  "sentence": "الـ Workflow الكامل بيبدأ بتعريف المشكلة.",
+  "match": {
+   "sentence_index": 10,
+   "tokens": 6,
+   "matched": 4,
+   "matched_fraction": 0.6667,
+   "mean_similarity": 0.7441,
+   "strong_matches": 4,
+   "first_known": 102,
+   "last_known": 105,
+   "first_asr": 90,
+   "last_asr": 93
+  }
+ },
+ {
+  "index": 11,
+  "sentence": "حدد الـ Model هيتوقع إيه، مين هيستخدم التوقع، وإيه الأخطاء المقبولة.",
+  "match": {
+   "sentence_index": 11,
+   "tokens": 11,
+   "matched": 9,
+   "matched_fraction": 0.8182,
+   "mean_similarity": 0.8431,
+   "strong_matches": 9,
+   "first_known": 106,
+   "last_known": 116,
+   "first_asr": 94,
+   "last_asr": 104
+  }
+ },
+ {
+  "index": 12,
+  "sentence": "اجمع Data تمثل الاستخدام الحقيقي.",
+  "match": {
+   "sentence_index": 12,
+   "tokens": 5,
+   "matched": 5,
+   "matched_fraction": 1.0,
+   "mean_similarity": 0.9338,
+   "strong_matches": 5,
+   "first_known": 117,
+   "last_known": 121,
+   "first_asr": 105,
+   "last_asr": 109
+  }
+ },
+ {
+  "index": 13,
+  "sentence": "افحص الـ Data، صحح أخطاء الـ Labels الواضحة، وسجل الحالات الغامضة.",
+  "match": {
+   "sentence_index": 13,
+   "tokens": 11,
+   "matched": 6,
+   "matched_fraction": 0.5455,
+   "mean_similarity": 0.8519,
+   "strong_matches": 6,
+   "first_known": 126,
+   "last_known": 132,
+   "first_asr": 111,
+   "last_asr": 117
+  }
+ },
+ {
+  "index": 14,
+  "sentence": "اقسم لـ Training وValidation وTest قبل ما تعمل أي Preprocessing.",
+  "match": {
+   "sentence_index": 14,
+   "tokens": 10,
+   "matched": 7,
+   "matched_fraction": 0.7,
+   "mean_similarity": 0.7254,
+   "strong_matches": 7,
+   "first_known": 133,
+   "last_known": 141,
+   "first_asr": 118,
+   "last_asr": 125
+  }
+ },
+ {
+  "index": 15,
+  "sentence": "الـ Training Set للتعلم، الـ Validation Set للاختيار، والـ Test Set للتقييم النهائي.",
+  "match": {
+   "sentence_index": 15,
+   "tokens": 13,
+   "matched": 6,
+   "matched_fraction": 0.4615,
+   "mean_similarity": 0.6221,
+   "strong_matches": 6,
+   "first_known": 143,
+   "last_known": 155,
+   "first_asr": 127,
+   "last_asr": 135
+  }
+ },
+ {
+  "index": 16,
+  "sentence": "كل نوع ليه Preprocessing مختلف، لكن المبدأ واحد: لازم الـ Features تكون متاحة وقت الـ Prediction وممثلة للاستخدام الحقيقي.",
+  "match": {
+   "sentence_index": 16,
+   "tokens": 19,
+   "matched": 13,
+   "matched_fraction": 0.6842,
+   "mean_similarity": 0.9221,
+   "strong_matches": 13,
+   "first_known": 156,
+   "last_known": 174,
+   "first_asr": 136,
+   "last_asr": 149
+  }
+ },
+ {
+  "index": 17,
+  "sentence": "القيم الناقصة والـ Outliers لازم يتعالجوا قبل التدريب، مش بعده.",
+  "match": {
+   "sentence_index": 17,
+   "tokens": 10,
+   "matched": 9,
+   "matched_fraction": 0.9,
+   "mean_similarity": 0.8479,
+   "strong_matches": 8,
+   "first_known": 175,
+   "last_known": 184,
+   "first_asr": 150,
+   "last_asr": 159
+  }
+ },
+ {
+  "index": 18,
+  "sentence": "والـ Data الصغيرة ممكن تعطي نتائج غير مستقرة؛ اختبار على عينة صغيرة مش كفاية للحكم على النظام.",
+  "match": {
+   "sentence_index": 18,
+   "tokens": 17,
+   "matched": 14,
+   "matched_fraction": 0.8235,
+   "mean_similarity": 0.9046,
+   "strong_matches": 14,
+   "first_known": 187,
+   "last_known": 201,
+   "first_asr": 161,
+   "last_asr": 175
+  }
+ },
+ {
+  "index": 19,
+  "sentence": "عشان كده بنبدأ بفحص البيانات ونوثق مصادرها قبل أي Modeling.",
+  "match": {
+   "sentence_index": 19,
+   "tokens": 10,
+   "matched": 9,
+   "matched_fraction": 0.9,
+   "mean_similarity": 0.9877,
+   "strong_matches": 9,
+   "first_known": 202,
+   "last_known": 210,
+   "first_asr": 176,
+   "last_asr": 184
+  }
+ },
+ {
+  "index": 20,
+  "sentence": "الـ Regression بيتوقع رقم مستمر، زي سعر بيت أو درجة حرارة أو وقت توصيل.",
+  "match": {
+   "sentence_index": 20,
+   "tokens": 14,
+   "matched": 12,
+   "matched_fraction": 0.8571,
+   "mean_similarity": 0.9091,
+   "strong_matches": 12,
+   "first_known": 214,
+   "last_known": 225,
+   "first_asr": 186,
+   "last_asr": 197
+  }
+ },
+ {
+  "index": 21,
+  "sentence": "تعالوا نشوف مثال بيت عملي.",
+  "match": {
+   "sentence_index": 21,
+   "tokens": 5,
+   "matched": 5,
+   "matched_fraction": 1.0,
+   "mean_similarity": 0.9778,
+   "strong_matches": 5,
+   "first_known": 226,
+   "last_known": 230,
+   "first_asr": 198,
+   "last_asr": 202
+  }
+ },
+ {
+  "index": 22,
+  "sentence": "الجدول فيه صف لكل بيت.",
+  "match": {
+   "sentence_index": 22,
+   "tokens": 5,
+   "matched": 4,
+   "matched_fraction": 0.8,
+   "mean_similarity": 0.8214,
+   "strong_matches": 4,
+   "first_known": 231,
+   "last_known": 235,
+   "first_asr": 203,
+   "last_asr": 207
+  }
+ },
+ {
+  "index": 23,
+  "sentence": "الـ Features هي المساحة بالمتر، العمر بالسنين، المسافة عن وسط البلد، وعدد الغرف.",
+  "match": {
+   "sentence_index": 23,
+   "tokens": 13,
+   "matched": 12,
+   "matched_fraction": 0.9231,
+   "mean_similarity": 0.9621,
+   "strong_matches": 12,
+   "first_known": 237,
+   "last_known": 248,
+   "first_asr": 208,
+   "last_asr": 219
+  }
+ },
+ {
+  "index": 24,
+  "sentence": "الـ Label هو سعر البيع.",
+  "match": {
+   "sentence_index": 24,
+   "tokens": 5,
+   "matched": 4,
+   "matched_fraction": 0.8,
+   "mean_similarity": 0.945,
+   "strong_matches": 4,
+   "first_known": 250,
+   "last_known": 253,
+   "first_asr": 220,
+   "last_asr": 223
+  }
+ },
+ {
+  "index": 25,
+  "sentence": "بنقسم الصفوف لـ Training وTest قبل أي Scaling.",
+  "match": {
+   "sentence_index": 25,
+   "tokens": 8,
+   "matched": 7,
+   "matched_fraction": 0.875,
+   "mean_similarity": 0.9057,
+   "strong_matches": 7,
+   "first_known": 254,
+   "last_known": 261,
+   "first_asr": 224,
+   "last_asr": 230
+  }
+ },
+ {
+  "index": 26,
+  "sentence": "بنfit Linear Regression بسيط على صفوف التدريب، ونتوقع صفوف الاختبار.",
+  "match": {
+   "sentence_index": 26,
+   "tokens": 10,
+   "matched": 8,
+   "matched_fraction": 0.8,
+   "mean_similarity": 0.7852,
+   "strong_matches": 8,
+   "first_known": 264,
+   "last_known": 271,
+   "first_asr": 233,
+   "last_asr": 240
+  }
+ },
+ {
+  "index": 27,
+  "sentence": "الـ Mean Absolute Error بيقولنا متوسط حجم الغلط بنفس عملة السعر.",
+  "match": {
+   "sentence_index": 27,
+   "tokens": 11,
+   "matched": 9,
+   "matched_fraction": 0.8182,
+   "mean_similarity": 0.8096,
+   "strong_matches": 9,
+   "first_known": 273,
+   "last_known": 282,
+   "first_asr": 241,
+   "last_asr": 250
+  }
+ },
+ {
+  "index": 28,
+  "sentence": "نفس الـ Dataset ممكن يخدم Taskين حسب الـ Label.",
+  "match": {
+   "sentence_index": 28,
+   "tokens": 9,
+   "matched": 6,
+   "matched_fraction": 0.6667,
+   "mean_similarity": 0.7943,
+   "strong_matches": 6,
+   "first_known": 283,
+   "last_known": 291,
+   "first_asr": 251,
+   "last_asr": 257
+  }
+ },
+ {
+  "index": 29,
+  "sentence": "الـ Classification بيتوقع فئة، زي Spam أو Not Spam، قطة أو كلب، أو مستوى خطر.",
+  "match": {
+   "sentence_index": 29,
+   "tokens": 15,
+   "matched": 11,
+   "matched_fraction": 0.7333,
+   "mean_similarity": 0.8769,
+   "strong_matches": 11,
+   "first_known": 293,
+   "last_known": 306,
+   "first_asr": 258,
+   "last_asr": 270
+  }
+ },
+ {
+  "index": 30,
+  "sentence": "الـ Regression Model ممكن يتعلم Line أو Curve بتربط مساحة البيت ومكانه بالسعر.",
+  "match": {
+   "sentence_index": 30,
+   "tokens": 13,
+   "matched": 9,
+   "matched_fraction": 0.6923,
+   "mean_similarity": 0.8029,
+   "strong_matches": 8,
+   "first_known": 310,
+   "last_known": 319,
+   "first_asr": 271,
+   "last_asr": 281
+  }
+ },
+ {
+  "index": 31,
+  "sentence": "الخط مش هيمشي على كل نقطة تدريب لأن الداتا فيها Noise، والهدف إنه يلتقط الاتجاه اللي ينفع لبيوت جديدة.",
+  "match": {
+   "sentence_index": 31,
+   "tokens": 19,
+   "matched": 17,
+   "matched_fraction": 0.8947,
+   "mean_similarity": 0.8947,
+   "strong_matches": 17,
+   "first_known": 320,
+   "last_known": 338,
+   "first_asr": 282,
+   "last_asr": 300
+  }
+ },
+ {
+  "index": 32,
+  "sentence": "الـ Classification Model ممكن يتعلم Boundary بتفصل الـ Spam عن الإيميل العادي.",
+  "match": {
+   "sentence_index": 32,
+   "tokens": 12,
+   "matched": 10,
+   "matched_fraction": 0.8333,
+   "mean_similarity": 0.9041,
+   "strong_matches": 10,
+   "first_known": 340,
+   "last_known": 350,
+   "first_asr": 301,
+   "last_asr": 310
+  }
+ },
+ {
+  "index": 33,
+  "sentence": "الـ Boundary ممكن تكون Line أو Curve أو Surface معقد في Feature Space عالي الأبعاد.",
+  "match": {
+   "sentence_index": 33,
+   "tokens": 15,
+   "matched": 11,
+   "matched_fraction": 0.7333,
+   "mean_similarity": 0.7386,
+   "strong_matches": 11,
+   "first_known": 352,
+   "last_known": 365,
+   "first_asr": 311,
+   "last_asr": 324
+  }
+ },
+ {
+  "index": 34,
+  "sentence": "الـ Unsupervised Learning بيشتغل من غير Labels.",
+  "match": {
+   "sentence_index": 34,
+   "tokens": 7,
+   "matched": 5,
+   "matched_fraction": 0.7143,
+   "mean_similarity": 0.6742,
+   "strong_matches": 5,
+   "first_known": 368,
+   "last_known": 372,
+   "first_asr": 327,
+   "last_asr": 331
+  }
+ },
+ {
+  "index": 35,
+  "sentence": "الـ Clustering بيجمع Samples متشابهة.",
+  "match": {
+   "sentence_index": 35,
+   "tokens": 5,
+   "matched": 2,
+   "matched_fraction": 0.4,
+   "mean_similarity": 0.4722,
+   "strong_matches": 2,
+   "first_known": 375,
+   "last_known": 377,
+   "first_asr": 333,
+   "last_asr": 335
+  }
+ },
+ {
+  "index": 36,
+  "sentence": "شركة ممكن تجمع العملاء حسب تكرار الشراء ومتوسط الإنفاق، وبعدين تصمم خدمة مختلفة لكل Group.",
+  "match": {
+   "sentence_index": 36,
+   "tokens": 15,
+   "matched": 15,
+   "matched_fraction": 1.0,
+   "mean_similarity": 0.9748,
+   "strong_matches": 15,
+   "first_known": 378,
+   "last_known": 392,
+   "first_asr": 336,
+   "last_asr": 351
+  }
+ },
+ {
+  "index": 37,
+  "sentence": "الخوارزمية مش عارفة أسماء المجموعات مقدماً؛ المحلل هو اللي بيفسر الـ Clusters ويقرر إذا كانت ذات معنى.",
+  "match": {
+   "sentence_index": 37,
+   "tokens": 17,
+   "matched": 16,
+   "matched_fraction": 0.9412,
+   "mean_similarity": 0.9275,
+   "strong_matches": 15,
+   "first_known": 393,
+   "last_known": 409,
+   "first_asr": 352,
+   "last_asr": 367
+  }
+ },
+ {
+  "index": 38,
+  "sentence": "الـ Clustering ممكن يكشف Structure، لكنه كمان ممكن يطلع مجموعات عشوائية لو الـ Features أو Distance Measure سيئة.",
+  "match": {
+   "sentence_index": 38,
+   "tokens": 18,
+   "matched": 13,
+   "matched_fraction": 0.7222,
+   "mean_similarity": 0.7881,
+   "strong_matches": 13,
+   "first_known": 411,
+   "last_known": 427,
+   "first_asr": 369,
+   "last_asr": 383
+  }
+ },
+ {
+  "index": 39,
+  "sentence": "الـ Neural Network Model مرن مبني من Layers من وحدات بسيطة.",
+  "match": {
+   "sentence_index": 39,
+   "tokens": 11,
+   "matched": 9,
+   "matched_fraction": 0.8182,
+   "mean_similarity": 0.834,
+   "strong_matches": 9,
+   "first_known": 430,
+   "last_known": 438,
+   "first_asr": 385,
+   "last_asr": 393
+  }
+ },
+ {
+  "index": 40,
+  "sentence": "كل وحدة بتضرب الـ Inputs في Weights، تضيف Bias، وتطبق Activation Function.",
+  "match": {
+   "sentence_index": 40,
+   "tokens": 12,
+   "matched": 6,
+   "matched_fraction": 0.5,
+   "mean_similarity": 0.7622,
+   "strong_matches": 6,
+   "first_known": 439,
+   "last_known": 448,
+   "first_asr": 394,
+   "last_asr": 400
+  }
+ },
+ {
+  "index": 41,
+  "sentence": "الـ Weights والـ Bias هما الـ Parameters اللي بتتعلم أثناء التدريب.",
+  "match": {
+   "sentence_index": 41,
+   "tokens": 11,
+   "matched": 6,
+   "matched_fraction": 0.5455,
+   "mean_similarity": 0.5515,
+   "strong_matches": 5,
+   "first_known": 453,
+   "last_known": 461,
+   "first_asr": 403,
+   "last_asr": 410
+  }
+ },
+ {
+  "index": 42,
+  "sentence": "الـ Architecture، يعني عدد الطبقات وترتيبها، بيتحدد قبل التدريب.",
+  "match": {
+   "sentence_index": 42,
+   "tokens": 9,
+   "matched": 7,
+   "matched_fraction": 0.7778,
+   "mean_similarity": 0.7816,
+   "strong_matches": 7,
+   "first_known": 464,
+   "last_known": 470,
+   "first_asr": 413,
+   "last_asr": 419
+  }
+ },
+ {
+  "index": 43,
+  "sentence": "الـ Forward Pass بيمرر الـ Input خلال الطبقات ويطلع Output.",
+  "match": {
+   "sentence_index": 43,
+   "tokens": 10,
+   "matched": 4,
+   "matched_fraction": 0.4,
+   "mean_similarity": 0.4861,
+   "strong_matches": 4,
+   "first_known": 474,
+   "last_known": 479,
+   "first_asr": 422,
+   "last_asr": 426
+  }
+ },
+ {
+  "index": 44,
+  "sentence": "الـ Backpropagation بيرجع الخطأ للخلف ويحسب كل Weight ساهم قد إيه في الخطأ.",
+  "match": {
+   "sentence_index": 44,
+   "tokens": 13,
+   "matched": 11,
+   "matched_fraction": 0.8462,
+   "mean_similarity": 0.8266,
+   "strong_matches": 11,
+   "first_known": 481,
+   "last_known": 493,
+   "first_asr": 428,
+   "last_asr": 440
+  }
+ },
+ {
+  "index": 45,
+  "sentence": "الـ Optimizer بيعدل الـ Weights، والدورة دي بتتكرر مرات كتير.",
+  "match": {
+   "sentence_index": 45,
+   "tokens": 10,
+   "matched": 6,
+   "matched_fraction": 0.6,
+   "mean_similarity": 0.7926,
+   "strong_matches": 6,
+   "first_known": 494,
+   "last_known": 503,
+   "first_asr": 441,
+   "last_asr": 447
+  }
+ },
+ {
+  "index": 46,
+  "sentence": "تعالوا نشوف Training Loop صغير بشكل ملموس.",
+  "match": {
+   "sentence_index": 46,
+   "tokens": 7,
+   "matched": 5,
+   "matched_fraction": 0.7143,
+   "mean_similarity": 0.7917,
+   "strong_matches": 5,
+   "first_known": 504,
+   "last_known": 510,
+   "first_asr": 448,
+   "last_asr": 453
+  }
+ },
+ {
+  "index": 47,
+  "sentence": "الـ Loss Function بتقيس الفرق بين التوقع والـ Target.",
+  "match": {
+   "sentence_index": 47,
+   "tokens": 9,
+   "matched": 5,
+   "matched_fraction": 0.5556,
+   "mean_similarity": 0.76,
+   "strong_matches": 5,
+   "first_known": 512,
+   "last_known": 519,
+   "first_asr": 454,
+   "last_asr": 459
+  }
+ },
+ {
+  "index": 48,
+  "sentence": "الـ Data عادةً بتتقسم لـ Mini-Batches؛ كل Batch بتنتج تقدير Gradient واحد وتحديث واحد.",
+  "match": {
+   "sentence_index": 48,
+   "tokens": 14,
+   "matched": 11,
+   "matched_fraction": 0.7857,
+   "mean_similarity": 0.7813,
+   "strong_matches": 11,
+   "first_known": 521,
+   "last_known": 533,
+   "first_asr": 460,
+   "last_asr": 473
+  }
+ },
+ {
+  "index": 49,
+  "sentence": "ابدأ بـ Weights عشوائية.",
+  "match": {
+   "sentence_index": 49,
+   "tokens": 4,
+   "matched": 3,
+   "matched_fraction": 0.75,
+   "mean_similarity": 0.9833,
+   "strong_matches": 3,
+   "first_known": 534,
+   "last_known": 537,
+   "first_asr": 474,
+   "last_asr": 476
+  }
+ },
+ {
+  "index": 50,
+  "sentence": "خد Mini-Batch، اعمل Forward Pass، وقارن الـ Output بالـ Labels باستخدام الـ Loss.",
+  "match": {
+   "sentence_index": 50,
+   "tokens": 13,
+   "matched": 6,
+   "matched_fraction": 0.4615,
+   "mean_similarity": 0.593,
+   "strong_matches": 6,
+   "first_known": 540,
+   "last_known": 550,
+   "first_asr": 479,
+   "last_asr": 486
+  }
+ },
+ {
+  "index": 51,
+  "sentence": "الـ Backpropagation بيدي Gradient لكل Weight.",
+  "match": {
+   "sentence_index": 51,
+   "tokens": 6,
+   "matched": 3,
+   "matched_fraction": 0.5,
+   "mean_similarity": 0.6875,
+   "strong_matches": 3,
+   "first_known": 553,
+   "last_known": 555,
+   "first_asr": 488,
+   "last_asr": 490
+  }
+ },
+ {
+  "index": 52,
+  "sentence": "الـ Optimizer بيعدل كل Weight بخطوة صغيرة عكس الـ Gradient.",
+  "match": {
+   "sentence_index": 52,
+   "tokens": 10,
+   "matched": 5,
+   "matched_fraction": 0.5,
+   "mean_similarity": 0.5586,
+   "strong_matches": 5,
+   "first_known": 558,
+   "last_known": 564,
+   "first_asr": 492,
+   "last_asr": 497
+  }
+ },
+ {
+  "index": 53,
+  "sentence": "كرر مع الـ Batch اللي بعدها.",
+  "match": {
+   "sentence_index": 53,
+   "tokens": 6,
+   "matched": 5,
+   "matched_fraction": 0.8333,
+   "mean_similarity": 0.956,
+   "strong_matches": 5,
+   "first_known": 567,
+   "last_known": 572,
+   "first_asr": 499,
+   "last_asr": 503
+  }
+ },
+ {
+  "index": 54,
+  "sentence": "الـ Loss بتحول أخطاء فردية كتير لرقم واحد الـ Optimizer يقدر يقلله.",
+  "match": {
+   "sentence_index": 54,
+   "tokens": 12,
+   "matched": 9,
+   "matched_fraction": 0.75,
+   "mean_similarity": 0.8119,
+   "strong_matches": 9,
+   "first_known": 574,
+   "last_known": 584,
+   "first_asr": 504,
+   "last_asr": 513
+  }
+ },
+ {
+  "index": 55,
+  "sentence": "الـ Gradient Descent بيحسب ميل الـ Loss بالنسبة لكل Parameter، وبيحرك الـ Parameters في اتجاه الانخفاض.",
+  "match": {
+   "sentence_index": 55,
+   "tokens": 16,
+   "matched": 12,
+   "matched_fraction": 0.75,
+   "mean_similarity": 0.8398,
+   "strong_matches": 12,
+   "first_known": 587,
+   "last_known": 600,
+   "first_asr": 515,
+   "last_asr": 526
+  }
+ },
+ {
+  "index": 56,
+  "sentence": "الـ Learning Rate بتحدد حجم الخطوة.",
+  "match": {
+   "sentence_index": 56,
+   "tokens": 6,
+   "matched": 4,
+   "matched_fraction": 0.6667,
+   "mean_similarity": 0.9172,
+   "strong_matches": 4,
+   "first_known": 603,
+   "last_known": 606,
+   "first_asr": 527,
+   "last_asr": 530
+  }
+ },
+ {
+  "index": 57,
+  "sentence": "لو كبيرة أوي، التدريب ممكن يتخطى منطقة كويسة، يتذبذب، أو يتباعد.",
+  "match": {
+   "sentence_index": 57,
+   "tokens": 11,
+   "matched": 11,
+   "matched_fraction": 1.0,
+   "mean_similarity": 0.9276,
+   "strong_matches": 10,
+   "first_known": 607,
+   "last_known": 617,
+   "first_asr": 531,
+   "last_asr": 541
+  }
+ },
+ {
+  "index": 58,
+  "sentence": "لو صغيرة أوي، التدريب مستقر لكن بطيء وممكن يبان واقف.",
+  "match": {
+   "sentence_index": 58,
+   "tokens": 10,
+   "matched": 10,
+   "matched_fraction": 1.0,
+   "mean_similarity": 0.9179,
+   "strong_matches": 9,
+   "first_known": 618,
+   "last_known": 627,
+   "first_asr": 542,
+   "last_asr": 551
+  }
+ },
+ {
+  "index": 59,
+  "sentence": "Learning Rate Schedule بيقلل الخطوة مع الوقت عشان الـ Model يستقر.",
+  "match": {
+   "sentence_index": 59,
+   "tokens": 11,
+   "matched": 7,
+   "matched_fraction": 0.6364,
+   "mean_similarity": 0.6669,
+   "strong_matches": 7,
+   "first_known": 631,
+   "last_known": 638,
+   "first_asr": 555,
+   "last_asr": 561
+  }
+ },
+ {
+  "index": 60,
+  "sentence": "منحنى التدريب أداة تشخيص.",
+  "match": {
+   "sentence_index": 60,
+   "tokens": 4,
+   "matched": 4,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 4,
+   "first_known": 639,
+   "last_known": 642,
+   "first_asr": 562,
+   "last_asr": 565
+  }
+ },
+ {
+  "index": 61,
+  "sentence": "الـ Overfitting معناه إن الـ Model بيتعلم تفاصيل خاصة بأمثلة التدريب مش بالمفهوم الحقيقي.",
+  "match": {
+   "sentence_index": 61,
+   "tokens": 14,
+   "matched": 10,
+   "matched_fraction": 0.7143,
+   "mean_similarity": 0.9008,
+   "strong_matches": 10,
+   "first_known": 645,
+   "last_known": 656,
+   "first_asr": 567,
+   "last_asr": 576
+  }
+ },
+ {
+  "index": 62,
+  "sentence": "الـ Underfitting معناه إن الـ Model بسيط أوي أو التدريب مش كفاية، فبيفوته الـ Pattern في التدريب والـ Validation.",
+  "match": {
+   "sentence_index": 62,
+   "tokens": 19,
+   "matched": 13,
+   "matched_fraction": 0.6842,
+   "mean_similarity": 0.6613,
+   "strong_matches": 12,
+   "first_known": 657,
+   "last_known": 674,
+   "first_asr": 577,
+   "last_asr": 593
+  }
+ },
+ {
+  "index": 63,
+  "sentence": "Model فيه Parameters كتير ممكن يحفظ Dataset صغير، وModel فيه Parameters قليلة ممكن يفشل يمثل العلاقة.",
+  "match": {
+   "sentence_index": 63,
+   "tokens": 16,
+   "matched": 14,
+   "matched_fraction": 0.875,
+   "mean_similarity": 0.8041,
+   "strong_matches": 14,
+   "first_known": 676,
+   "last_known": 691,
+   "first_asr": 595,
+   "last_asr": 611
+  }
+ },
+ {
+  "index": 64,
+  "sentence": "الـ Capacity المناسبة بتعتمد على كمية وجودة الـ Data.",
+  "match": {
+   "sentence_index": 64,
+   "tokens": 9,
+   "matched": 6,
+   "matched_fraction": 0.6667,
+   "mean_similarity": 0.7842,
+   "strong_matches": 6,
+   "first_known": 694,
+   "last_known": 700,
+   "first_asr": 613,
+   "last_asr": 618
+  }
+ },
+ {
+  "index": 65,
+  "sentence": "الـ Generalization هي القدرة على الأداء الكويس على Data ما شفهاش.",
+  "match": {
+   "sentence_index": 65,
+   "tokens": 11,
+   "matched": 10,
+   "matched_fraction": 0.9091,
+   "mean_similarity": 0.9227,
+   "strong_matches": 10,
+   "first_known": 702,
+   "last_known": 711,
+   "first_asr": 619,
+   "last_asr": 629
+  }
+ },
+ {
+  "index": 66,
+  "sentence": "دي الهدف الأساسي مش Metric ثانوية.",
+  "match": {
+   "sentence_index": 66,
+   "tokens": 6,
+   "matched": 6,
+   "matched_fraction": 1.0,
+   "mean_similarity": 0.9179,
+   "strong_matches": 6,
+   "first_known": 712,
+   "last_known": 717,
+   "first_asr": 631,
+   "last_asr": 636
+  }
+ },
+ {
+  "index": 67,
+  "sentence": "عشان كده التقييم لازم يستخدم Data ما اتستخدمتش في تدريب الـ Parameters.",
+  "match": {
+   "sentence_index": 67,
+   "tokens": 12,
+   "matched": 9,
+   "matched_fraction": 0.75,
+   "mean_similarity": 0.7629,
+   "strong_matches": 9,
+   "first_known": 718,
+   "last_known": 727,
+   "first_asr": 637,
+   "last_asr": 646
+  }
+ },
+ {
+  "index": 68,
+  "sentence": "إعادة استخدام الـ Test Set في التuning بتحوله لـ Validation Set وتخلي التقدير متفائل.",
+  "match": {
+   "sentence_index": 68,
+   "tokens": 14,
+   "matched": 9,
+   "matched_fraction": 0.6429,
+   "mean_similarity": 0.7896,
+   "strong_matches": 9,
+   "first_known": 730,
+   "last_known": 743,
+   "first_asr": 649,
+   "last_asr": 658
+  }
+ },
+ {
+  "index": 69,
+  "sentence": "الـ Data Leakage بيحصل لما معلومات من الـ Test أو من المستقبل تدخل التدريب.",
+  "match": {
+   "sentence_index": 69,
+   "tokens": 14,
+   "matched": 10,
+   "matched_fraction": 0.7143,
+   "mean_similarity": 0.8763,
+   "strong_matches": 10,
+   "first_known": 747,
+   "last_known": 757,
+   "first_asr": 660,
+   "last_asr": 669
+  }
+ },
+ {
+  "index": 70,
+  "sentence": "لو عملت Scaling قبل الـ Split، أو استخدمت سجلات المريض اللاحقة لتوقع نتيجة سابقة، أو دخلت Identifier مرتبط بالـ Label، ممكن يحصل Leakage.",
+  "match": {
+   "sentence_index": 70,
+   "tokens": 23,
+   "matched": 19,
+   "matched_fraction": 0.8261,
+   "mean_similarity": 0.9125,
+   "strong_matches": 19,
+   "first_known": 758,
+   "last_known": 779,
+   "first_asr": 670,
+   "last_asr": 690
+  }
+ },
+ {
+  "index": 71,
+  "sentence": "الـ Pipeline النضيف بيقسم الأول، يfit الـ Preprocessing على التدريب بس، ويطبق التحويل المجمد على Validation وTest.",
+  "match": {
+   "sentence_index": 71,
+   "tokens": 17,
+   "matched": 11,
+   "matched_fraction": 0.6471,
+   "mean_similarity": 0.6504,
+   "strong_matches": 11,
+   "first_known": 781,
+   "last_known": 797,
+   "first_asr": 691,
+   "last_asr": 708
+  }
+ },
+ {
+  "index": 72,
+  "sentence": "الـ Leakage ممكن يطلع Scores شبه مثالية تنهار في الإنتاج.",
+  "match": {
+   "sentence_index": 72,
+   "tokens": 10,
+   "matched": 7,
+   "matched_fraction": 0.7,
+   "mean_similarity": 0.85,
+   "strong_matches": 7,
+   "first_known": 800,
+   "last_known": 807,
+   "first_asr": 709,
+   "last_asr": 716
+  }
+ },
+ {
+  "index": 73,
+  "sentence": "خلينا نحسب Confusion Matrix لمثال Spam.",
+  "match": {
+   "sentence_index": 73,
+   "tokens": 6,
+   "matched": 5,
+   "matched_fraction": 0.8333,
+   "mean_similarity": 0.7365,
+   "strong_matches": 5,
+   "first_known": 808,
+   "last_known": 813,
+   "first_asr": 717,
+   "last_asr": 723
+  }
+ },
+ {
+  "index": 74,
+  "sentence": "عندنا 100 إيميل.",
+  "match": {
+   "sentence_index": 74,
+   "tokens": 3,
+   "matched": 3,
+   "matched_fraction": 1.0,
+   "mean_similarity": 0.9167,
+   "strong_matches": 3,
+   "first_known": 814,
+   "last_known": 816,
+   "first_asr": 724,
+   "last_asr": 726
+  }
+ },
+ {
+  "index": 75,
+  "sentence": "الـ Model قال Spam على 20 إيميل.",
+  "match": {
+   "sentence_index": 75,
+   "tokens": 7,
+   "matched": 3,
+   "matched_fraction": 0.4286,
+   "mean_similarity": 0.91,
+   "strong_matches": 3,
+   "first_known": 818,
+   "last_known": 821,
+   "first_asr": 727,
+   "last_asr": 729
+  }
+ },
+ {
+  "index": 76,
+  "sentence": "15 منهم Spam فعلاً، و5 إيميلات عادية.",
+  "match": {
+   "sentence_index": 76,
+   "tokens": 7,
+   "matched": 6,
+   "matched_fraction": 0.8571,
+   "mean_similarity": 0.8341,
+   "strong_matches": 6,
+   "first_known": 824,
+   "last_known": 830,
+   "first_asr": 730,
+   "last_asr": 736
+  }
+ },
+ {
+  "index": 77,
+  "sentence": "وفوّت 10 إيميلات Spam قال عليها عادية.",
+  "match": {
+   "sentence_index": 77,
+   "tokens": 7,
+   "matched": 5,
+   "matched_fraction": 0.7143,
+   "mean_similarity": 0.7429,
+   "strong_matches": 5,
+   "first_known": 831,
+   "last_known": 837,
+   "first_asr": 737,
+   "last_asr": 743
+  }
+ },
+ {
+  "index": 78,
+  "sentence": "الـ Precision = 15 ÷ 20 = 0.75.",
+  "match": {
+   "sentence_index": 78,
+   "tokens": 8,
+   "matched": 4,
+   "matched_fraction": 0.5,
+   "mean_similarity": 0.5643,
+   "strong_matches": 4,
+   "first_known": 839,
+   "last_known": 845,
+   "first_asr": 744,
+   "last_asr": 750
+  }
+ },
+ {
+  "index": 79,
+  "sentence": "الـ Recall = 15 ÷ 25 = 0.60.",
+  "match": {
+   "sentence_index": 79,
+   "tokens": 8,
+   "matched": 4,
+   "matched_fraction": 0.5,
+   "mean_similarity": 0.5643,
+   "strong_matches": 4,
+   "first_known": 847,
+   "last_known": 853,
+   "first_asr": 751,
+   "last_asr": 757
+  }
+ },
+ {
+  "index": 80,
+  "sentence": "الـ Accuracy ممكن تبان عالية لأن معظم الإيميلات عادية، لكن الأخطاء اللي المستخدم بيحسها هي الـ Spam اللي عدى والرسائل المهمة اللي اتحجبت.",
+  "match": {
+   "sentence_index": 80,
+   "tokens": 23,
+   "matched": 19,
+   "matched_fraction": 0.8261,
+   "mean_similarity": 0.8416,
+   "strong_matches": 19,
+   "first_known": 856,
+   "last_known": 876,
+   "first_asr": 760,
+   "last_asr": 778
+  }
+ },
+ {
+  "index": 81,
+  "sentence": "الـ Calibration سؤال مختلف عن الـ Ranking.",
+  "match": {
+   "sentence_index": 81,
+   "tokens": 7,
+   "matched": 5,
+   "matched_fraction": 0.7143,
+   "mean_similarity": 0.83,
+   "strong_matches": 5,
+   "first_known": 878,
+   "last_known": 883,
+   "first_asr": 780,
+   "last_asr": 784
+  }
+ },
+ {
+  "index": 82,
+  "sentence": "Model بيقول 0.9 لازم يكون صح حوالي 90% من المرات بين الأمثلة اللي قال عليها 0.9.",
+  "match": {
+   "sentence_index": 82,
+   "tokens": 16,
+   "matched": 16,
+   "matched_fraction": 1.0,
+   "mean_similarity": 0.9793,
+   "strong_matches": 16,
+   "first_known": 884,
+   "last_known": 899,
+   "first_asr": 785,
+   "last_asr": 800
+  }
+ },
+ {
+  "index": 83,
+  "sentence": "Model ممكن يرتب الأمثلة كويس لكن احتمالاته مش معايرة.",
+  "match": {
+   "sentence_index": 83,
+   "tokens": 9,
+   "matched": 8,
+   "matched_fraction": 0.8889,
+   "mean_similarity": 0.8755,
+   "strong_matches": 8,
+   "first_known": 901,
+   "last_known": 908,
+   "first_asr": 802,
+   "last_asr": 809
+  }
+ },
+ {
+  "index": 84,
+  "sentence": "ده مهم لما الاحتمال نفسه بيحرك قرار، زي ترتيب مراجعة أو تحديد أولوية.",
+  "match": {
+   "sentence_index": 84,
+   "tokens": 13,
+   "matched": 13,
+   "matched_fraction": 1.0,
+   "mean_similarity": 0.9595,
+   "strong_matches": 13,
+   "first_known": 909,
+   "last_known": 921,
+   "first_asr": 810,
+   "last_asr": 822
+  }
+ },
+ {
+  "index": 85,
+  "sentence": "الـ Reliability Diagram وCalibration Error بيكشفوا الفرق اللي الـ Accuracy لوحدها بتخفيه.",
+  "match": {
+   "sentence_index": 85,
+   "tokens": 12,
+   "matched": 6,
+   "matched_fraction": 0.5,
+   "mean_similarity": 0.657,
+   "strong_matches": 6,
+   "first_known": 924,
+   "last_known": 933,
+   "first_asr": 823,
+   "last_asr": 831
+  }
+ },
+ {
+  "index": 86,
+  "sentence": "النشر بيضيف Latency وTraffic وPrivacy وMonitoring.",
+  "match": {
+   "sentence_index": 86,
+   "tokens": 6,
+   "matched": 3,
+   "matched_fraction": 0.5,
+   "mean_similarity": 0.4751,
+   "strong_matches": 3,
+   "first_known": 934,
+   "last_known": 939,
+   "first_asr": 832,
+   "last_asr": 837
+  }
+ },
+ {
+  "index": 87,
+  "sentence": "سجل التوقعات وConfidence Scores، احمي بيانات المستخدمين، وراقب توزيع الـ Inputs.",
+  "match": {
+   "sentence_index": 87,
+   "tokens": 11,
+   "matched": 7,
+   "matched_fraction": 0.6364,
+   "mean_similarity": 0.6969,
+   "strong_matches": 6,
+   "first_known": 940,
+   "last_known": 948,
+   "first_asr": 838,
+   "last_asr": 845
+  }
+ },
+ {
+  "index": 88,
+  "sentence": "تغير مفاجئ في جودة الكاميرا أو الموسم أو سلوك المستخدمين بيغير الـ Data.",
+  "match": {
+   "sentence_index": 88,
+   "tokens": 13,
+   "matched": 12,
+   "matched_fraction": 0.9231,
+   "mean_similarity": 0.9724,
+   "strong_matches": 12,
+   "first_known": 951,
+   "last_known": 963,
+   "first_asr": 847,
+   "last_asr": 858
+  }
+ },
+ {
+  "index": 89,
+  "sentence": "Model كان دقيق وقت الإطلاق ممكن يضعف من غير أي تغيير في الكود.",
+  "match": {
+   "sentence_index": 89,
+   "tokens": 13,
+   "matched": 13,
+   "matched_fraction": 1.0,
+   "mean_similarity": 0.9831,
+   "strong_matches": 13,
+   "first_known": 964,
+   "last_known": 976,
+   "first_asr": 859,
+   "last_asr": 871
+  }
+ },
+ {
+  "index": 90,
+  "sentence": "الـ Retraining عملية منضبطة ليها Validation وخطة Rollback.",
+  "match": {
+   "sentence_index": 90,
+   "tokens": 8,
+   "matched": 5,
+   "matched_fraction": 0.625,
+   "mean_similarity": 0.6109,
+   "strong_matches": 5,
+   "first_known": 979,
+   "last_known": 984,
+   "first_asr": 874,
+   "last_asr": 880
+  }
+ },
+ {
+  "index": 91,
+  "sentence": "خلاص، إحنا دلوقتي عندنا صورة كاملة.",
+  "match": {
+   "sentence_index": 91,
+   "tokens": 6,
+   "matched": 6,
+   "matched_fraction": 1.0,
+   "mean_similarity": 0.9129,
+   "strong_matches": 6,
+   "first_known": 985,
+   "last_known": 990,
+   "first_asr": 881,
+   "last_asr": 887
+  }
+ },
+ {
+  "index": 92,
+  "sentence": "التقييم على Data جديدة بيقولنا إذا كان الـ Model بيتعمم ولا بيحفظ.",
+  "match": {
+   "sentence_index": 92,
+   "tokens": 12,
+   "matched": 10,
+   "matched_fraction": 0.8333,
+   "mean_similarity": 0.8421,
+   "strong_matches": 10,
+   "first_known": 991,
+   "last_known": 1002,
+   "first_asr": 888,
+   "last_asr": 899
+  }
+ },
+ {
+  "index": 93,
+  "sentence": "جودة الـ Data والـ Bias والـ Monitoring بيحددوا إذا كان التعميم ده هيستمر في الدنيا الحقيقية.",
+  "match": {
+   "sentence_index": 93,
+   "tokens": 16,
+   "matched": 12,
+   "matched_fraction": 0.75,
+   "mean_similarity": 0.8536,
+   "strong_matches": 12,
+   "first_known": 1003,
+   "last_known": 1018,
+   "first_asr": 900,
+   "last_asr": 912
+  }
+ },
+ {
+  "index": 94,
+  "sentence": "شكراً لمتابعتكم.",
+  "match": {
+   "sentence_index": 94,
+   "tokens": 2,
+   "matched": 2,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 2,
+   "first_known": 1019,
+   "last_known": 1020,
+   "first_asr": 913,
+   "last_asr": 914
+  }
+ }
+]

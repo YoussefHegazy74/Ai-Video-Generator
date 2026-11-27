@@ -31,17 +31,29 @@ from ai_video_generator.integrations.groq_llm_client import (
     GroqLLMClient,
     describe_request as describe_groq_request,
 )
+from ai_video_generator.integrations.opencode_go_llm_client import (
+    DEFAULT_BASE_URL as OPENCODE_GO_DEFAULT_BASE_URL,
+    DEFAULT_MODEL as OPENCODE_GO_DEFAULT_MODEL,
+    PROVIDER_ID as OPENCODE_GO_PROVIDER_ID,
+    OpenCodeGoLLMClient,
+    describe_request as describe_opencode_go_request,
+)
 
 __all__ = [
     "GEMINI_DEFAULT_MODEL",
     "GEMINI_PROVIDER_ID",
     "GROQ_DEFAULT_MODEL",
     "GROQ_PROVIDER_ID",
+    "OPENCODE_GO_DEFAULT_BASE_URL",
+    "OPENCODE_GO_DEFAULT_MODEL",
+    "OPENCODE_GO_PROVIDER_ID",
     "GeminiLLMClient",
     "GroqLLMClient",
     "LLMClient",
     "LLMRequest",
     "LLMResponse",
+    "OpenCodeGoLLMClient",
     "describe_gemini_request",
     "describe_groq_request",
+    "describe_opencode_go_request",
 ]

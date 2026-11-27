@@ -30,7 +30,7 @@ class CreateJobRequest(BaseModel):
     upload_id: str = Field(min_length=1, max_length=64)
     pages: str = Field(default="1", min_length=1, max_length=200)
     title: str | None = Field(default=None, max_length=500)
-    duration: float = Field(default=60, ge=5, le=3600)
+    duration: float | None = Field(default=None, ge=5, le=14400)
     max_scenes: int = Field(default=2, ge=1, le=8)
     language: str = Field(default="en", max_length=32)
     level: str = Field(default="beginner", max_length=32)

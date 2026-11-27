@@ -8,8 +8,9 @@ Precedence, from lowest to highest:
 4. Explicit ``AIVG_*`` environment variables.
 
 Relative paths are resolved against the repository root, not the process working
-directory. ``GEMINI_API_KEY`` is the only credential read here; it is stored in a
-Pydantic ``SecretStr``, excluded from serialization and repr, and never logged.
+directory. ``OPENCODE_API_KEY``, ``GEMINI_API_KEY``, and ``GROQ_API_KEY`` are read
+from the environment; each is stored in a Pydantic ``SecretStr``, excluded from
+serialization and repr, and never logged.
 """
 
 from __future__ import annotations
@@ -92,14 +93,109 @@ class WhiteboardSettings(BaseModel):
     preset: str = Field(default="veryfast", min_length=1)
     crf: int = Field(default=20, ge=0, le=51)
     narrator: str = "auto"
+    # Arabic narration is selected independently so the English Kokoro path is
+    # untouched. Gemini is the selected Egyptian Arabic provider.
+    narrator_ar: str = "gemini_tts"
     tts_rate: int = Field(default=0, ge=-10, le=10)
+    kokoro_model_path: str = "models/kokoro/kokoro-v1.0.onnx"
+    kokoro_voices_path: str = "models/kokoro/voices-v1.0.bin"
+    kokoro_voice: str = Field(default="af_heart", min_length=1, max_length=100)
+    kokoro_speed: float = Field(default=1.0, ge=0.5, le=2.0)
+    piper_model_path: str = "models/piper/en_US-ljspeech-high.onnx"
+    piper_speaker: int = Field(default=0, ge=0, le=1000)
+    piper_length_scale: float = Field(default=1.0, ge=0.5, le=2.0)
+    edge_tts_voice_ar: str = "ar-EG-SalmaNeural"
+    edge_tts_voice_en: str = "en-US-AriaNeural"
+    edge_tts_rate_ar: str = "+0%"
+    edge_tts_rate_en: str = "+0%"
+    edge_tts_pitch_ar: str = "+0Hz"
+    edge_tts_pitch_en: str = "+0Hz"
+    edge_tts_chunk_pause_ms: int = Field(default=140, ge=0, le=500)
+    gemini_tts_model: str = Field(
+        default="gemini-3.8-flash-tts", min_length=1, max_length=200
+    )
+    gemini_tts_api_version: str = Field(
+        default="v1beta", min_length=1, max_length=32
+    )
+    gemini_tts_voice_ar: str = Field(
+        default="ar-eg-training-8", min_length=1, max_length=200
+    )
+    gemini_tts_style_ar: str = Field(
+        default=(
+            "warm Egyptian teacher explaining a technical concept to a "
+            "student, natural conversational Egyptian Arabic, moderate pace, "
+            "clear and confident delivery; keep standard English technical "
+            "terms in English"
+        ),
+        min_length=1,
+        max_length=1000,
+    )
+    gemini_tts_chunk_chars: int = Field(default=2200, ge=300, le=12000)
+    gemini_tts_chunk_pause_ms: int = Field(default=180, ge=0, le=1000)
+    gemini_tts_max_chunks: int = Field(default=8, ge=1, le=20)
+    gemini_tts_request_interval_seconds: float = Field(
+        default=0.0, ge=0.0, le=120.0
+    )
+    gemini_tts_timeout_seconds: float = Field(default=300.0, gt=0, le=1200)
+    # Speech-rate multiplier: 0.95 is 5% slower (not a duration multiplier).
+    narration_pace_factor: float = Field(default=0.95, ge=0.80, le=1.20)
+    narration_pace_factor_ar: float | None = Field(default=None, ge=0.80, le=1.20)
+    narration_pace_factor_en: float | None = Field(default=None, ge=0.80, le=1.20)
+    hosted_egyptian_tts_timeout_seconds: float = Field(
+        default=900.0, gt=0, le=3600
+    )
+    namaa_space_id: str = "kareemahmedhelmy/NAMAA-Egyptian-Voice"
+    voicetut_space_id: str = "mohammedaly22/VoiceTut-TTS"
+    voicetut_speaker: str = "Ahmed"
+    voicetut_language: str = "arz"
+    voicetut_num_step: int = Field(default=32, ge=1, le=100)
+    voicetut_guidance: float = Field(default=2.5, ge=0.0, le=10.0)
+    voicetut_speed: float = Field(default=1.0, ge=0.5, le=2.0)
+    pronunciation_strategy: str = "lexicon"
+    pronunciation_glossary_version: str = "technical_terms_v1"
+    pronunciation_pause_ms: int = Field(default=60, ge=0, le=500)
+    pronunciation_target_rms_dbfs: float = Field(default=-20.0, ge=-40.0, le=-8.0)
+    pronunciation_workers: int = Field(default=2, ge=1, le=8)
+    azure_tts_voice_ar: str = "ar-EG-SalmaNeural"
+    azure_tts_voice_en: str = "en-US-AriaNeural"
+    azure_tts_multilingual_voice: str = ""
 
-    @field_validator("narrator")
+    @field_validator("narrator", "narrator_ar")
     @classmethod
     def _valid_narrator(cls, value: str) -> str:
-        if value not in {"auto", "windows_sapi", "ffmpeg_flite"}:
+        if value not in {
+            "auto",
+            "kokoro",
+            "piper",
+            "edge_tts",
+            "azure_speech",
+            "gemini_tts",
+            "namaa_space",
+            "voicetut_space",
+            "windows_sapi",
+            "ffmpeg_flite",
+        }:
             raise ValueError(
-                "narrator must be one of: auto, windows_sapi, ffmpeg_flite"
+                "narrator must be one of: auto, kokoro, piper, edge_tts, "
+                "azure_speech, gemini_tts, namaa_space, voicetut_space, "
+                "windows_sapi, ffmpeg_flite"
+            )
+        return value
+
+    @field_validator("pronunciation_strategy")
+    @classmethod
+    def _valid_pronunciation_strategy(cls, value: str) -> str:
+        if value not in {
+            "single",
+            "lexicon",
+            "lexicon_extended",
+            "phonetic",
+            "phoneme",
+            "segmented",
+        }:
+            raise ValueError(
+                "pronunciation_strategy must be one of: single, lexicon, "
+                "lexicon_extended, phonetic, phoneme, segmented"
             )
         return value
 
@@ -121,6 +217,12 @@ class ProviderSettings(BaseModel):
         exclude=True,
         repr=False,
         description="Read only from GROQ_API_KEY; excluded from all dumps.",
+    )
+    opencode_api_key: SecretStr | None = Field(
+        default=None,
+        exclude=True,
+        repr=False,
+        description="Read only from OPENCODE_API_KEY; excluded from all dumps.",
     )
 
     @field_validator("id")
@@ -156,17 +258,35 @@ class GenerationSettings(BaseModel):
 class LLMSettings(BaseModel):
     """Structured-output LLM configuration for the planning agents.
 
-    Credentials are not stored here. Providers read ``GEMINI_API_KEY`` and
-    ``GROQ_API_KEY`` through ``ProviderSettings`` secret fields. ``model`` is the
-    Gemini model ID; ``groq_model`` is selected when the provider is Groq.
+    Credentials are not stored here. Providers read ``GEMINI_API_KEY``,
+    ``GROQ_API_KEY``, and ``OPENCODE_API_KEY`` through ``ProviderSettings``
+    secret fields. ``model`` is the Gemini model ID, ``groq_model`` is selected
+    when the provider is Groq, and ``opencode_model`` is selected when the
+    provider is OpenCode Go.
     """
 
     model_config = ConfigDict(extra="forbid")
 
-    provider: str = "groq"
+    provider: str = "opencode_go"
     model: str = Field(default="gemini-3.8-flash", min_length=1, max_length=200)
     groq_model: str = Field(
         default="openai/gpt-oss-120b", min_length=1, max_length=200
+    )
+    opencode_model: str = Field(
+        default="deepseek-v4.1-flash", min_length=1, max_length=200
+    )
+    opencode_base_url: str = Field(
+        default="https://opencode.ai/inference/go/v1",
+        min_length=1,
+        max_length=500,
+    )
+    opencode_reasoning: str = Field(
+        default="disabled",
+        description=(
+            "Reasoning mode for OpenCode Go models: disabled, low, high, or max. "
+            "Structured planning defaults to disabled so hidden reasoning cannot "
+            "consume the agent's JSON output budget."
+        ),
     )
     ollama_model: str = Field(default="qwen2.5:3b", min_length=1, max_length=200)
     ollama_base_url: str = Field(
@@ -179,19 +299,32 @@ class LLMSettings(BaseModel):
     backoff_jitter_seconds: float = Field(default=0.25, ge=0, le=10)
     timeout_seconds: float = Field(default=120.0, gt=0, le=1800)
     max_output_tokens: int = Field(default=8192, ge=256, le=100_000)
+    max_job_cost_usd: float = Field(default=2.0, ge=0, le=100.0)
 
     @field_validator("provider")
     @classmethod
     def _supported_provider(cls, value: str) -> str:
-        if value not in {"gemini", "groq", "ollama"}:
+        if value not in {"opencode_go", "gemini", "groq", "ollama"}:
             raise ValueError(
-                "llm.provider must be 'gemini', 'groq', or 'ollama'"
+                "llm.provider must be 'opencode_go', 'gemini', 'groq', or "
+                "'ollama'"
+            )
+        return value
+
+    @field_validator("opencode_reasoning")
+    @classmethod
+    def _valid_opencode_reasoning(cls, value: str) -> str:
+        if value not in {"disabled", "low", "high", "max"}:
+            raise ValueError(
+                "llm.opencode_reasoning must be disabled, low, high, or max"
             )
         return value
 
     @property
     def selected_model(self) -> str:
         """Return the model ID for the currently selected provider."""
+        if self.provider == "opencode_go":
+            return self.opencode_model
         if self.provider == "groq":
             return self.groq_model
         if self.provider == "ollama":
@@ -227,7 +360,9 @@ class PlanningSettings(BaseModel):
     background_color: str = "#F8FAFC"
     accent_color: str = "#2563EB"
     calibrate_script_durations: bool = True
-    speech_words_per_second: float = Field(default=2.8, gt=0.1, le=10.0)
+    speech_words_per_second: float | None = Field(default=None, gt=0.1, le=10.0)
+    visual_storytelling: bool = False
+    professional_visuals: bool = False
 
     @field_validator("max_scene_duration_seconds")
     @classmethod
@@ -417,7 +552,155 @@ def _apply_env_overrides(
         ("AIVG_WHITEBOARD_PRESET", ("provider", "whiteboard", "preset"), "str"),
         ("AIVG_WHITEBOARD_CRF", ("provider", "whiteboard", "crf"), "int"),
         ("AIVG_TTS_NARRATOR", ("provider", "whiteboard", "narrator"), "str"),
+        (
+            "AIVG_TTS_NARRATOR_AR",
+            ("provider", "whiteboard", "narrator_ar"),
+            "str",
+        ),
         ("AIVG_TTS_RATE", ("provider", "whiteboard", "tts_rate"), "int"),
+        (
+            "AIVG_TTS_KOKORO_MODEL_PATH",
+            ("provider", "whiteboard", "kokoro_model_path"),
+            "str",
+        ),
+        (
+            "AIVG_TTS_KOKORO_VOICES_PATH",
+            ("provider", "whiteboard", "kokoro_voices_path"),
+            "str",
+        ),
+        ("AIVG_TTS_KOKORO_VOICE", ("provider", "whiteboard", "kokoro_voice"), "str"),
+        ("AIVG_TTS_KOKORO_SPEED", ("provider", "whiteboard", "kokoro_speed"), "float"),
+        (
+            "AIVG_TTS_PIPER_MODEL_PATH",
+            ("provider", "whiteboard", "piper_model_path"),
+            "str",
+        ),
+        ("AIVG_TTS_PIPER_SPEAKER", ("provider", "whiteboard", "piper_speaker"), "int"),
+        (
+            "AIVG_TTS_PIPER_LENGTH_SCALE",
+            ("provider", "whiteboard", "piper_length_scale"),
+            "float",
+        ),
+        (
+            "AIVG_TTS_EDGE_VOICE_AR",
+            ("provider", "whiteboard", "edge_tts_voice_ar"),
+            "str",
+        ),
+        (
+            "AIVG_TTS_EDGE_VOICE_EN",
+            ("provider", "whiteboard", "edge_tts_voice_en"),
+            "str",
+        ),
+        (
+            "AIVG_TTS_EDGE_RATE_AR",
+            ("provider", "whiteboard", "edge_tts_rate_ar"),
+            "str",
+        ),
+        (
+            "AIVG_TTS_EDGE_RATE_EN",
+            ("provider", "whiteboard", "edge_tts_rate_en"),
+            "str",
+        ),
+        (
+            "AIVG_TTS_EDGE_PITCH_AR",
+            ("provider", "whiteboard", "edge_tts_pitch_ar"),
+            "str",
+        ),
+        (
+            "AIVG_TTS_EDGE_PITCH_EN",
+            ("provider", "whiteboard", "edge_tts_pitch_en"),
+            "str",
+        ),
+        (
+            "AIVG_TTS_EDGE_CHUNK_PAUSE_MS",
+            ("provider", "whiteboard", "edge_tts_chunk_pause_ms"),
+            "int",
+        ),
+        (
+            "AIVG_TTS_GEMINI_MODEL",
+            ("provider", "whiteboard", "gemini_tts_model"),
+            "str",
+        ),
+        (
+            "AIVG_TTS_GEMINI_API_VERSION",
+            ("provider", "whiteboard", "gemini_tts_api_version"),
+            "str",
+        ),
+        (
+            "AIVG_TTS_GEMINI_VOICE_AR",
+            ("provider", "whiteboard", "gemini_tts_voice_ar"),
+            "str",
+        ),
+        (
+            "AIVG_TTS_GEMINI_STYLE_AR",
+            ("provider", "whiteboard", "gemini_tts_style_ar"),
+            "str",
+        ),
+        (
+            "AIVG_TTS_GEMINI_CHUNK_CHARS",
+            ("provider", "whiteboard", "gemini_tts_chunk_chars"),
+            "int",
+        ),
+        (
+            "AIVG_TTS_GEMINI_CHUNK_PAUSE_MS",
+            ("provider", "whiteboard", "gemini_tts_chunk_pause_ms"),
+            "int",
+        ),
+        (
+            "AIVG_TTS_GEMINI_MAX_CHUNKS",
+            ("provider", "whiteboard", "gemini_tts_max_chunks"),
+            "int",
+        ),
+        (
+            "AIVG_TTS_GEMINI_REQUEST_INTERVAL_SECONDS",
+            ("provider", "whiteboard", "gemini_tts_request_interval_seconds"),
+            "float",
+        ),
+        (
+            "AIVG_TTS_GEMINI_TIMEOUT_SECONDS",
+            ("provider", "whiteboard", "gemini_tts_timeout_seconds"),
+            "float",
+        ),
+        (
+            "AIVG_TTS_PRONUNCIATION_STRATEGY",
+            ("provider", "whiteboard", "pronunciation_strategy"),
+            "str",
+        ),
+        (
+            "AIVG_TTS_PRONUNCIATION_GLOSSARY_VERSION",
+            ("provider", "whiteboard", "pronunciation_glossary_version"),
+            "str",
+        ),
+        (
+            "AIVG_TTS_PRONUNCIATION_PAUSE_MS",
+            ("provider", "whiteboard", "pronunciation_pause_ms"),
+            "int",
+        ),
+        (
+            "AIVG_TTS_PRONUNCIATION_TARGET_RMS_DBFS",
+            ("provider", "whiteboard", "pronunciation_target_rms_dbfs"),
+            "float",
+        ),
+        (
+            "AIVG_TTS_PRONUNCIATION_WORKERS",
+            ("provider", "whiteboard", "pronunciation_workers"),
+            "int",
+        ),
+        (
+            "AIVG_TTS_AZURE_VOICE_AR",
+            ("provider", "whiteboard", "azure_tts_voice_ar"),
+            "str",
+        ),
+        (
+            "AIVG_TTS_AZURE_VOICE_EN",
+            ("provider", "whiteboard", "azure_tts_voice_en"),
+            "str",
+        ),
+        (
+            "AIVG_TTS_AZURE_MULTILINGUAL_VOICE",
+            ("provider", "whiteboard", "azure_tts_multilingual_voice"),
+            "str",
+        ),
         ("AIVG_GENERATION_MAX_ATTEMPTS", ("generation", "max_attempts"), "int"),
         (
             "AIVG_GENERATION_BACKOFF_BASE_SECONDS",
@@ -464,9 +747,18 @@ def _apply_env_overrides(
         ),
         ("AIVG_PLANNING_BACKGROUND_COLOR", ("planning", "background_color"), "str"),
         ("AIVG_PLANNING_ACCENT_COLOR", ("planning", "accent_color"), "str"),
+        (
+            "AIVG_PLANNING_PROFESSIONAL_VISUALS",
+            ("planning", "professional_visuals"),
+            "bool",
+        ),
         ("AIVG_LLM_PROVIDER", ("llm", "provider"), "str"),
         ("AIVG_LLM_MODEL", ("llm", "model"), "str"),
         ("AIVG_LLM_GROQ_MODEL", ("llm", "groq_model"), "str"),
+        ("AIVG_LLM_OPENCODE_MODEL", ("llm", "opencode_model"), "str"),
+        ("AIVG_LLM_OPENCODE_BASE_URL", ("llm", "opencode_base_url"), "str"),
+        ("AIVG_LLM_OPENCODE_REASONING", ("llm", "opencode_reasoning"), "str"),
+        ("AIVG_LLM_MAX_JOB_COST_USD", ("llm", "max_job_cost_usd"), "float"),
         ("AIVG_LLM_OLLAMA_MODEL", ("llm", "ollama_model"), "str"),
         ("AIVG_LLM_OLLAMA_BASE_URL", ("llm", "ollama_base_url"), "str"),
         ("AIVG_LLM_TEMPERATURE", ("llm", "temperature"), "float"),
@@ -490,6 +782,21 @@ def _apply_env_overrides(
         ("AIVG_VALIDATION_MIN_WIDTH", ("validation", "min_width"), "int"),
         ("AIVG_VALIDATION_MIN_HEIGHT", ("validation", "min_height"), "int"),
         ("AIVG_VALIDATION_MIN_FPS", ("validation", "min_fps"), "float"),
+        (
+            "AIVG_TTS_NARRATION_PACE_FACTOR",
+            ("provider", "whiteboard", "narration_pace_factor"),
+            "float",
+        ),
+        (
+            "AIVG_TTS_NARRATION_PACE_FACTOR_AR",
+            ("provider", "whiteboard", "narration_pace_factor_ar"),
+            "float",
+        ),
+        (
+            "AIVG_TTS_NARRATION_PACE_FACTOR_EN",
+            ("provider", "whiteboard", "narration_pace_factor_en"),
+            "float",
+        ),
         ("AIVG_ASSEMBLY_INCLUDE_INTRO", ("assembly", "include_intro"), "bool"),
         ("AIVG_ASSEMBLY_INCLUDE_OUTRO", ("assembly", "include_outro"), "bool"),
         ("AIVG_ASSEMBLY_WIDTH", ("assembly", "width"), "int"),
@@ -538,6 +845,13 @@ def _apply_env_overrides(
     if groq_api_key:
         _set_nested(
             merged, ("provider", "groq_api_key"), SecretStr(groq_api_key)
+        )
+    opencode_api_key = env.get("OPENCODE_API_KEY")
+    if opencode_api_key:
+        _set_nested(
+            merged,
+            ("provider", "opencode_api_key"),
+            SecretStr(opencode_api_key),
         )
     return merged
 

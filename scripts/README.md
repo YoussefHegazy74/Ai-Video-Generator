@@ -154,8 +154,10 @@ without sudo. See `docs/ocr_setup.md`.
 ## Provider usage capture
 
 `run_pdf_to_video.py --usage-json <path>` writes per-request provider token usage
-when the adapter exposes it. Groq responses record prompt, completion, and total
-tokens. No estimates are generated when the provider omits usage.
+when the adapter exposes it. OpenCode Go responses record prompt, completion,
+reasoning, total tokens, `opencode.list_cost`, allowance, billing source, and the
+job-wide list cost. Groq responses record prompt, completion, and total tokens.
+No estimates are generated when the provider omits usage.
 
 ## `run_educational_benchmark.py`
 
@@ -174,13 +176,24 @@ python scripts/run_educational_benchmark.py --mode cached \
   --case cached-demo-fractions --no-video
 ```
 
-## Local Ollama smoke test
+## OpenCode Go smoke test
+
+```bash
+export OPENCODE_API_KEY=...
+python scripts/llm_smoke_test.py --provider opencode_go --json
+```
+
+Uses `llm.opencode_model` and `llm.opencode_base_url`; the default model is
+`deepseek-v4.1-flash`.
+
+## Local Ollama smoke test (legacy)
 
 ```bash
 python scripts/llm_smoke_test.py --provider ollama --json
 ```
 
-Uses `llm.ollama_model` / `llm.ollama_base_url`; no API key is required.
+Uses `llm.ollama_model` / `llm.ollama_base_url`; no API key is required. This is
+not the default and is not needed for normal generation.
 
 ## `evaluate_education.py`
 

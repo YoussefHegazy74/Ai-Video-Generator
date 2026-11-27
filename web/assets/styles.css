@@ -262,3 +262,4 @@ pre.log { white-space: pre-wrap; word-break: break-word; background: #242520; co
   .figure-review-card img { height: 180px; }
   .figure-review-card .figure-controls { grid-template-columns: 1fr; }
 }
+[hidden] { display: none !important; }

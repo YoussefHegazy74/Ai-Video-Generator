@@ -12,8 +12,9 @@ from ai_video_generator.services.storage_service import ArtifactStorageService
 from ai_video_generator.video.audio_video_validation import (
     SceneValidator,
     ValidationPolicy,
+    _Checks,
 )
-from ai_video_generator.video.media_probe import FFmpegTools
+from ai_video_generator.video.media_probe import FFmpegTools, MediaInfo, MediaStreamInfo
 from ai_video_generator.video.generation_contract import SceneSpec
 
 from tests.helpers import (
@@ -109,6 +110,84 @@ def test_duration_outside_failure_tolerance_blocks(
     check = _check(report, "duration.target_delta")
     assert check.status == CheckStatus.FAIL
     assert report.is_blocked
+
+
+def test_v11_duration_regression_fails_the_default_contract(
+    artifact_storage: ArtifactStorageService,
+    media_tools: FFmpegTools,
+) -> None:
+    """The rejected v11 scene must keep failing the production tolerances."""
+    validator = SceneValidator(
+        media_tools, artifact_storage, policy=ValidationPolicy()
+    )
+    scene = make_scene("scene-002", target_duration=28.571)
+    info = MediaInfo(
+        path=Path("/nonexistent/scene-002.mp4"),
+        size_bytes=1,
+        format_name="mp4",
+        duration_seconds=32.166,
+        video=MediaStreamInfo(
+            index=0,
+            codec_type="video",
+            codec_name="h264",
+            duration_seconds=32.166,
+        ),
+        audio=MediaStreamInfo(
+            index=1,
+            codec_type="audio",
+            codec_name="aac",
+            duration_seconds=31.879,
+        ),
+        video_streams=1,
+        audio_streams=1,
+        stream_durations_available=True,
+    )
+    checks = _Checks()
+    validator._duration_checks(checks, scene, info)
+    check = next(
+        item for item in checks.items if item.check_id == "duration.target_delta"
+    )
+    assert check.status == CheckStatus.FAIL
+    assert check.observed["delta_seconds"] == pytest.approx(3.595, abs=0.001)
+    assert check.expected["failure_tolerance"] == 3.0
+
+
+def test_duration_between_warning_and_failure_tolerances_warns_only(
+    artifact_storage: ArtifactStorageService,
+    media_tools: FFmpegTools,
+) -> None:
+    validator = SceneValidator(
+        media_tools, artifact_storage, policy=ValidationPolicy()
+    )
+    scene = make_scene("scene-002", target_duration=28.571)
+    info = MediaInfo(
+        path=Path("/nonexistent/scene-002.mp4"),
+        size_bytes=1,
+        format_name="mp4",
+        duration_seconds=30.4,
+        video=MediaStreamInfo(
+            index=0,
+            codec_type="video",
+            codec_name="h264",
+            duration_seconds=30.4,
+        ),
+        audio=MediaStreamInfo(
+            index=1,
+            codec_type="audio",
+            codec_name="aac",
+            duration_seconds=30.4,
+        ),
+        video_streams=1,
+        audio_streams=1,
+        stream_durations_available=True,
+    )
+    checks = _Checks()
+    validator._duration_checks(checks, scene, info)
+    check = next(
+        item for item in checks.items if item.check_id == "duration.target_delta"
+    )
+    assert check.status == CheckStatus.WARNING
+    assert check.observed["delta_seconds"] == pytest.approx(1.829, abs=0.001)
 
 
 def test_silent_narration_blocks_and_recommends_retry(

@@ -15,6 +15,14 @@ from ai_video_generator.services.web_jobs import WebJobManager
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = REPO_ROOT / "examples" / "mini_lesson.pdf"
+LONG_FIXTURE = (
+    REPO_ROOT
+    / "benchmarks"
+    / "long_form"
+    / "v1"
+    / "source"
+    / "foundations_math_30min_full.pdf"
+)
 
 
 class BlockingProcess:
@@ -72,7 +80,137 @@ def test_frontend_and_config_are_served(tmp_path):
     config = client.get("/api/config").json()
     assert config["max_upload_bytes"] > 0
     assert config["demo_available"] is True
+    assert config["languages"] == ["en", "ar-EG"]
     assert "api_key" not in json.dumps(config).lower()
+
+
+def test_unsupported_language_is_rejected(tmp_path):
+    client, _manager, _commands = _client(tmp_path)
+    with FIXTURE.open("rb") as handle:
+        uploaded = client.post(
+            "/api/uploads",
+            files={"file": ("mini_lesson.pdf", handle, "application/pdf")},
+        )
+    upload_id = uploaded.json()["upload_id"]
+    response = client.post(
+        "/api/jobs",
+        json={
+            "upload_id": upload_id,
+            "pages": "1",
+            "duration": 30,
+            "max_scenes": 1,
+            "language": "fr",
+            "level": "beginner",
+        },
+    )
+    assert response.status_code == 400
+    assert "unsupported language" in response.json()["error"].lower()
+
+
+def test_long_form_duration_uses_chapter_runner_and_exposes_presets(tmp_path):
+    _client_obj, manager, commands = _client(tmp_path)
+    upload = manager.save_upload("long.pdf", LONG_FIXTURE.read_bytes())
+    job = manager.create_pdf_job(
+        upload_id=upload["upload_id"],
+        pdf_path=manager.upload_path(upload["upload_id"]),
+        page_ranges="1-30",
+        title="Long lesson",
+        duration=300,
+        max_scenes=2,
+        language="en",
+        level="beginner",
+    )
+
+    assert job["kind"] == "long_form"
+    assert job["config"]["long_form"] is True
+    assert len(commands) == 1
+    command = commands[0]
+    assert any("run_long_form_video.py" in item for item in command)
+    assert "--max-scenes" not in command
+    config = manager.config()
+    assert 300 in config["duration_options"]
+    assert 1800 in config["duration_options"]
+
+
+def test_long_form_job_exposes_chapter_progress(tmp_path):
+    _client_obj, manager, _commands = _client(tmp_path)
+    upload = manager.save_upload("long.pdf", LONG_FIXTURE.read_bytes())
+    job = manager.create_pdf_job(
+        upload_id=upload["upload_id"],
+        pdf_path=manager.upload_path(upload["upload_id"]),
+        page_ranges="1-30",
+        title="Long lesson",
+        duration=1800,
+        max_scenes=2,
+        language="en",
+        level="beginner",
+    )
+    record = json.loads(
+        (manager.jobs_dir / f"{job['web_job_id']}.json").read_text(encoding="utf-8")
+    )
+    workflow_dir = Path(record["workflow_dir"])
+    workflow_dir.mkdir(parents=True, exist_ok=True)
+    (workflow_dir / "long_form_manifest.json").write_text(
+        json.dumps(
+            {
+                "chapters": [
+                    {
+                        "chapter_id": "ch01",
+                        "sequence": 1,
+                        "title": "First",
+                        "status": "completed",
+                        "target_duration_seconds": 60,
+                        "duration_seconds": 58,
+                    },
+                    {
+                        "chapter_id": "ch02",
+                        "sequence": 2,
+                        "title": "Second",
+                        "status": "pending",
+                        "target_duration_seconds": 60,
+                    },
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    data = manager.get_job(job["web_job_id"])
+
+    assert len(data["chapters"]) == 2
+    assert data["completed_chapters"] == 1
+    assert data["pending_chapters"] == 1
+    assert data["total_chapters"] == 2
+
+
+
+
+def test_auto_duration_is_content_driven_and_not_thirty_minutes(tmp_path):
+    client, manager, commands = _client(tmp_path)
+    with FIXTURE.open("rb") as handle:
+        uploaded = client.post(
+            "/api/uploads",
+            files={"file": ("mini_lesson.pdf", handle, "application/pdf")},
+        ).json()
+    response = client.post(
+        "/api/jobs",
+        json={
+            "upload_id": uploaded["upload_id"],
+            "pages": "1-3",
+            "title": "Auto duration",
+            "max_scenes": 2,
+            "language": "en",
+            "level": "beginner",
+        },
+    )
+    assert response.status_code == 200
+    job = response.json()
+    assert job["kind"] == "pdf"
+    config = job["config"]
+    assert config["duration_mode"] == "auto"
+    assert config["duration"] < 300
+    assert config["duration"] != 1800
+    assert config["estimated_duration_seconds"] < 300
 
 
 def test_pdf_upload_inspection_and_job_creation(tmp_path):

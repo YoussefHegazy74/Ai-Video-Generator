@@ -1,0 +1,251 @@
+Foundations of Mathematics: A Guided Workbook
+
+
+Chapter 1: Fractions as Parts of a Whole
+
+A fraction represents a part of a whole. The whole is divided into equal parts, and the fraction counts how many of those parts are selected. In the fraction three quarters, the whole is divided into four equal parts and three of them are selected.
+
+The top number of a fraction is the numerator. It counts the selected parts. The bottom number is the denominator. It tells how many equal parts make one whole. A fraction with a denominator of zero is undefined because a whole cannot be divided into zero equal parts.
+
+Equivalent fractions name the same amount with different numbers. Multiply or divide the numerator and the denominator by the same nonzero number to make an equivalent fraction. One half equals two quarters because multiplying both parts of one half by two gives two quarters. Six eighths equals three quarters because dividing both parts of six eighths by two gives three quarters.
+
+To simplify a fraction, divide the numerator and denominator by their greatest common factor. The fraction twelve eighteenths simplifies to two thirds because both twelve and eighteen are divisible by six.
+
+
+Worked examples
+
+- One half equals two quarters, and both equal zero point five.
+
+- Six eighths simplifies to three quarters.
+
+- Two thirds and three quarters are not equal: two thirds is about zero point six seven, while three quarters is zero point seven five.
+
+
+Practice
+
+Write two fractions equivalent to three fifths and explain why they are equivalent.
+
+
+Chapter 2: Adding and Subtracting Fractions
+
+Fractions can be added only when they refer to the same size parts. When denominators are the same, add the numerators and keep the denominator unchanged. One fifth plus two fifths equals three fifths. The denominator stays five because the size of each part did not change.
+
+When denominators are different, first rewrite the fractions with a common denominator. A common denominator is a common multiple of the original denominators. One half plus one third can be rewritten as three sixths plus two sixths. Adding the numerators gives five sixths.
+
+Subtraction follows the same rule. Three quarters minus one half becomes three quarters minus two quarters, which equals one quarter. Always simplify the result when possible, and check that the answer is reasonable compared with the starting fractions.
+
+Mixed numbers contain a whole number and a fraction. Convert a mixed number to an improper fraction before adding or subtracting when that is simpler. Two and one half equals five halves.
+
+
+Worked examples
+
+- One fifth plus two fifths equals three fifths.
+
+- One half plus one third equals five sixths.
+
+- Three quarters minus one half equals one quarter.
+
+
+Practice
+
+Explain why denominators must match before fractions are added.
+
+
+Chapter 3: Decimals and Place Value
+
+A decimal records parts of a whole using place value. The first place after the decimal point is tenths, the second is hundredths, and the third is thousandths. In zero point two five, the two means two tenths and the five means five hundredths.
+
+To convert a fraction to a decimal, divide the numerator by the denominator. Three quarters equals zero point seven five because three divided by four is zero point seven five. One fifth equals zero point two.
+
+To convert a decimal to a fraction, write the digits over the matching place value and simplify. Zero point six equals six tenths, which simplifies to three fifths. Zero point two five equals twenty five hundredths, which simplifies to one quarter.
+
+When adding or subtracting decimals, align the decimal points so that matching place values line up. One point two five plus zero point four equals one point six five. Trailing zeros do not change the value: zero point five equals zero point five zero.
+
+
+Worked examples
+
+- Three quarters equals zero point seven five.
+
+- Zero point six equals three fifths.
+
+- One point two five plus zero point four equals one point six five.
+
+
+Practice
+
+Convert five eighths to a decimal and explain the division you used.
+
+
+Chapter 4: Percentages
+
+Percent means per hundred. Twenty five percent means twenty five out of one hundred. A percent can be written as a fraction over one hundred or as a decimal. Twenty five percent equals twenty five hundredths equals zero point two five.
+
+To convert a percent to a decimal, divide by one hundred. To convert a decimal to a percent, multiply by one hundred. Zero point six equals sixty percent. One half equals fifty percent.
+
+To find a percent of a number, convert the percent to a decimal and multiply. Twenty percent of eighty is zero point two times eighty, which equals sixteen. Ten percent of one hundred fifty is fifteen.
+
+A percent can also describe a comparison. If fifteen is twenty five percent of a number, the whole number is fifteen divided by zero point two five, which equals sixty. Percent increase and decrease compare a change with the original amount.
+
+
+Worked examples
+
+- Twenty percent of eighty equals sixteen.
+
+- Fifteen is twenty five percent of sixty.
+
+- A price that rises from forty dollars to fifty dollars increases by ten dollars, which is a twenty five percent increase.
+
+
+Practice
+
+Find thirty percent of ninety and explain each conversion step.
+
+
+Chapter 5: Ratios, Rates, and Proportions
+
+A ratio compares two quantities. A ratio of three to four can be written as three to four, three colon four, or three quarters. Ratios can be scaled by multiplying both quantities by the same nonzero number. Three to four is equivalent to twelve to sixteen.
+
+A rate compares quantities with different units. A unit rate describes the amount for one unit. If a car travels one hundred fifty miles in three hours, the unit rate is fifty miles per hour because one hundred fifty divided by three is fifty.
+
+A proportion states that two ratios are equal. Cross multiplication can solve a proportion. If two thirds equals x over twelve, then two times twelve equals three times x. Twenty four equals three x, so x equals eight.
+
+Proportions are useful in scale drawings and recipes. If a map scale says one centimeter represents five kilometers, then four centimeters represent twenty kilometers. Keep the units aligned on each side of the proportion.
+
+
+Worked examples
+
+- Three to four equals twelve to sixteen.
+
+- One hundred fifty miles in three hours is fifty miles per hour.
+
+- If two thirds equals x over twelve, then x equals eight.
+
+
+Practice
+
+Solve the proportion three over four equals x over twenty and check the result.
+
+
+Chapter 6: Variables and Linear Equations
+
+A variable is a letter that represents an unknown or changing number. An expression combines numbers, variables, and operations, such as three x plus five. An equation states that two expressions are equal.
+
+Solving an equation means finding the value of the variable that makes the equation true. Use inverse operations and keep both sides balanced. To solve x plus seven equals twelve, subtract seven from both sides. x equals five.
+
+For a multiplication equation such as three x equals eighteen, divide both sides by three. x equals six. For a two step equation such as two x plus five equals seventeen, subtract five first and then divide by two. Two x equals twelve, so x equals six.
+
+Always check a solution by substituting it back into the original equation. If x equals six, then two times six plus five equals seventeen, which is correct. Equations can have one solution, no solution, or infinitely many solutions.
+
+
+Worked examples
+
+- x plus seven equals twelve has the solution x equals five.
+
+- Three x equals eighteen has the solution x equals six.
+
+- Two x plus five equals seventeen has the solution x equals six.
+
+
+Practice
+
+Solve four x minus three equals twenty one and verify the answer by substitution.
+
+
+Chapter 7: The Coordinate Plane and Distance
+
+The coordinate plane has a horizontal x axis and a vertical y axis. The axes meet at the origin, which is the point zero comma zero. An ordered pair gives the x coordinate first and the y coordinate second.
+
+The point three comma four is three units right of the origin and four units up. The point negative two comma one is two units left and one unit up. The four quadrants are defined by the signs of the coordinates.
+
+Distance on the coordinate plane can be found with the Pythagorean theorem. Draw a right triangle whose legs are the horizontal and vertical differences between two points. The distance is the square root of the sum of the squares of the legs.
+
+For the points zero comma zero and three comma four, the horizontal difference is three and the vertical difference is four. Three squared plus four squared equals nine plus sixteen, which equals twenty five. The square root of twenty five is five, so the distance is five units.
+
+
+Worked examples
+
+- The point three comma four is three units right and four units up from the origin.
+
+- The distance between zero comma zero and three comma four is five units.
+
+- Three squared plus four squared equals twenty five, and the square root of twenty five is five.
+
+
+Practice
+
+Find the distance between zero comma zero and six comma eight using the same method.
+
+
+Chapter 8: Area of Rectangles, Parallelograms, and Triangles
+
+Area measures the amount of surface inside a shape. Area is reported in square units. A rectangle that is six units long and four units wide has an area of twenty four square units because six times four equals twenty four.
+
+The area of a rectangle is length times width. The area of a parallelogram is base times height. The height must be perpendicular to the base, not the slanted side length.
+
+The area of a triangle is one half times base times height. A triangle with base six units and height four units has an area of twelve square units because one half times six times four equals twelve.
+
+Perimeter is different from area. Perimeter measures the distance around a shape and is reported in linear units. A rectangle can have the same perimeter as another rectangle while having a different area, so perimeter cannot replace area.
+
+
+Worked examples
+
+- A six by four rectangle has area twenty four square units.
+
+- A triangle with base six and height four has area twelve square units.
+
+- Area is measured in square units; perimeter is measured in linear units.
+
+
+Practice
+
+Calculate the area of a triangle with base ten and height six, then compare it with a rectangle of the same base and height.
+
+
+Chapter 9: Circles: Circumference and Area
+
+A circle is the set of points at a fixed distance from a center. The radius is the distance from the center to the circle. The diameter is twice the radius and passes through the center.
+
+The circumference is the distance around a circle. Circumference equals two times pi times the radius, or pi times the diameter. Pi is approximately three point one four.
+
+The area of a circle is pi times the radius squared. Area measures the surface inside the circle and is reported in square units. Circumference is a length and is reported in linear units.
+
+For a circle with radius three, the circumference is about eighteen point eight four and the area is about twenty eight point two six. Doubling the radius doubles the circumference but multiplies the area by four.
+
+
+Worked examples
+
+- A circle with radius three has circumference about eighteen point eight four.
+
+- The same circle has area about twenty eight point two six.
+
+- Doubling the radius multiplies the area by four.
+
+
+Practice
+
+Find the circumference and area of a circle with radius five, using pi approximately three point one four.
+
+
+Chapter 10: Speed, Distance, and Time
+
+Speed describes how far an object travels in a given amount of time. The relationship is distance equals rate times time. Consistent units are required before the formula is used.
+
+If a car travels one hundred fifty miles in three hours, its average speed is fifty miles per hour. Average speed divides total distance by total time, even if the speed changed during the trip.
+
+Rearrange the formula when a different quantity is unknown. Rate equals distance divided by time. Time equals distance divided by rate. A train moving sixty kilometers per hour for two and a half hours travels one hundred fifty kilometers.
+
+Unit conversion is part of many speed problems. Sixty minutes equals one hour, and one thousand meters equals one kilometer. Convert units first, then substitute into the formula and check that the result has the expected units.
+
+
+Worked examples
+
+- One hundred fifty miles in three hours is fifty miles per hour.
+
+- Sixty kilometers per hour for two and a half hours covers one hundred fifty kilometers.
+
+- One hundred twenty meters in fifteen seconds is eight meters per second.
+
+
+Practice
+
+A cyclist rides forty five kilometers in three hours. Find the average speed and the distance covered in five hours at the same rate.

@@ -29,8 +29,57 @@ provider:
     fps: 24
     preset: veryfast
     crf: 20
+    # auto prefers Kokoro -> Piper -> Windows SAPI -> FFmpeg flite.
+    # This stays the English/global selection; English Kokoro is unchanged.
     narrator: auto
+    # Arabic uses the selected Gemini male Egyptian voice. Selection is explicit:
+    # no silent fallback to Edge, Azure, or a paid provider.
+    narrator_ar: gemini_tts
     tts_rate: 0
+    kokoro_model_path: models/kokoro/kokoro-v1.0.onnx
+    kokoro_voices_path: models/kokoro/voices-v1.0.bin
+    kokoro_voice: af_heart
+    kokoro_speed: 1.0
+    piper_model_path: models/piper/en_US-ljspeech-high.onnx
+    piper_speaker: 0
+    piper_length_scale: 1.0
+    # Egyptian Arabic uses the hosted edge-tts Salma voice; no key is required.
+    edge_tts_voice_ar: ar-EG-SalmaNeural
+    edge_tts_voice_en: en-US-AriaNeural
+    edge_tts_rate_ar: +0%
+    edge_tts_rate_en: +0%
+    edge_tts_pitch_ar: +0Hz
+    edge_tts_pitch_en: +0Hz
+    edge_tts_chunk_pause_ms: 140
+    # Selected Egyptian Arabic provider: Gemini Developer API free tier.
+    # Model, API version, and voice match the verified evaluation artifacts.
+    gemini_tts_model: gemini-3.8-flash-tts
+    gemini_tts_api_version: v1beta
+    gemini_tts_voice_ar: ar-eg-training-8
+    gemini_tts_style_ar: "warm Egyptian teacher explaining a technical concept to a student, natural conversational Egyptian Arabic, moderate pace, clear and confident delivery; keep standard English technical terms in English"
+    # Long-form chunking: sentence-aware, bounded, no quota-bypass splitting.
+    gemini_tts_chunk_chars: 2200
+    gemini_tts_chunk_pause_ms: 180
+    gemini_tts_max_chunks: 8
+    # Pace consecutive chunks without retrying quota failures.
+    gemini_tts_request_interval_seconds: 4.0
+    gemini_tts_timeout_seconds: 300.0
+    # Speech-rate multiplier: 0.95 is 5% slower. null language overrides
+    # inherit this default, so Arabic and English stay independently tunable.
+    narration_pace_factor: 0.95
+    narration_pace_factor_ar: null
+    narration_pace_factor_en: null
+    # lexicon: reviewed Egyptian speech-only forms; single is the untouched
+    # baseline. segmented is historical and changes speaker identity.
+    pronunciation_strategy: lexicon
+    pronunciation_glossary_version: technical_terms_v1
+    pronunciation_pause_ms: 60
+    pronunciation_target_rms_dbfs: -20.0
+    pronunciation_workers: 2
+    # Licensed production alternative; credentials stay in env vars.
+    azure_tts_voice_ar: ar-EG-SalmaNeural
+    azure_tts_voice_en: en-US-AriaNeural
+    azure_tts_multilingual_voice: ""
 
 generation:
   max_attempts: 3
@@ -42,12 +91,21 @@ generation:
   sync_tolerance_seconds: 0.35
 
 llm:
-  # groq (default for current live tests), gemini, or ollama
-  provider: groq
+  # OpenCode Go is the default cloud provider. gemini, groq, and ollama remain
+  # selectable for compatibility, but normal generation does not require a
+  # local model server.
+  provider: opencode_go
   # Gemini model ID; used only when llm.provider is gemini
   model: gemini-3.8-flash
   # Groq model ID; used only when llm.provider is groq
   groq_model: openai/gpt-oss-120b
+  # OpenCode Go model ID and OpenAI-compatible endpoint.
+  opencode_model: deepseek-v4.1-flash
+  opencode_base_url: https://opencode.ai/inference/go/v1
+  # disabled keeps hidden reasoning from consuming the JSON output budget.
+  opencode_reasoning: disabled
+  # Per-job ceiling on list-price usage. 0 disables the guard.
+  max_job_cost_usd: 2.0
   # Local Ollama model; no credential is required.
   ollama_model: qwen2.5:3b
   ollama_base_url: http://127.0.0.1:11434
@@ -69,6 +127,10 @@ planning:
   show_scene_title: true
   background_color: "#F8FAFC"
   accent_color: "#2563EB"
-  # Calibrate LLM segment durations from word count to the local flite pace.
+  # Opt-in professional-v3 motion, semantic beats, and progressive reveals.
+  # This also enables premium typography and implies visual_storytelling.
+  professional_visuals: false
+  # Calibrate LLM segment durations to the local flite pace. Leave
+  # speech_words_per_second unset to use the calibrated duration model; set a
+  # number to force the legacy flat words-per-second estimate.
   calibrate_script_durations: true
-  speech_words_per_second: 2.8

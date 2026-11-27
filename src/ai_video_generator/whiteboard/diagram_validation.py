@@ -41,6 +41,7 @@ from .layout_contract import (
     SAFE_TOP,
     TITLE_BAND_BOTTOM,
 )
+from .text_metrics import text_fits_region
 
 if TYPE_CHECKING:
     from .plan import WhiteboardPlan
@@ -1588,6 +1589,94 @@ def _diagram_findings(
     return findings
 
 
+def _action_region_bounds(
+    plan: "WhiteboardPlan",
+) -> list[DiagramFinding]:
+    findings: list[DiagramFinding] = []
+    strict = plan.layout_contract is not None
+    region_map = {region.region_id: region for region in plan.layout.regions}
+    for action in plan.drawing.actions:
+        region = region_map.get(action.region_id)
+        if region is None:
+            findings.append(
+                _error(
+                    "diagram.unknown_action_region",
+                    f"action '{action.action_id}' references unknown region "
+                    f"'{action.region_id}'",
+                    "whiteboard.drawing.actions",
+                )
+            )
+            continue
+        if _is_write(action):
+            code = action.action_type is DrawingActionType.WRITE_EQUATION
+            if action.text:
+                fits, metrics = text_fits_region(
+                    action.text,
+                    region.width,
+                    region.height,
+                    code=code,
+                )
+                if not fits:
+                    finding = (
+                        _error(
+                            "layout.text_overflow",
+                            f"text action '{action.action_id}' does not fit in "
+                            f"region '{region.region_id}' without shrinking or "
+                            "truncation",
+                            "whiteboard.layout.actions",
+                        )
+                        if strict
+                        else _warning(
+                            "layout.text_overflow",
+                            f"text action '{action.action_id}' may overflow region "
+                            f"'{region.region_id}'",
+                            "whiteboard.layout.actions",
+                        )
+                    )
+                    findings.append(finding)
+            continue
+        for point in action.points:
+            if not (
+                region.x - 0.002 <= point.x <= region.x + region.width + 0.002
+                and region.y - 0.002 <= point.y <= region.y + region.height + 0.002
+            ):
+                findings.append(
+                    _error(
+                        "layout.action_outside_region",
+                        f"geometry action '{action.action_id}' has point "
+                        f"({point.x:.3f}, {point.y:.3f}) outside region "
+                        f"'{region.region_id}'",
+                        "whiteboard.layout.actions",
+                    )
+                )
+                break
+    return findings
+
+
+def _diagram_region_collisions(plan: "WhiteboardPlan") -> list[DiagramFinding]:
+    findings: list[DiagramFinding] = []
+    diagram_regions = {
+        diagram.region_id for diagram in plan.diagrams
+    }
+    ordered = [
+        region
+        for region in plan.layout.regions
+        if region.region_id in diagram_regions
+    ]
+    for index, region in enumerate(ordered):
+        for other in ordered[index + 1:]:
+            if region.overlaps(other):
+                findings.append(
+                    _error(
+                        "diagram.region_collision",
+                        f"diagram regions '{region.region_id}' and "
+                        f"'{other.region_id}' overlap",
+                        "whiteboard.layout.regions",
+                    )
+                )
+    return findings
+
+
 def validate_diagram_intents(plan: "WhiteboardPlan") -> DiagramReport:
     """Validate all semantic diagram declarations against drawing actions."""
     findings: list[DiagramFinding] = []
@@ -1607,6 +1696,7 @@ def validate_diagram_intents(plan: "WhiteboardPlan") -> DiagramReport:
                 "whiteboard.diagrams",
             )
         )
+    findings.extend(_action_region_bounds(plan))
     if not plan.diagrams:
         if geometry_actions:
             findings.append(
@@ -1620,6 +1710,7 @@ def validate_diagram_intents(plan: "WhiteboardPlan") -> DiagramReport:
         return _report(findings)
     for diagram in plan.diagrams:
         findings.extend(_diagram_findings(plan, diagram))
+    findings.extend(_diagram_region_collisions(plan))
     return _report(findings)
 
 
@@ -1627,6 +1718,15 @@ def validate_layout_contract(plan: "WhiteboardPlan") -> DiagramReport:
     """Check opt-in strict safe-area rules; warn about legacy unsafe regions."""
     findings: list[DiagramFinding] = []
     strict = plan.layout_contract is not None
+    if strict:
+        for first, second in plan.layout.overlapping_pairs():
+            findings.append(
+                _error(
+                    "layout.region_collision",
+                    f"board regions '{first}' and '{second}' overlap",
+                    "whiteboard.layout.regions",
+                )
+            )
     for region in plan.layout.regions:
         region_bottom = region.y + region.height
         if region.kind is BoardRegionKind.TITLE:

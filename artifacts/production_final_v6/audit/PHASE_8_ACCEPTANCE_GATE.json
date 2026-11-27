@@ -1,0 +1,51 @@
+{
+  "phase": 8,
+  "date": "2026-11-27",
+  "status": "FAIL",
+  "final_video_count": 0,
+  "final_videos": [],
+  "final_output_directories": {
+    "english": false,
+    "arabic": false,
+    "subtitles": false,
+    "inspection": false
+  },
+  "phase7_gate": {
+    "path": "artifacts/production_final_v6/audit/PHASE_7_PRERENDER_GATE.json",
+    "sha256": "6d7162c7aa80982f71a296934484f282075281b7b6872d1aea22fd8a9824d5dd",
+    "status": "BLOCKED"
+  },
+  "final_video_review": {
+    "status": "UNVERIFIED",
+    "reason": "No final MP4 exists; actual-file audio, visual, lesson, caption-stream, packet, and decode review cannot be performed."
+  },
+  "source_audio": {
+    "en": {
+      "path": "artifacts/production_final_v6/phase5/english/english_phase5_master.wav",
+      "sha256": "af52614bae2be0dc2e8f85d94663af99cd0dc7e8b94046588a80d63ebdf9c84f",
+      "duration_seconds": 495.675,
+      "voice": "Kokoro af_heart"
+    },
+    "ar": {
+      "path": "artifacts/production_final_v6/phase4/arabic/arabic_phase4_master.wav",
+      "sha256": "68be31afefe0899c63d815616735cf560e0dfe8b4847cffc9001ff9d5f16263a",
+      "duration_seconds": 445.235,
+      "voice": "Gemini TTS ar-eg-training-8"
+    }
+  },
+  "source_captions": {
+    "manifest": "artifacts/production_final_v6/phase6/captions/captions_manifest.json",
+    "sha256": "c08dff1b6b5dba2ca0ac9ed229b74129e8de07eff31232524a8b3ab8a63cf416",
+    "status": "PASS",
+    "cues": {
+      "en": 121,
+      "ar-EG": 130
+    }
+  },
+  "v5_preserved": {
+    "report_sha256": "28073414193f47a0bd6dfce898ace0be3f7f93cf2ac3b0d6b8b7ff13469397eb",
+    "expected": "28073414193f47a0bd6dfce898ace0be3f7f93cf2ac3b0d6b8b7ff13469397eb"
+  },
+  "decision": "FAIL — final videos are not delivered; source package remains conditional.",
+  "goal_open": true
+}

@@ -1,0 +1,3008 @@
+{
+  "schema_version": "6.2-arabic-phase4",
+  "language": "ar-EG",
+  "provider": "gemini_tts",
+  "voice": "Gemini TTS ar-eg-training-8",
+  "scene_set": "artifacts/final_videos/machine-learning-arabic-professional-v3/scene_set.json",
+  "scene_set_sha256": "46de729527064427fc6fb5699294d2fc70f042c3ef17dda75412ba43d089a162",
+  "narration_policy": "approved Arabic source recut only; no TTS; contiguous source runs; natural source pauses; one final normalization pass",
+  "master": {
+    "path": "artifacts/production_final_v6/phase4/arabic/arabic_phase4_master.wav",
+    "sha256": "68be31afefe0899c63d815616735cf560e0dfe8b4847cffc9001ff9d5f16263a",
+    "duration_seconds": 445.235,
+    "sample_rate": 24000,
+    "target_rms_dbfs": -20.0,
+    "normalization_gain_db": 2.915
+  },
+  "sections": [
+    {
+      "section": "frame",
+      "beats": [
+        "opening"
+      ]
+    },
+    {
+      "section": "data",
+      "beats": [
+        "dataset",
+        "data_collection",
+        "data_preprocessing"
+      ]
+    },
+    {
+      "section": "model",
+      "beats": [
+        "linear_regression",
+        "classification",
+        "clustering",
+        "neural_network"
+      ]
+    },
+    {
+      "section": "train",
+      "beats": [
+        "training",
+        "gradient_descent",
+        "overfitting"
+      ]
+    },
+    {
+      "section": "evaluate",
+      "beats": [
+        "leakage",
+        "precision_recall",
+        "calibration"
+      ]
+    },
+    {
+      "section": "deploy",
+      "beats": [
+        "deployment"
+      ]
+    },
+    {
+      "section": "closing",
+      "beats": [
+        "closing"
+      ]
+    }
+  ],
+  "beats": [
+    {
+      "beat_id": "opening",
+      "section": "frame",
+      "role": "opening",
+      "label": "الإطار",
+      "title": "هدف الدرس: من الأمثلة إلى التعميم",
+      "focus": "الـ Model مش بيحفظ بيت واحد",
+      "takeaway": "هنفهم إزاي الـ Model بيتعلم علاقة من الأمثلة، وليه لازم تنفع على بيت جديد.",
+      "composition": "generalization",
+      "case": "house",
+      "sentences": [
+        {
+          "sentence": "أهلاً بيكم في درس النهارده.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-1",
+          "source_sentence_index": 0,
+          "source_scene_start": 0.05,
+          "source_scene_end": 1.62,
+          "alignment_confidence": "medium",
+          "alignment_complete": false,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 0.05,
+          "end_seconds_in_beat": 1.62,
+          "duration_seconds": 1.57,
+          "master_start_seconds": 0.05,
+          "master_end_seconds": 1.62
+        },
+        {
+          "sentence": "الـ Model مش بيحفظ بيت واحد؛ هو بيتعلم علاقة تنفع لبيت تاني.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-2",
+          "source_sentence_index": 6,
+          "source_scene_start": 85.55,
+          "source_scene_end": 90.276,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.833,
+          "start_seconds_in_beat": 1.935,
+          "end_seconds_in_beat": 6.655,
+          "duration_seconds": 4.72,
+          "master_start_seconds": 1.935,
+          "master_end_seconds": 6.655
+        },
+        {
+          "sentence": "جودة العلاقة دي بتعتمد على الأمثلة والـ Features وصدق التقييم.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-2",
+          "source_sentence_index": 7,
+          "source_scene_start": 90.29,
+          "source_scene_end": 94.47,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.9,
+          "start_seconds_in_beat": 6.675,
+          "end_seconds_in_beat": 10.855,
+          "duration_seconds": 4.18,
+          "master_start_seconds": 6.675,
+          "master_end_seconds": 10.855
+        },
+        {
+          "sentence": "النتيجة اسمها Model، وده Mapping من الـ Input للـ Prediction.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-1",
+          "source_sentence_index": 6,
+          "source_scene_start": 35.695,
+          "source_scene_end": 39.87,
+          "alignment_confidence": "low",
+          "alignment_complete": false,
+          "alignment_matched_fraction": 0.4,
+          "start_seconds_in_beat": 11.455,
+          "end_seconds_in_beat": 15.63,
+          "duration_seconds": 4.175,
+          "master_start_seconds": 11.455,
+          "master_end_seconds": 15.63
+        },
+        {
+          "sentence": "الـ Training هو عملية تعديل Parameters الـ Model عشان توقعاته تقرب من الـ Labels.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-1",
+          "source_sentence_index": 1,
+          "source_scene_start": 2.735,
+          "source_scene_end": 8.14,
+          "alignment_confidence": "medium",
+          "alignment_complete": false,
+          "alignment_matched_fraction": 0.714,
+          "start_seconds_in_beat": 16.2,
+          "end_seconds_in_beat": 21.565,
+          "duration_seconds": 5.365,
+          "master_start_seconds": 16.2,
+          "master_end_seconds": 21.565
+        }
+      ],
+      "runs": [
+        {
+          "first_source_sentence": [
+            "scene-001",
+            "seg-1",
+            0
+          ],
+          "last_source_sentence": [
+            "scene-001",
+            "seg-1",
+            0
+          ],
+          "start": 0.0,
+          "end": 1.79,
+          "duration_seconds": 1.79,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -68.98,
+          "end_dbfs": -59.05
+        },
+        {
+          "first_source_sentence": [
+            "scene-001",
+            "seg-2",
+            6
+          ],
+          "last_source_sentence": [
+            "scene-001",
+            "seg-2",
+            6
+          ],
+          "start": 85.405,
+          "end": 90.27,
+          "duration_seconds": 4.865,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -74.01,
+          "end_dbfs": -53.85
+        },
+        {
+          "first_source_sentence": [
+            "scene-001",
+            "seg-2",
+            7
+          ],
+          "last_source_sentence": [
+            "scene-001",
+            "seg-2",
+            7
+          ],
+          "start": 90.27,
+          "end": 94.77,
+          "duration_seconds": 4.5,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -56.18,
+          "end_dbfs": -74.1
+        },
+        {
+          "first_source_sentence": [
+            "scene-001",
+            "seg-1",
+            6
+          ],
+          "last_source_sentence": [
+            "scene-001",
+            "seg-1",
+            6
+          ],
+          "start": 35.395,
+          "end": 40.17,
+          "duration_seconds": 4.775,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -53.09,
+          "end_dbfs": -48.95
+        },
+        {
+          "first_source_sentence": [
+            "scene-002",
+            "seg-1",
+            1
+          ],
+          "last_source_sentence": [
+            "scene-002",
+            "seg-1",
+            1
+          ],
+          "start": 2.465,
+          "end": 8.1,
+          "duration_seconds": 5.635,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -52.94,
+          "end_dbfs": -53.44
+        }
+      ],
+      "audio": {
+        "path": "artifacts/production_final_v6/phase4/arabic/00_opening.wav",
+        "sha256": "e0a83583a2e6cca8149fbed280a77edca21fea5510565111f170f746812723f2",
+        "duration_seconds": 21.565,
+        "sample_rate": 24000
+      },
+      "sentence_speech_seconds": 20.01,
+      "speech_seconds": 21.565,
+      "event_seconds": 21.565,
+      "start_seconds": 0.0,
+      "end_seconds": 21.565
+    },
+    {
+      "beat_id": "dataset",
+      "section": "data",
+      "role": "definition",
+      "label": "الـ Dataset",
+      "title": "الـ Dataset: Samples وFeatures وLabels",
+      "focus": "الـ Dataset مجموعة من الأمثلة",
+      "takeaway": "الـ Dataset صفوف Samples، وكل Sample ليه Features وLabel.",
+      "composition": "dataset",
+      "case": "house",
+      "sentences": [
+        {
+          "sentence": "طيب إيه هو الـ Dataset؟",
+          "source_scene": "scene-001",
+          "source_segment": "seg-3",
+          "source_sentence_index": 0,
+          "source_scene_start": 94.7,
+          "source_scene_end": 96.12,
+          "alignment_confidence": "medium",
+          "alignment_complete": false,
+          "alignment_matched_fraction": 0.6,
+          "start_seconds_in_beat": 0.21,
+          "end_seconds_in_beat": 1.63,
+          "duration_seconds": 1.42,
+          "master_start_seconds": 21.775,
+          "master_end_seconds": 23.195
+        },
+        {
+          "sentence": "الـ Dataset مجموعة من الأمثلة.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-3",
+          "source_sentence_index": 1,
+          "source_scene_start": 96.49,
+          "source_scene_end": 98.39,
+          "alignment_confidence": "medium",
+          "alignment_complete": false,
+          "alignment_matched_fraction": 0.6,
+          "start_seconds_in_beat": 2.0,
+          "end_seconds_in_beat": 3.9,
+          "duration_seconds": 1.9,
+          "master_start_seconds": 23.565,
+          "master_end_seconds": 25.465
+        },
+        {
+          "sentence": "كل مثال اسمه Sample، وكل Sample بيوصفها Features.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-3",
+          "source_sentence_index": 2,
+          "source_scene_start": 98.595,
+          "source_scene_end": 102.375,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 4.105,
+          "end_seconds_in_beat": 7.885,
+          "duration_seconds": 3.78,
+          "master_start_seconds": 25.67,
+          "master_end_seconds": 29.45
+        },
+        {
+          "sentence": "الـ Feature هي خاصية قابلة للقياس، زي مساحة البيت أو عمره أو المسافة عن المركز.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-3",
+          "source_sentence_index": 3,
+          "source_scene_start": 102.495,
+          "source_scene_end": 108.035,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.933,
+          "start_seconds_in_beat": 8.005,
+          "end_seconds_in_beat": 13.545,
+          "duration_seconds": 5.54,
+          "master_start_seconds": 29.57,
+          "master_end_seconds": 35.11
+        },
+        {
+          "sentence": "الـ Label هي الإجابة اللي عايزين نتوقعها، زي السعر أو إذا كان الإيميل Spam ولا لأ.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-3",
+          "source_sentence_index": 4,
+          "source_scene_start": 108.23,
+          "source_scene_end": 113.5,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.938,
+          "start_seconds_in_beat": 13.74,
+          "end_seconds_in_beat": 19.01,
+          "duration_seconds": 5.27,
+          "master_start_seconds": 35.305,
+          "master_end_seconds": 40.575
+        }
+      ],
+      "runs": [
+        {
+          "first_source_sentence": [
+            "scene-001",
+            "seg-3",
+            0
+          ],
+          "last_source_sentence": [
+            "scene-001",
+            "seg-3",
+            4
+          ],
+          "start": 94.49,
+          "end": 113.8,
+          "duration_seconds": 19.31,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -63.98,
+          "end_dbfs": -64.62
+        }
+      ],
+      "audio": {
+        "path": "artifacts/production_final_v6/phase4/arabic/01_dataset.wav",
+        "sha256": "e899410462dd4022f4c5f0ef8c99f6a06eeb70542a8aa25a316839411c09243f",
+        "duration_seconds": 19.31,
+        "sample_rate": 24000
+      },
+      "sentence_speech_seconds": 17.91,
+      "speech_seconds": 19.31,
+      "event_seconds": 19.31,
+      "start_seconds": 21.565,
+      "end_seconds": 40.875
+    },
+    {
+      "beat_id": "data_collection",
+      "section": "data",
+      "role": "workflow",
+      "label": "جمع البيانات",
+      "title": "من القرار إلى Dataset نضيف",
+      "focus": "اقسم لـ Training وValidation وTest",
+      "takeaway": "ابدأ بتعريف المشكلة، بعدين اجمع Data تمثل الاستخدام الحقيقي، واقسمها قبل أي Preprocessing.",
+      "composition": "data_collection",
+      "case": "house",
+      "sentences": [
+        {
+          "sentence": "الـ Workflow الكامل بيبدأ بتعريف المشكلة.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-1",
+          "source_sentence_index": 0,
+          "source_scene_start": 0.08,
+          "source_scene_end": 3.01,
+          "alignment_confidence": "medium",
+          "alignment_complete": false,
+          "alignment_matched_fraction": 0.667,
+          "start_seconds_in_beat": 0.08,
+          "end_seconds_in_beat": 3.01,
+          "duration_seconds": 2.93,
+          "master_start_seconds": 40.955,
+          "master_end_seconds": 43.885
+        },
+        {
+          "sentence": "حدد الـ Model هيتوقع إيه، مين هيستخدم التوقع، وإيه الأخطاء المقبولة.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-1",
+          "source_sentence_index": 1,
+          "source_scene_start": 3.435,
+          "source_scene_end": 8.32,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.909,
+          "start_seconds_in_beat": 3.435,
+          "end_seconds_in_beat": 8.32,
+          "duration_seconds": 4.885,
+          "master_start_seconds": 44.31,
+          "master_end_seconds": 49.195
+        },
+        {
+          "sentence": "اجمع Data تمثل الاستخدام الحقيقي.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-1",
+          "source_sentence_index": 2,
+          "source_scene_start": 8.9,
+          "source_scene_end": 11.48,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 8.9,
+          "end_seconds_in_beat": 11.48,
+          "duration_seconds": 2.58,
+          "master_start_seconds": 49.775,
+          "master_end_seconds": 52.355
+        },
+        {
+          "sentence": "افحص الـ Data، صحح أخطاء الـ Labels الواضحة، وسجل الحالات الغامضة.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-1",
+          "source_sentence_index": 3,
+          "source_scene_start": 12.08,
+          "source_scene_end": 16.75,
+          "alignment_confidence": "medium",
+          "alignment_complete": false,
+          "alignment_matched_fraction": 0.545,
+          "start_seconds_in_beat": 12.08,
+          "end_seconds_in_beat": 16.75,
+          "duration_seconds": 4.67,
+          "master_start_seconds": 52.955,
+          "master_end_seconds": 57.625
+        },
+        {
+          "sentence": "اقسم لـ Training وValidation وTest قبل ما تعمل أي Preprocessing.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-1",
+          "source_sentence_index": 4,
+          "source_scene_start": 17.195,
+          "source_scene_end": 21.53,
+          "alignment_confidence": "medium",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.7,
+          "start_seconds_in_beat": 17.195,
+          "end_seconds_in_beat": 21.53,
+          "duration_seconds": 4.335,
+          "master_start_seconds": 58.07,
+          "master_end_seconds": 62.405
+        },
+        {
+          "sentence": "الـ Training Set للتعلم، الـ Validation Set للاختيار، والـ Test Set للتقييم النهائي.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-12",
+          "source_sentence_index": 1,
+          "source_scene_start": 538.38,
+          "source_scene_end": 543.56,
+          "alignment_confidence": "low",
+          "alignment_complete": false,
+          "alignment_matched_fraction": 0.462,
+          "start_seconds_in_beat": 22.13,
+          "end_seconds_in_beat": 27.31,
+          "duration_seconds": 5.18,
+          "master_start_seconds": 63.005,
+          "master_end_seconds": 68.185
+        }
+      ],
+      "runs": [
+        {
+          "first_source_sentence": [
+            "scene-003",
+            "seg-1",
+            0
+          ],
+          "last_source_sentence": [
+            "scene-003",
+            "seg-1",
+            4
+          ],
+          "start": 0.0,
+          "end": 21.83,
+          "duration_seconds": 21.83,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -66.33,
+          "end_dbfs": -63.39
+        },
+        {
+          "first_source_sentence": [
+            "scene-001",
+            "seg-12",
+            1
+          ],
+          "last_source_sentence": [
+            "scene-001",
+            "seg-12",
+            1
+          ],
+          "start": 538.08,
+          "end": 543.825,
+          "duration_seconds": 5.745,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -61.45,
+          "end_dbfs": -56.3
+        }
+      ],
+      "audio": {
+        "path": "artifacts/production_final_v6/phase4/arabic/02_data_collection.wav",
+        "sha256": "a09d53db7e1f77556013d1430c23f4f5cdec941ea3f6702ac4d867b631e98e56",
+        "duration_seconds": 27.575,
+        "sample_rate": 24000
+      },
+      "sentence_speech_seconds": 24.58,
+      "speech_seconds": 27.575,
+      "event_seconds": 27.575,
+      "start_seconds": 40.875,
+      "end_seconds": 68.45
+    },
+    {
+      "beat_id": "data_preprocessing",
+      "section": "data",
+      "role": "procedure",
+      "label": "تجهيز البيانات",
+      "title": "الـ Preprocessing: نظّف الجدول قبل الـ Modeling",
+      "focus": "القيم الناقصة والـ Outliers",
+      "takeaway": "افحص المصدر، عالج القيم الناقصة والـ Outliers، ووثّق كل خطوة قبل أي Modeling.",
+      "composition": "preprocessing",
+      "case": "house",
+      "sentences": [
+        {
+          "sentence": "كل نوع ليه Preprocessing مختلف، لكن المبدأ واحد: لازم الـ Features تكون متاحة وقت الـ Prediction وممثلة للاستخدام الحقيقي.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-11",
+          "source_sentence_index": 2,
+          "source_scene_start": 500.66,
+          "source_scene_end": 509.285,
+          "alignment_confidence": "medium",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.684,
+          "start_seconds_in_beat": 0.215,
+          "end_seconds_in_beat": 8.84,
+          "duration_seconds": 8.625,
+          "master_start_seconds": 68.665,
+          "master_end_seconds": 77.29
+        },
+        {
+          "sentence": "القيم الناقصة والـ Outliers لازم يتعالجوا قبل التدريب، مش بعده.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-11",
+          "source_sentence_index": 5,
+          "source_scene_start": 517.995,
+          "source_scene_end": 522.175,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.8,
+          "start_seconds_in_beat": 9.13,
+          "end_seconds_in_beat": 13.31,
+          "duration_seconds": 4.18,
+          "master_start_seconds": 77.58,
+          "master_end_seconds": 81.76
+        },
+        {
+          "sentence": "والـ Data الصغيرة ممكن تعطي نتائج غير مستقرة؛ اختبار على عينة صغيرة مش كفاية للحكم على النظام.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-11",
+          "source_sentence_index": 6,
+          "source_scene_start": 522.48,
+          "source_scene_end": 528.875,
+          "alignment_confidence": "medium",
+          "alignment_complete": false,
+          "alignment_matched_fraction": 0.824,
+          "start_seconds_in_beat": 13.615,
+          "end_seconds_in_beat": 20.01,
+          "duration_seconds": 6.395,
+          "master_start_seconds": 82.065,
+          "master_end_seconds": 88.46
+        },
+        {
+          "sentence": "عشان كده بنبدأ بفحص البيانات ونوثق مصادرها قبل أي Modeling.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-11",
+          "source_sentence_index": 7,
+          "source_scene_start": 529.23,
+          "source_scene_end": 533.875,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.9,
+          "start_seconds_in_beat": 20.365,
+          "end_seconds_in_beat": 25.01,
+          "duration_seconds": 4.645,
+          "master_start_seconds": 88.815,
+          "master_end_seconds": 93.46
+        }
+      ],
+      "runs": [
+        {
+          "first_source_sentence": [
+            "scene-001",
+            "seg-11",
+            2
+          ],
+          "last_source_sentence": [
+            "scene-001",
+            "seg-11",
+            2
+          ],
+          "start": 500.445,
+          "end": 509.555,
+          "duration_seconds": 9.11,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -55.81,
+          "end_dbfs": -71.1
+        },
+        {
+          "first_source_sentence": [
+            "scene-001",
+            "seg-11",
+            5
+          ],
+          "last_source_sentence": [
+            "scene-001",
+            "seg-11",
+            7
+          ],
+          "start": 517.975,
+          "end": 534.275,
+          "duration_seconds": 16.3,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -70.86,
+          "end_dbfs": -64.61
+        }
+      ],
+      "audio": {
+        "path": "artifacts/production_final_v6/phase4/arabic/03_data_preprocessing.wav",
+        "sha256": "995e56a474037bf69c3137b2e5865fc53e7a6b1fb3ceed63fbe0b5073ba43f1e",
+        "duration_seconds": 25.41,
+        "sample_rate": 24000
+      },
+      "sentence_speech_seconds": 23.845,
+      "speech_seconds": 25.41,
+      "event_seconds": 25.41,
+      "start_seconds": 68.45,
+      "end_seconds": 93.86
+    },
+    {
+      "beat_id": "linear_regression",
+      "section": "model",
+      "role": "definition",
+      "label": "الانحدار الخطي",
+      "title": "الـ Linear Regression: اتعلم الاتجاه",
+      "focus": "الـ Label هو سعر البيع",
+      "takeaway": "بنfit خط بسيط على صفوف التدريب، وبنقيس الغلط على صفوف الاختبار.",
+      "composition": "regression",
+      "case": "house",
+      "sentences": [
+        {
+          "sentence": "الـ Regression بيتوقع رقم مستمر، زي سعر بيت أو درجة حرارة أو وقت توصيل.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-5",
+          "source_sentence_index": 2,
+          "source_scene_start": 194.8,
+          "source_scene_end": 199.945,
+          "alignment_confidence": "medium",
+          "alignment_complete": false,
+          "alignment_matched_fraction": 0.714,
+          "start_seconds_in_beat": 0.255,
+          "end_seconds_in_beat": 5.4,
+          "duration_seconds": 5.145,
+          "master_start_seconds": 94.115,
+          "master_end_seconds": 99.26
+        },
+        {
+          "sentence": "تعالوا نشوف مثال بيت عملي.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-7",
+          "source_sentence_index": 0,
+          "source_scene_start": 282.05,
+          "source_scene_end": 283.855,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 6.0,
+          "end_seconds_in_beat": 7.805,
+          "duration_seconds": 1.805,
+          "master_start_seconds": 99.86,
+          "master_end_seconds": 101.665
+        },
+        {
+          "sentence": "الجدول فيه صف لكل بيت.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-7",
+          "source_sentence_index": 1,
+          "source_scene_start": 284.24,
+          "source_scene_end": 286.12,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.8,
+          "start_seconds_in_beat": 8.19,
+          "end_seconds_in_beat": 10.07,
+          "duration_seconds": 1.88,
+          "master_start_seconds": 102.05,
+          "master_end_seconds": 103.93
+        },
+        {
+          "sentence": "الـ Features هي المساحة بالمتر، العمر بالسنين، المسافة عن وسط البلد، وعدد الغرف.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-7",
+          "source_sentence_index": 2,
+          "source_scene_start": 286.24,
+          "source_scene_end": 291.825,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.923,
+          "start_seconds_in_beat": 10.19,
+          "end_seconds_in_beat": 15.775,
+          "duration_seconds": 5.585,
+          "master_start_seconds": 104.05,
+          "master_end_seconds": 109.635
+        },
+        {
+          "sentence": "الـ Label هو سعر البيع.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-7",
+          "source_sentence_index": 3,
+          "source_scene_start": 292.07,
+          "source_scene_end": 293.785,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.8,
+          "start_seconds_in_beat": 16.02,
+          "end_seconds_in_beat": 17.735,
+          "duration_seconds": 1.715,
+          "master_start_seconds": 109.88,
+          "master_end_seconds": 111.595
+        },
+        {
+          "sentence": "بنقسم الصفوف لـ Training وTest قبل أي Scaling.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-7",
+          "source_sentence_index": 4,
+          "source_scene_start": 294.09,
+          "source_scene_end": 297.385,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.875,
+          "start_seconds_in_beat": 18.04,
+          "end_seconds_in_beat": 21.335,
+          "duration_seconds": 3.295,
+          "master_start_seconds": 111.9,
+          "master_end_seconds": 115.195
+        },
+        {
+          "sentence": "بنfit Linear Regression بسيط على صفوف التدريب، ونتوقع صفوف الاختبار.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-7",
+          "source_sentence_index": 5,
+          "source_scene_start": 297.645,
+          "source_scene_end": 302.105,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 21.595,
+          "end_seconds_in_beat": 26.055,
+          "duration_seconds": 4.46,
+          "master_start_seconds": 115.455,
+          "master_end_seconds": 119.915
+        },
+        {
+          "sentence": "الـ Mean Absolute Error بيقولنا متوسط حجم الغلط بنفس عملة السعر.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-7",
+          "source_sentence_index": 6,
+          "source_scene_start": 302.45,
+          "source_scene_end": 306.72,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.818,
+          "start_seconds_in_beat": 26.4,
+          "end_seconds_in_beat": 30.67,
+          "duration_seconds": 4.27,
+          "master_start_seconds": 120.26,
+          "master_end_seconds": 124.53
+        }
+      ],
+      "runs": [
+        {
+          "first_source_sentence": [
+            "scene-001",
+            "seg-5",
+            2
+          ],
+          "last_source_sentence": [
+            "scene-001",
+            "seg-5",
+            2
+          ],
+          "start": 194.545,
+          "end": 200.245,
+          "duration_seconds": 5.7,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -58.93,
+          "end_dbfs": -63.6
+        },
+        {
+          "first_source_sentence": [
+            "scene-001",
+            "seg-7",
+            0
+          ],
+          "last_source_sentence": [
+            "scene-001",
+            "seg-7",
+            6
+          ],
+          "start": 281.75,
+          "end": 306.96,
+          "duration_seconds": 25.21,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -82.67,
+          "end_dbfs": -52.77
+        }
+      ],
+      "audio": {
+        "path": "artifacts/production_final_v6/phase4/arabic/04_linear_regression.wav",
+        "sha256": "96e043677d526e076f68f3afeeb4965ca5945cf177c95133d9febae24fffa83b",
+        "duration_seconds": 30.91,
+        "sample_rate": 24000
+      },
+      "sentence_speech_seconds": 28.155,
+      "speech_seconds": 30.91,
+      "event_seconds": 30.91,
+      "start_seconds": 93.86,
+      "end_seconds": 124.77
+    },
+    {
+      "beat_id": "classification",
+      "section": "model",
+      "role": "definition",
+      "label": "التصنيف",
+      "title": "الـ Classification: اتعلم Boundary",
+      "focus": "الـ Classification بيتوقع فئة",
+      "takeaway": "لو الإجابة فئة مش رقم، الـ Model بيتعلم Boundary تفصل بين الفئات.",
+      "composition": "classification",
+      "case": "house",
+      "sentences": [
+        {
+          "sentence": "نفس الـ Dataset ممكن يخدم Taskين حسب الـ Label.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-5",
+          "source_sentence_index": 4,
+          "source_scene_start": 206.615,
+          "source_scene_end": 209.735,
+          "alignment_confidence": "medium",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.667,
+          "start_seconds_in_beat": 0.3,
+          "end_seconds_in_beat": 3.42,
+          "duration_seconds": 3.12,
+          "master_start_seconds": 125.07,
+          "master_end_seconds": 128.19
+        },
+        {
+          "sentence": "الـ Classification بيتوقع فئة، زي Spam أو Not Spam، قطة أو كلب، أو مستوى خطر.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-5",
+          "source_sentence_index": 3,
+          "source_scene_start": 200.28,
+          "source_scene_end": 206.215,
+          "alignment_confidence": "medium",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.733,
+          "start_seconds_in_beat": 4.02,
+          "end_seconds_in_beat": 9.955,
+          "duration_seconds": 5.935,
+          "master_start_seconds": 128.79,
+          "master_end_seconds": 134.725
+        },
+        {
+          "sentence": "الـ Regression Model ممكن يتعلم Line أو Curve بتربط مساحة البيت ومكانه بالسعر.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-5",
+          "source_sentence_index": 5,
+          "source_scene_start": 210.305,
+          "source_scene_end": 215.05,
+          "alignment_confidence": "medium",
+          "alignment_complete": false,
+          "alignment_matched_fraction": 0.692,
+          "start_seconds_in_beat": 10.555,
+          "end_seconds_in_beat": 15.3,
+          "duration_seconds": 4.745,
+          "master_start_seconds": 135.325,
+          "master_end_seconds": 140.07
+        },
+        {
+          "sentence": "الخط مش هيمشي على كل نقطة تدريب لأن الداتا فيها Noise، والهدف إنه يلتقط الاتجاه اللي ينفع لبيوت جديدة.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-5",
+          "source_sentence_index": 6,
+          "source_scene_start": 215.445,
+          "source_scene_end": 222.505,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.842,
+          "start_seconds_in_beat": 15.695,
+          "end_seconds_in_beat": 22.755,
+          "duration_seconds": 7.06,
+          "master_start_seconds": 140.465,
+          "master_end_seconds": 147.525
+        },
+        {
+          "sentence": "الـ Classification Model ممكن يتعلم Boundary بتفصل الـ Spam عن الإيميل العادي.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-5",
+          "source_sentence_index": 7,
+          "source_scene_start": 223.02,
+          "source_scene_end": 227.51,
+          "alignment_confidence": "medium",
+          "alignment_complete": false,
+          "alignment_matched_fraction": 0.75,
+          "start_seconds_in_beat": 23.27,
+          "end_seconds_in_beat": 27.76,
+          "duration_seconds": 4.49,
+          "master_start_seconds": 148.04,
+          "master_end_seconds": 152.53
+        },
+        {
+          "sentence": "الـ Boundary ممكن تكون Line أو Curve أو Surface معقد في Feature Space عالي الأبعاد.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-5",
+          "source_sentence_index": 8,
+          "source_scene_start": 227.835,
+          "source_scene_end": 232.41,
+          "alignment_confidence": "medium",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.667,
+          "start_seconds_in_beat": 28.085,
+          "end_seconds_in_beat": 32.66,
+          "duration_seconds": 4.575,
+          "master_start_seconds": 152.855,
+          "master_end_seconds": 157.43
+        }
+      ],
+      "runs": [
+        {
+          "first_source_sentence": [
+            "scene-001",
+            "seg-5",
+            4
+          ],
+          "last_source_sentence": [
+            "scene-001",
+            "seg-5",
+            4
+          ],
+          "start": 206.315,
+          "end": 210.035,
+          "duration_seconds": 3.72,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -65.05,
+          "end_dbfs": -75.83
+        },
+        {
+          "first_source_sentence": [
+            "scene-001",
+            "seg-5",
+            3
+          ],
+          "last_source_sentence": [
+            "scene-001",
+            "seg-5",
+            3
+          ],
+          "start": 199.98,
+          "end": 206.515,
+          "duration_seconds": 6.535,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -58.76,
+          "end_dbfs": -63.25
+        },
+        {
+          "first_source_sentence": [
+            "scene-001",
+            "seg-5",
+            5
+          ],
+          "last_source_sentence": [
+            "scene-001",
+            "seg-5",
+            8
+          ],
+          "start": 210.005,
+          "end": 232.71,
+          "duration_seconds": 22.705,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -75.62,
+          "end_dbfs": -77.84
+        }
+      ],
+      "audio": {
+        "path": "artifacts/production_final_v6/phase4/arabic/05_classification.wav",
+        "sha256": "a1c12d37e7b4894189df9b19ef170ebc4e128fd09209fb75834c397098878ab8",
+        "duration_seconds": 32.96,
+        "sample_rate": 24000
+      },
+      "sentence_speech_seconds": 29.925,
+      "speech_seconds": 32.96,
+      "event_seconds": 32.96,
+      "start_seconds": 124.77,
+      "end_seconds": 157.73
+    },
+    {
+      "beat_id": "clustering",
+      "section": "model",
+      "role": "contrast",
+      "label": "التجميع",
+      "title": "الـ Clustering: مجموعات من غير Labels",
+      "focus": "الـ Clustering بيجمع Samples متشابهة",
+      "takeaway": "لما مفيش Labels، الـ Clustering بيدور على Structure، والمحلل هو اللي بيفسر المجموعات.",
+      "composition": "clustering",
+      "case": "customers",
+      "sentences": [
+        {
+          "sentence": "الـ Unsupervised Learning بيشتغل من غير Labels.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-6",
+          "source_sentence_index": 0,
+          "source_scene_start": 233.24,
+          "source_scene_end": 235.835,
+          "alignment_confidence": "medium",
+          "alignment_complete": false,
+          "alignment_matched_fraction": 0.571,
+          "start_seconds_in_beat": 0.3,
+          "end_seconds_in_beat": 2.895,
+          "duration_seconds": 2.595,
+          "master_start_seconds": 158.03,
+          "master_end_seconds": 160.625
+        },
+        {
+          "sentence": "الـ Clustering بيجمع Samples متشابهة.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-6",
+          "source_sentence_index": 1,
+          "source_scene_start": 236.02,
+          "source_scene_end": 238.28,
+          "alignment_confidence": "medium",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.6,
+          "start_seconds_in_beat": 3.08,
+          "end_seconds_in_beat": 5.34,
+          "duration_seconds": 2.26,
+          "master_start_seconds": 160.81,
+          "master_end_seconds": 163.07
+        },
+        {
+          "sentence": "شركة ممكن تجمع العملاء حسب تكرار الشراء ومتوسط الإنفاق، وبعدين تصمم خدمة مختلفة لكل Group.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-6",
+          "source_sentence_index": 2,
+          "source_scene_start": 238.5,
+          "source_scene_end": 244.89,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 5.56,
+          "end_seconds_in_beat": 11.95,
+          "duration_seconds": 6.39,
+          "master_start_seconds": 163.29,
+          "master_end_seconds": 169.68
+        },
+        {
+          "sentence": "الخوارزمية مش عارفة أسماء المجموعات مقدماً؛ المحلل هو اللي بيفسر الـ Clusters ويقرر إذا كانت ذات معنى.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-6",
+          "source_sentence_index": 3,
+          "source_scene_start": 245.27,
+          "source_scene_end": 251.46,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.941,
+          "start_seconds_in_beat": 12.33,
+          "end_seconds_in_beat": 18.52,
+          "duration_seconds": 6.19,
+          "master_start_seconds": 170.06,
+          "master_end_seconds": 176.25
+        },
+        {
+          "sentence": "الـ Clustering ممكن يكشف Structure، لكنه كمان ممكن يطلع مجموعات عشوائية لو الـ Features أو Distance Measure سيئة.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-6",
+          "source_sentence_index": 4,
+          "source_scene_start": 252.16,
+          "source_scene_end": 258.445,
+          "alignment_confidence": "medium",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.722,
+          "start_seconds_in_beat": 19.22,
+          "end_seconds_in_beat": 25.505,
+          "duration_seconds": 6.285,
+          "master_start_seconds": 176.95,
+          "master_end_seconds": 183.235
+        }
+      ],
+      "runs": [
+        {
+          "first_source_sentence": [
+            "scene-001",
+            "seg-6",
+            0
+          ],
+          "last_source_sentence": [
+            "scene-001",
+            "seg-6",
+            4
+          ],
+          "start": 232.94,
+          "end": 258.745,
+          "duration_seconds": 25.805,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -56.39,
+          "end_dbfs": -63.48
+        }
+      ],
+      "audio": {
+        "path": "artifacts/production_final_v6/phase4/arabic/06_clustering.wav",
+        "sha256": "e429f9efbf60e51501f846d1f13bc303d0e1c1e4602b6bb4c4971ba3dd1cb0f5",
+        "duration_seconds": 25.805,
+        "sample_rate": 24000
+      },
+      "sentence_speech_seconds": 23.72,
+      "speech_seconds": 25.805,
+      "event_seconds": 25.805,
+      "start_seconds": 157.73,
+      "end_seconds": 183.535
+    },
+    {
+      "beat_id": "neural_network",
+      "section": "model",
+      "role": "model",
+      "label": "الشبكة العصبية",
+      "title": "الـ Neural Network: Layers من وحدات بسيطة",
+      "focus": "الـ Neural Network Model مرن",
+      "takeaway": "الطبقات بتتعلم تمثيلات، والـ Weights والـ Bias هما الـ Parameters اللي بتتعدل بالتدريب.",
+      "composition": "network",
+      "case": "model",
+      "sentences": [
+        {
+          "sentence": "الـ Neural Network Model مرن مبني من Layers من وحدات بسيطة.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-1",
+          "source_sentence_index": 3,
+          "source_scene_start": 12.22,
+          "source_scene_end": 16.555,
+          "alignment_confidence": "medium",
+          "alignment_complete": false,
+          "alignment_matched_fraction": 0.818,
+          "start_seconds_in_beat": 0.27,
+          "end_seconds_in_beat": 4.605,
+          "duration_seconds": 4.335,
+          "master_start_seconds": 183.805,
+          "master_end_seconds": 188.14
+        },
+        {
+          "sentence": "كل وحدة بتضرب الـ Inputs في Weights، تضيف Bias، وتطبق Activation Function.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-1",
+          "source_sentence_index": 4,
+          "source_scene_start": 16.81,
+          "source_scene_end": 21.985,
+          "alignment_confidence": "medium",
+          "alignment_complete": false,
+          "alignment_matched_fraction": 0.5,
+          "start_seconds_in_beat": 4.86,
+          "end_seconds_in_beat": 10.035,
+          "duration_seconds": 5.175,
+          "master_start_seconds": 188.395,
+          "master_end_seconds": 193.57
+        },
+        {
+          "sentence": "الـ Weights والـ Bias هما الـ Parameters اللي بتتعلم أثناء التدريب.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-1",
+          "source_sentence_index": 5,
+          "source_scene_start": 22.26,
+          "source_scene_end": 25.96,
+          "alignment_confidence": "medium",
+          "alignment_complete": false,
+          "alignment_matched_fraction": 0.636,
+          "start_seconds_in_beat": 10.31,
+          "end_seconds_in_beat": 14.01,
+          "duration_seconds": 3.7,
+          "master_start_seconds": 193.845,
+          "master_end_seconds": 197.545
+        },
+        {
+          "sentence": "الـ Architecture، يعني عدد الطبقات وترتيبها، بيتحدد قبل التدريب.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-1",
+          "source_sentence_index": 6,
+          "source_scene_start": 26.235,
+          "source_scene_end": 30.6,
+          "alignment_confidence": "medium",
+          "alignment_complete": false,
+          "alignment_matched_fraction": 0.778,
+          "start_seconds_in_beat": 14.285,
+          "end_seconds_in_beat": 18.65,
+          "duration_seconds": 4.365,
+          "master_start_seconds": 197.82,
+          "master_end_seconds": 202.185
+        },
+        {
+          "sentence": "الـ Forward Pass بيمرر الـ Input خلال الطبقات ويطلع Output.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-1",
+          "source_sentence_index": 7,
+          "source_scene_start": 30.86,
+          "source_scene_end": 35.05,
+          "alignment_confidence": "low",
+          "alignment_complete": false,
+          "alignment_matched_fraction": 0.4,
+          "start_seconds_in_beat": 18.91,
+          "end_seconds_in_beat": 23.1,
+          "duration_seconds": 4.19,
+          "master_start_seconds": 202.445,
+          "master_end_seconds": 206.635
+        },
+        {
+          "sentence": "الـ Backpropagation بيرجع الخطأ للخلف ويحسب كل Weight ساهم قد إيه في الخطأ.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-1",
+          "source_sentence_index": 8,
+          "source_scene_start": 35.25,
+          "source_scene_end": 40.275,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.769,
+          "start_seconds_in_beat": 23.3,
+          "end_seconds_in_beat": 28.325,
+          "duration_seconds": 5.025,
+          "master_start_seconds": 206.835,
+          "master_end_seconds": 211.86
+        },
+        {
+          "sentence": "الـ Optimizer بيعدل الـ Weights، والدورة دي بتتكرر مرات كتير.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-1",
+          "source_sentence_index": 9,
+          "source_scene_start": 40.54,
+          "source_scene_end": 44.53,
+          "alignment_confidence": "medium",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.7,
+          "start_seconds_in_beat": 28.59,
+          "end_seconds_in_beat": 32.58,
+          "duration_seconds": 3.99,
+          "master_start_seconds": 212.125,
+          "master_end_seconds": 216.115
+        }
+      ],
+      "runs": [
+        {
+          "first_source_sentence": [
+            "scene-002",
+            "seg-1",
+            3
+          ],
+          "last_source_sentence": [
+            "scene-002",
+            "seg-1",
+            9
+          ],
+          "start": 11.95,
+          "end": 44.875,
+          "duration_seconds": 32.925,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -79.52,
+          "end_dbfs": -74.29
+        }
+      ],
+      "audio": {
+        "path": "artifacts/production_final_v6/phase4/arabic/07_neural_network.wav",
+        "sha256": "fe12d6aa27c1fff746b3d0dcf3e6bb64fc9ee0eb42e734e5eeb684a17fe84a8c",
+        "duration_seconds": 32.925,
+        "sample_rate": 24000
+      },
+      "sentence_speech_seconds": 30.78,
+      "speech_seconds": 32.925,
+      "event_seconds": 32.925,
+      "start_seconds": 183.535,
+      "end_seconds": 216.46
+    },
+    {
+      "beat_id": "training",
+      "section": "train",
+      "role": "mechanism",
+      "label": "حلقة التدريب",
+      "title": "الـ Training Loop: Batch وLoss وUpdate",
+      "focus": "الـ Optimizer بيعدل كل Weight",
+      "takeaway": "Batch واحدة، Forward وLoss وGradient وUpdate، وبعدين نكرر.",
+      "composition": "training_loop",
+      "case": "model",
+      "sentences": [
+        {
+          "sentence": "تعالوا نشوف Training Loop صغير بشكل ملموس.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-5",
+          "source_sentence_index": 0,
+          "source_scene_start": 196.855,
+          "source_scene_end": 200.145,
+          "alignment_confidence": "medium",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.714,
+          "start_seconds_in_beat": 0.4,
+          "end_seconds_in_beat": 3.69,
+          "duration_seconds": 3.29,
+          "master_start_seconds": 216.86,
+          "master_end_seconds": 220.15
+        },
+        {
+          "sentence": "الـ Loss Function بتقيس الفرق بين التوقع والـ Target.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-2",
+          "source_sentence_index": 0,
+          "source_scene_start": 51.76,
+          "source_scene_end": 55.0,
+          "alignment_confidence": "medium",
+          "alignment_complete": false,
+          "alignment_matched_fraction": 0.556,
+          "start_seconds_in_beat": 4.165,
+          "end_seconds_in_beat": 7.405,
+          "duration_seconds": 3.24,
+          "master_start_seconds": 220.625,
+          "master_end_seconds": 223.865
+        },
+        {
+          "sentence": "الـ Data عادةً بتتقسم لـ Mini-Batches؛ كل Batch بتنتج تقدير Gradient واحد وتحديث واحد.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-2",
+          "source_sentence_index": 8,
+          "source_scene_start": 87.83,
+          "source_scene_end": 94.335,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.786,
+          "start_seconds_in_beat": 7.93,
+          "end_seconds_in_beat": 14.435,
+          "duration_seconds": 6.505,
+          "master_start_seconds": 224.39,
+          "master_end_seconds": 230.895
+        },
+        {
+          "sentence": "ابدأ بـ Weights عشوائية.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-5",
+          "source_sentence_index": 1,
+          "source_scene_start": 200.34,
+          "source_scene_end": 201.9,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.75,
+          "start_seconds_in_beat": 14.86,
+          "end_seconds_in_beat": 16.42,
+          "duration_seconds": 1.56,
+          "master_start_seconds": 231.32,
+          "master_end_seconds": 232.88
+        },
+        {
+          "sentence": "خد Mini-Batch، اعمل Forward Pass، وقارن الـ Output بالـ Labels باستخدام الـ Loss.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-5",
+          "source_sentence_index": 2,
+          "source_scene_start": 202.07,
+          "source_scene_end": 207.785,
+          "alignment_confidence": "medium",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.615,
+          "start_seconds_in_beat": 16.59,
+          "end_seconds_in_beat": 22.305,
+          "duration_seconds": 5.715,
+          "master_start_seconds": 233.05,
+          "master_end_seconds": 238.765
+        },
+        {
+          "sentence": "الـ Backpropagation بيدي Gradient لكل Weight.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-5",
+          "source_sentence_index": 3,
+          "source_scene_start": 208.245,
+          "source_scene_end": 211.39,
+          "alignment_confidence": "medium",
+          "alignment_complete": false,
+          "alignment_matched_fraction": 0.5,
+          "start_seconds_in_beat": 22.765,
+          "end_seconds_in_beat": 25.91,
+          "duration_seconds": 3.145,
+          "master_start_seconds": 239.225,
+          "master_end_seconds": 242.37
+        },
+        {
+          "sentence": "الـ Optimizer بيعدل كل Weight بخطوة صغيرة عكس الـ Gradient.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-5",
+          "source_sentence_index": 4,
+          "source_scene_start": 211.605,
+          "source_scene_end": 215.6,
+          "alignment_confidence": "medium",
+          "alignment_complete": false,
+          "alignment_matched_fraction": 0.5,
+          "start_seconds_in_beat": 26.125,
+          "end_seconds_in_beat": 30.12,
+          "duration_seconds": 3.995,
+          "master_start_seconds": 242.585,
+          "master_end_seconds": 246.58
+        },
+        {
+          "sentence": "كرر مع الـ Batch اللي بعدها.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-5",
+          "source_sentence_index": 5,
+          "source_scene_start": 215.85,
+          "source_scene_end": 217.34,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.833,
+          "start_seconds_in_beat": 30.37,
+          "end_seconds_in_beat": 31.86,
+          "duration_seconds": 1.49,
+          "master_start_seconds": 246.83,
+          "master_end_seconds": 248.32
+        }
+      ],
+      "runs": [
+        {
+          "first_source_sentence": [
+            "scene-002",
+            "seg-5",
+            0
+          ],
+          "last_source_sentence": [
+            "scene-002",
+            "seg-5",
+            0
+          ],
+          "start": 196.455,
+          "end": 200.32,
+          "duration_seconds": 3.865,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -57.03,
+          "end_dbfs": -73.66
+        },
+        {
+          "first_source_sentence": [
+            "scene-002",
+            "seg-2",
+            0
+          ],
+          "last_source_sentence": [
+            "scene-002",
+            "seg-2",
+            0
+          ],
+          "start": 51.46,
+          "end": 55.225,
+          "duration_seconds": 3.765,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -72.99,
+          "end_dbfs": -55.05
+        },
+        {
+          "first_source_sentence": [
+            "scene-002",
+            "seg-2",
+            8
+          ],
+          "last_source_sentence": [
+            "scene-002",
+            "seg-2",
+            8
+          ],
+          "start": 87.53,
+          "end": 94.585,
+          "duration_seconds": 7.055,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -74.2,
+          "end_dbfs": -66.02
+        },
+        {
+          "first_source_sentence": [
+            "scene-002",
+            "seg-5",
+            1
+          ],
+          "last_source_sentence": [
+            "scene-002",
+            "seg-5",
+            5
+          ],
+          "start": 200.165,
+          "end": 217.64,
+          "duration_seconds": 17.475,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -70.2,
+          "end_dbfs": -49.73
+        }
+      ],
+      "audio": {
+        "path": "artifacts/production_final_v6/phase4/arabic/08_training.wav",
+        "sha256": "10d64da9152d07a242b7932868f7adb82ffbc2b799a87607ccd38b669a15fdf7",
+        "duration_seconds": 32.16,
+        "sample_rate": 24000
+      },
+      "sentence_speech_seconds": 28.94,
+      "speech_seconds": 32.16,
+      "event_seconds": 32.16,
+      "start_seconds": 216.46,
+      "end_seconds": 248.62
+    },
+    {
+      "beat_id": "gradient_descent",
+      "section": "train",
+      "role": "mechanism",
+      "label": "التدرج",
+      "title": "الـ Gradient Descent: اتبع الميل",
+      "focus": "الـ Learning Rate بتحدد حجم الخطوة",
+      "takeaway": "الـ Gradient بيقول الاتجاه، والـ Learning Rate بتقول الخطوة: كبيرة أوي تتباعد، وصغيرة أوي تبطأ.",
+      "composition": "gradient_descent",
+      "case": "model",
+      "sentences": [
+        {
+          "sentence": "الـ Loss بتحول أخطاء فردية كتير لرقم واحد الـ Optimizer يقدر يقلله.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-2",
+          "source_sentence_index": 2,
+          "source_scene_start": 60.285,
+          "source_scene_end": 65.22,
+          "alignment_confidence": "medium",
+          "alignment_complete": false,
+          "alignment_matched_fraction": 0.667,
+          "start_seconds_in_beat": 0.3,
+          "end_seconds_in_beat": 5.235,
+          "duration_seconds": 4.935,
+          "master_start_seconds": 248.92,
+          "master_end_seconds": 253.855
+        },
+        {
+          "sentence": "الـ Gradient Descent بيحسب ميل الـ Loss بالنسبة لكل Parameter، وبيحرك الـ Parameters في اتجاه الانخفاض.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-2",
+          "source_sentence_index": 3,
+          "source_scene_start": 65.565,
+          "source_scene_end": 71.695,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.75,
+          "start_seconds_in_beat": 5.58,
+          "end_seconds_in_beat": 11.71,
+          "duration_seconds": 6.13,
+          "master_start_seconds": 254.2,
+          "master_end_seconds": 260.33
+        },
+        {
+          "sentence": "الـ Learning Rate بتحدد حجم الخطوة.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-2",
+          "source_sentence_index": 4,
+          "source_scene_start": 71.915,
+          "source_scene_end": 74.07,
+          "alignment_confidence": "medium",
+          "alignment_complete": false,
+          "alignment_matched_fraction": 0.667,
+          "start_seconds_in_beat": 11.93,
+          "end_seconds_in_beat": 14.085,
+          "duration_seconds": 2.155,
+          "master_start_seconds": 260.55,
+          "master_end_seconds": 262.705
+        },
+        {
+          "sentence": "لو كبيرة أوي، التدريب ممكن يتخطى منطقة كويسة، يتذبذب، أو يتباعد.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-2",
+          "source_sentence_index": 5,
+          "source_scene_start": 74.31,
+          "source_scene_end": 78.875,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 14.325,
+          "end_seconds_in_beat": 18.89,
+          "duration_seconds": 4.565,
+          "master_start_seconds": 262.945,
+          "master_end_seconds": 267.51
+        },
+        {
+          "sentence": "لو صغيرة أوي، التدريب مستقر لكن بطيء وممكن يبان واقف.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-2",
+          "source_sentence_index": 6,
+          "source_scene_start": 79.035,
+          "source_scene_end": 83.285,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 19.05,
+          "end_seconds_in_beat": 23.3,
+          "duration_seconds": 4.25,
+          "master_start_seconds": 267.67,
+          "master_end_seconds": 271.92
+        },
+        {
+          "sentence": "Learning Rate Schedule بيقلل الخطوة مع الوقت عشان الـ Model يستقر.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-2",
+          "source_sentence_index": 7,
+          "source_scene_start": 83.655,
+          "source_scene_end": 87.45,
+          "alignment_confidence": "medium",
+          "alignment_complete": false,
+          "alignment_matched_fraction": 0.636,
+          "start_seconds_in_beat": 23.67,
+          "end_seconds_in_beat": 27.465,
+          "duration_seconds": 3.795,
+          "master_start_seconds": 272.29,
+          "master_end_seconds": 276.085
+        }
+      ],
+      "runs": [
+        {
+          "first_source_sentence": [
+            "scene-002",
+            "seg-2",
+            2
+          ],
+          "last_source_sentence": [
+            "scene-002",
+            "seg-2",
+            7
+          ],
+          "start": 59.985,
+          "end": 87.75,
+          "duration_seconds": 27.765,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -53.43,
+          "end_dbfs": -76.97
+        }
+      ],
+      "audio": {
+        "path": "artifacts/production_final_v6/phase4/arabic/09_gradient_descent.wav",
+        "sha256": "dc51c5b30578f79aad7b55dc651171a37393087c886c7f235640869567e07e17",
+        "duration_seconds": 27.765,
+        "sample_rate": 24000
+      },
+      "sentence_speech_seconds": 25.83,
+      "speech_seconds": 27.765,
+      "event_seconds": 27.765,
+      "start_seconds": 248.62,
+      "end_seconds": 276.385
+    },
+    {
+      "beat_id": "overfitting",
+      "section": "train",
+      "role": "resolution",
+      "label": "الإفراط والتعميم",
+      "title": "الـ Overfitting والـ Generalization",
+      "focus": "الـ Generalization هي القدرة",
+      "takeaway": "الـ Validation Loss هي الإشارة الصادقة، والهدف هو التعميم على Data جديدة.",
+      "composition": "loss_curve",
+      "case": "model",
+      "sentences": [
+        {
+          "sentence": "منحنى التدريب أداة تشخيص.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-3",
+          "source_sentence_index": 0,
+          "source_scene_start": 98.135,
+          "source_scene_end": 100.18,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 0.295,
+          "end_seconds_in_beat": 2.34,
+          "duration_seconds": 2.045,
+          "master_start_seconds": 276.68,
+          "master_end_seconds": 278.725
+        },
+        {
+          "sentence": "الـ Overfitting معناه إن الـ Model بيتعلم تفاصيل خاصة بأمثلة التدريب مش بالمفهوم الحقيقي.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-4",
+          "source_sentence_index": 0,
+          "source_scene_start": 146.505,
+          "source_scene_end": 152.105,
+          "alignment_confidence": "medium",
+          "alignment_complete": false,
+          "alignment_matched_fraction": 0.786,
+          "start_seconds_in_beat": 2.845,
+          "end_seconds_in_beat": 8.445,
+          "duration_seconds": 5.6,
+          "master_start_seconds": 279.23,
+          "master_end_seconds": 284.83
+        },
+        {
+          "sentence": "الـ Underfitting معناه إن الـ Model بسيط أوي أو التدريب مش كفاية، فبيفوته الـ Pattern في التدريب والـ Validation.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-4",
+          "source_sentence_index": 1,
+          "source_scene_start": 152.39,
+          "source_scene_end": 158.77,
+          "alignment_confidence": "medium",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.684,
+          "start_seconds_in_beat": 8.73,
+          "end_seconds_in_beat": 15.11,
+          "duration_seconds": 6.38,
+          "master_start_seconds": 285.115,
+          "master_end_seconds": 291.495
+        },
+        {
+          "sentence": "Model فيه Parameters كتير ممكن يحفظ Dataset صغير، وModel فيه Parameters قليلة ممكن يفشل يمثل العلاقة.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-4",
+          "source_sentence_index": 2,
+          "source_scene_start": 159.12,
+          "source_scene_end": 166.32,
+          "alignment_confidence": "medium",
+          "alignment_complete": false,
+          "alignment_matched_fraction": 0.75,
+          "start_seconds_in_beat": 15.46,
+          "end_seconds_in_beat": 22.66,
+          "duration_seconds": 7.2,
+          "master_start_seconds": 291.845,
+          "master_end_seconds": 299.045
+        },
+        {
+          "sentence": "الـ Capacity المناسبة بتعتمد على كمية وجودة الـ Data.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-4",
+          "source_sentence_index": 3,
+          "source_scene_start": 166.62,
+          "source_scene_end": 169.77,
+          "alignment_confidence": "medium",
+          "alignment_complete": false,
+          "alignment_matched_fraction": 0.667,
+          "start_seconds_in_beat": 22.96,
+          "end_seconds_in_beat": 26.11,
+          "duration_seconds": 3.15,
+          "master_start_seconds": 299.345,
+          "master_end_seconds": 302.495
+        },
+        {
+          "sentence": "الـ Generalization هي القدرة على الأداء الكويس على Data ما شفهاش.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-4",
+          "source_sentence_index": 4,
+          "source_scene_start": 170.29,
+          "source_scene_end": 174.075,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.818,
+          "start_seconds_in_beat": 26.63,
+          "end_seconds_in_beat": 30.415,
+          "duration_seconds": 3.785,
+          "master_start_seconds": 303.015,
+          "master_end_seconds": 306.8
+        },
+        {
+          "sentence": "دي الهدف الأساسي مش Metric ثانوية.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-4",
+          "source_sentence_index": 5,
+          "source_scene_start": 174.265,
+          "source_scene_end": 176.5,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 30.605,
+          "end_seconds_in_beat": 32.84,
+          "duration_seconds": 2.235,
+          "master_start_seconds": 306.99,
+          "master_end_seconds": 309.225
+        }
+      ],
+      "runs": [
+        {
+          "first_source_sentence": [
+            "scene-002",
+            "seg-3",
+            0
+          ],
+          "last_source_sentence": [
+            "scene-002",
+            "seg-3",
+            0
+          ],
+          "start": 97.84,
+          "end": 100.385,
+          "duration_seconds": 2.545,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -53.95,
+          "end_dbfs": -66.95
+        },
+        {
+          "first_source_sentence": [
+            "scene-002",
+            "seg-4",
+            0
+          ],
+          "last_source_sentence": [
+            "scene-002",
+            "seg-4",
+            5
+          ],
+          "start": 146.205,
+          "end": 176.5,
+          "duration_seconds": 30.295,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_trim_digital_zero",
+          "edge_silent": true,
+          "start_dbfs": -64.94,
+          "end_dbfs": -71.78
+        }
+      ],
+      "audio": {
+        "path": "artifacts/production_final_v6/phase4/arabic/10_overfitting.wav",
+        "sha256": "976899d8cec0dab98a44120fc785001eb7af5cdf43cb01a8a06727d51de13ea7",
+        "duration_seconds": 32.84,
+        "sample_rate": 24000
+      },
+      "sentence_speech_seconds": 30.395,
+      "speech_seconds": 32.84,
+      "event_seconds": 32.84,
+      "start_seconds": 276.385,
+      "end_seconds": 309.225
+    },
+    {
+      "beat_id": "leakage",
+      "section": "evaluate",
+      "role": "integrity",
+      "label": "تسريب البيانات",
+      "title": "الـ Leakage: بيانات المستقبل تدخل التدريب",
+      "focus": "الـ Data Leakage بيحصل",
+      "takeaway": "الـ Test Set بيتستخدم مرة واحدة، والـ Pipeline النضيف بيقسم الأول ويتعلم الـ Preprocessing من التدريب بس.",
+      "composition": "leakage",
+      "case": "split",
+      "sentences": [
+        {
+          "sentence": "عشان كده التقييم لازم يستخدم Data ما اتستخدمتش في تدريب الـ Parameters.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-4",
+          "source_sentence_index": 8,
+          "source_scene_start": 191.045,
+          "source_scene_end": 195.955,
+          "alignment_confidence": "medium",
+          "alignment_complete": false,
+          "alignment_matched_fraction": 0.75,
+          "start_seconds_in_beat": 0.4,
+          "end_seconds_in_beat": 5.31,
+          "duration_seconds": 4.91,
+          "master_start_seconds": 309.625,
+          "master_end_seconds": 314.535
+        },
+        {
+          "sentence": "إعادة استخدام الـ Test Set في التuning بتحوله لـ Validation Set وتخلي التقدير متفائل.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-9",
+          "source_sentence_index": 4,
+          "source_scene_start": 419.55,
+          "source_scene_end": 425.125,
+          "alignment_confidence": "medium",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.714,
+          "start_seconds_in_beat": 5.91,
+          "end_seconds_in_beat": 11.485,
+          "duration_seconds": 5.575,
+          "master_start_seconds": 315.135,
+          "master_end_seconds": 320.71
+        },
+        {
+          "sentence": "الـ Data Leakage بيحصل لما معلومات من الـ Test أو من المستقبل تدخل التدريب.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-9",
+          "source_sentence_index": 5,
+          "source_scene_start": 425.765,
+          "source_scene_end": 430.54,
+          "alignment_confidence": "medium",
+          "alignment_complete": false,
+          "alignment_matched_fraction": 0.714,
+          "start_seconds_in_beat": 12.125,
+          "end_seconds_in_beat": 16.9,
+          "duration_seconds": 4.775,
+          "master_start_seconds": 321.35,
+          "master_end_seconds": 326.125
+        },
+        {
+          "sentence": "لو عملت Scaling قبل الـ Split، أو استخدمت سجلات المريض اللاحقة لتوقع نتيجة سابقة، أو دخلت Identifier مرتبط بالـ Label، ممكن يحصل Leakage.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-9",
+          "source_sentence_index": 6,
+          "source_scene_start": 430.805,
+          "source_scene_end": 440.3,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.826,
+          "start_seconds_in_beat": 17.165,
+          "end_seconds_in_beat": 26.66,
+          "duration_seconds": 9.495,
+          "master_start_seconds": 326.39,
+          "master_end_seconds": 335.885
+        },
+        {
+          "sentence": "الـ Pipeline النضيف بيقسم الأول، يfit الـ Preprocessing على التدريب بس، ويطبق التحويل المجمد على Validation وTest.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-9",
+          "source_sentence_index": 7,
+          "source_scene_start": 440.66,
+          "source_scene_end": 448.05,
+          "alignment_confidence": "medium",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.647,
+          "start_seconds_in_beat": 27.02,
+          "end_seconds_in_beat": 34.41,
+          "duration_seconds": 7.39,
+          "master_start_seconds": 336.245,
+          "master_end_seconds": 343.635
+        },
+        {
+          "sentence": "الـ Leakage ممكن يطلع Scores شبه مثالية تنهار في الإنتاج.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-9",
+          "source_sentence_index": 8,
+          "source_scene_start": 448.55,
+          "source_scene_end": 452.46,
+          "alignment_confidence": "medium",
+          "alignment_complete": false,
+          "alignment_matched_fraction": 0.7,
+          "start_seconds_in_beat": 34.91,
+          "end_seconds_in_beat": 38.82,
+          "duration_seconds": 3.91,
+          "master_start_seconds": 344.135,
+          "master_end_seconds": 348.045
+        }
+      ],
+      "runs": [
+        {
+          "first_source_sentence": [
+            "scene-002",
+            "seg-4",
+            8
+          ],
+          "last_source_sentence": [
+            "scene-002",
+            "seg-4",
+            8
+          ],
+          "start": 190.645,
+          "end": 196.255,
+          "duration_seconds": 5.61,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -54.58,
+          "end_dbfs": -70.21
+        },
+        {
+          "first_source_sentence": [
+            "scene-002",
+            "seg-9",
+            4
+          ],
+          "last_source_sentence": [
+            "scene-002",
+            "seg-9",
+            8
+          ],
+          "start": 419.25,
+          "end": 452.76,
+          "duration_seconds": 33.51,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -61.9,
+          "end_dbfs": -70.34
+        }
+      ],
+      "audio": {
+        "path": "artifacts/production_final_v6/phase4/arabic/11_leakage.wav",
+        "sha256": "b7ffd4fb88838587a7f809af99f3f2453caf0aeb1d1c6358f04eba2cd53816c5",
+        "duration_seconds": 39.12,
+        "sample_rate": 24000
+      },
+      "sentence_speech_seconds": 36.055,
+      "speech_seconds": 39.12,
+      "event_seconds": 39.12,
+      "start_seconds": 309.225,
+      "end_seconds": 348.345
+    },
+    {
+      "beat_id": "precision_recall",
+      "section": "evaluate",
+      "role": "metrics",
+      "label": "الدقة والاستدعاء",
+      "title": "الـ Precision والـ Recall والـ Accuracy",
+      "focus": "الـ Precision = 15",
+      "takeaway": "كل Metric بيسأل سؤال مختلف عن نوع الغلط، واختيارها قرار منتج.",
+      "composition": "precision_recall",
+      "case": "spam",
+      "sentences": [
+        {
+          "sentence": "خلينا نحسب Confusion Matrix لمثال Spam.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-10",
+          "source_sentence_index": 0,
+          "source_scene_start": 453.08,
+          "source_scene_end": 455.49,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.833,
+          "start_seconds_in_beat": 0.3,
+          "end_seconds_in_beat": 2.71,
+          "duration_seconds": 2.41,
+          "master_start_seconds": 348.645,
+          "master_end_seconds": 351.055
+        },
+        {
+          "sentence": "عندنا 100 إيميل.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-10",
+          "source_sentence_index": 1,
+          "source_scene_start": 455.785,
+          "source_scene_end": 456.825,
+          "alignment_confidence": "medium",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.667,
+          "start_seconds_in_beat": 3.005,
+          "end_seconds_in_beat": 4.045,
+          "duration_seconds": 1.04,
+          "master_start_seconds": 351.35,
+          "master_end_seconds": 352.39
+        },
+        {
+          "sentence": "الـ Model قال Spam على 20 إيميل.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-10",
+          "source_sentence_index": 2,
+          "source_scene_start": 457.045,
+          "source_scene_end": 459.045,
+          "alignment_confidence": "low",
+          "alignment_complete": false,
+          "alignment_matched_fraction": 0.286,
+          "start_seconds_in_beat": 4.265,
+          "end_seconds_in_beat": 6.265,
+          "duration_seconds": 2.0,
+          "master_start_seconds": 352.61,
+          "master_end_seconds": 354.61
+        },
+        {
+          "sentence": "15 منهم Spam فعلاً، و5 إيميلات عادية.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-10",
+          "source_sentence_index": 3,
+          "source_scene_start": 459.285,
+          "source_scene_end": 462.92,
+          "alignment_confidence": "medium",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.714,
+          "start_seconds_in_beat": 6.505,
+          "end_seconds_in_beat": 10.14,
+          "duration_seconds": 3.635,
+          "master_start_seconds": 354.85,
+          "master_end_seconds": 358.485
+        },
+        {
+          "sentence": "وفوّت 10 إيميلات Spam قال عليها عادية.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-10",
+          "source_sentence_index": 4,
+          "source_scene_start": 463.16,
+          "source_scene_end": 466.375,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.857,
+          "start_seconds_in_beat": 10.38,
+          "end_seconds_in_beat": 13.595,
+          "duration_seconds": 3.215,
+          "master_start_seconds": 358.725,
+          "master_end_seconds": 361.94
+        },
+        {
+          "sentence": "الـ Precision = 15 ÷ 20 = 0.75.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-10",
+          "source_sentence_index": 5,
+          "source_scene_start": 466.81,
+          "source_scene_end": 470.93,
+          "alignment_confidence": "medium",
+          "alignment_complete": false,
+          "alignment_matched_fraction": 0.5,
+          "start_seconds_in_beat": 14.03,
+          "end_seconds_in_beat": 18.15,
+          "duration_seconds": 4.12,
+          "master_start_seconds": 362.375,
+          "master_end_seconds": 366.495
+        },
+        {
+          "sentence": "الـ Recall = 15 ÷ 25 = 0.60.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-10",
+          "source_sentence_index": 6,
+          "source_scene_start": 471.28,
+          "source_scene_end": 475.7,
+          "alignment_confidence": "medium",
+          "alignment_complete": false,
+          "alignment_matched_fraction": 0.5,
+          "start_seconds_in_beat": 18.5,
+          "end_seconds_in_beat": 22.92,
+          "duration_seconds": 4.42,
+          "master_start_seconds": 366.845,
+          "master_end_seconds": 371.265
+        },
+        {
+          "sentence": "الـ Accuracy ممكن تبان عالية لأن معظم الإيميلات عادية، لكن الأخطاء اللي المستخدم بيحسها هي الـ Spam اللي عدى والرسائل المهمة اللي اتحجبت.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-10",
+          "source_sentence_index": 7,
+          "source_scene_start": 476.1,
+          "source_scene_end": 484.93,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.783,
+          "start_seconds_in_beat": 23.32,
+          "end_seconds_in_beat": 32.15,
+          "duration_seconds": 8.83,
+          "master_start_seconds": 371.665,
+          "master_end_seconds": 380.495
+        }
+      ],
+      "runs": [
+        {
+          "first_source_sentence": [
+            "scene-002",
+            "seg-10",
+            0
+          ],
+          "last_source_sentence": [
+            "scene-002",
+            "seg-10",
+            7
+          ],
+          "start": 452.78,
+          "end": 485.23,
+          "duration_seconds": 32.45,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -51.59,
+          "end_dbfs": -52.19
+        }
+      ],
+      "audio": {
+        "path": "artifacts/production_final_v6/phase4/arabic/12_precision_recall.wav",
+        "sha256": "86fe895fcee8debe2402a697f01e0c0db75e1dddc466c7f98b91ac5998aef23c",
+        "duration_seconds": 32.45,
+        "sample_rate": 24000
+      },
+      "sentence_speech_seconds": 29.67,
+      "speech_seconds": 32.45,
+      "event_seconds": 32.45,
+      "start_seconds": 348.345,
+      "end_seconds": 380.795
+    },
+    {
+      "beat_id": "calibration",
+      "section": "evaluate",
+      "role": "resolution",
+      "label": "المعايرة",
+      "title": "الـ Calibration: الاحتمالات مقابل الواقع",
+      "focus": "Model بيقول 0.9",
+      "takeaway": "الـ Ranking مش كفاية؛ لازم نتأكد إن الاحتمال اللي الـ Model بيقوله بيطابق الواقع.",
+      "composition": "calibration",
+      "case": "spam",
+      "sentences": [
+        {
+          "sentence": "الـ Calibration سؤال مختلف عن الـ Ranking.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-11",
+          "source_sentence_index": 0,
+          "source_scene_start": 502.105,
+          "source_scene_end": 504.415,
+          "alignment_confidence": "medium",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.714,
+          "start_seconds_in_beat": 0.3,
+          "end_seconds_in_beat": 2.61,
+          "duration_seconds": 2.31,
+          "master_start_seconds": 381.095,
+          "master_end_seconds": 383.405
+        },
+        {
+          "sentence": "Model بيقول 0.9 لازم يكون صح حوالي 90% من المرات بين الأمثلة اللي قال عليها 0.9.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-11",
+          "source_sentence_index": 1,
+          "source_scene_start": 504.615,
+          "source_scene_end": 511.2,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 2.81,
+          "end_seconds_in_beat": 9.395,
+          "duration_seconds": 6.585,
+          "master_start_seconds": 383.605,
+          "master_end_seconds": 390.19
+        },
+        {
+          "sentence": "Model ممكن يرتب الأمثلة كويس لكن احتمالاته مش معايرة.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-11",
+          "source_sentence_index": 2,
+          "source_scene_start": 511.595,
+          "source_scene_end": 515.01,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.889,
+          "start_seconds_in_beat": 9.79,
+          "end_seconds_in_beat": 13.205,
+          "duration_seconds": 3.415,
+          "master_start_seconds": 390.585,
+          "master_end_seconds": 394.0
+        },
+        {
+          "sentence": "ده مهم لما الاحتمال نفسه بيحرك قرار، زي ترتيب مراجعة أو تحديد أولوية.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-11",
+          "source_sentence_index": 3,
+          "source_scene_start": 515.245,
+          "source_scene_end": 520.365,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 13.44,
+          "end_seconds_in_beat": 18.56,
+          "duration_seconds": 5.12,
+          "master_start_seconds": 394.235,
+          "master_end_seconds": 399.355
+        },
+        {
+          "sentence": "الـ Reliability Diagram وCalibration Error بيكشفوا الفرق اللي الـ Accuracy لوحدها بتخفيه.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-11",
+          "source_sentence_index": 4,
+          "source_scene_start": 520.775,
+          "source_scene_end": 526.235,
+          "alignment_confidence": "medium",
+          "alignment_complete": false,
+          "alignment_matched_fraction": 0.5,
+          "start_seconds_in_beat": 18.97,
+          "end_seconds_in_beat": 24.43,
+          "duration_seconds": 5.46,
+          "master_start_seconds": 399.765,
+          "master_end_seconds": 405.225
+        }
+      ],
+      "runs": [
+        {
+          "first_source_sentence": [
+            "scene-002",
+            "seg-11",
+            0
+          ],
+          "last_source_sentence": [
+            "scene-002",
+            "seg-11",
+            4
+          ],
+          "start": 501.805,
+          "end": 526.635,
+          "duration_seconds": 24.83,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -59.11,
+          "end_dbfs": -58.12
+        }
+      ],
+      "audio": {
+        "path": "artifacts/production_final_v6/phase4/arabic/13_calibration.wav",
+        "sha256": "b2bb847e181884dab8611bc858431eb1efe2cadf018a003ac077d6848ff1b641",
+        "duration_seconds": 24.83,
+        "sample_rate": 24000
+      },
+      "sentence_speech_seconds": 22.89,
+      "speech_seconds": 24.83,
+      "event_seconds": 24.83,
+      "start_seconds": 380.795,
+      "end_seconds": 405.625
+    },
+    {
+      "beat_id": "deployment",
+      "section": "deploy",
+      "role": "production",
+      "label": "النشر والمراقبة",
+      "title": "النشر: خدمة تحت المراقبة",
+      "focus": "النشر بيضيف Latency",
+      "takeaway": "النشر مش آخر خطوة؛ راقب الـ Data والـ Drift، وجهّز Retraining وRollback.",
+      "composition": "deployment",
+      "case": "service",
+      "sentences": [
+        {
+          "sentence": "النشر بيضيف Latency وTraffic وPrivacy وMonitoring.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-4",
+          "source_sentence_index": 0,
+          "source_scene_start": 137.825,
+          "source_scene_end": 141.865,
+          "alignment_confidence": "medium",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.667,
+          "start_seconds_in_beat": 0.4,
+          "end_seconds_in_beat": 4.44,
+          "duration_seconds": 4.04,
+          "master_start_seconds": 406.025,
+          "master_end_seconds": 410.065
+        },
+        {
+          "sentence": "سجل التوقعات وConfidence Scores، احمي بيانات المستخدمين، وراقب توزيع الـ Inputs.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-4",
+          "source_sentence_index": 1,
+          "source_scene_start": 142.335,
+          "source_scene_end": 147.9622,
+          "alignment_confidence": "medium",
+          "alignment_complete": false,
+          "alignment_matched_fraction": 0.636,
+          "start_seconds_in_beat": 4.91,
+          "end_seconds_in_beat": 10.5372,
+          "duration_seconds": 5.6272,
+          "master_start_seconds": 410.535,
+          "master_end_seconds": 416.1622
+        },
+        {
+          "sentence": "تغير مفاجئ في جودة الكاميرا أو الموسم أو سلوك المستخدمين بيغير الـ Data.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-4",
+          "source_sentence_index": 2,
+          "source_scene_start": 148.3,
+          "source_scene_end": 153.295,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.923,
+          "start_seconds_in_beat": 10.875,
+          "end_seconds_in_beat": 15.87,
+          "duration_seconds": 4.995,
+          "master_start_seconds": 416.5,
+          "master_end_seconds": 421.495
+        },
+        {
+          "sentence": "Model كان دقيق وقت الإطلاق ممكن يضعف من غير أي تغيير في الكود.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-4",
+          "source_sentence_index": 3,
+          "source_scene_start": 153.72,
+          "source_scene_end": 157.955,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.846,
+          "start_seconds_in_beat": 16.295,
+          "end_seconds_in_beat": 20.53,
+          "duration_seconds": 4.235,
+          "master_start_seconds": 421.92,
+          "master_end_seconds": 426.155
+        },
+        {
+          "sentence": "الـ Retraining عملية منضبطة ليها Validation وخطة Rollback.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-4",
+          "source_sentence_index": 4,
+          "source_scene_start": 158.34,
+          "source_scene_end": 162.3,
+          "alignment_confidence": "medium",
+          "alignment_complete": false,
+          "alignment_matched_fraction": 0.625,
+          "start_seconds_in_beat": 20.915,
+          "end_seconds_in_beat": 24.875,
+          "duration_seconds": 3.96,
+          "master_start_seconds": 426.54,
+          "master_end_seconds": 430.5
+        }
+      ],
+      "runs": [
+        {
+          "first_source_sentence": [
+            "scene-003",
+            "seg-4",
+            0
+          ],
+          "last_source_sentence": [
+            "scene-003",
+            "seg-4",
+            4
+          ],
+          "start": 137.425,
+          "end": 162.7,
+          "duration_seconds": 25.275,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -72.41,
+          "end_dbfs": -58.73
+        }
+      ],
+      "audio": {
+        "path": "artifacts/production_final_v6/phase4/arabic/14_deployment.wav",
+        "sha256": "10be2a6e3c1dfc796d80303b9a709ed88ccd2d43b228b6040b3df7a3440740c1",
+        "duration_seconds": 25.275,
+        "sample_rate": 24000
+      },
+      "sentence_speech_seconds": 22.8572,
+      "speech_seconds": 25.275,
+      "event_seconds": 25.275,
+      "start_seconds": 405.625,
+      "end_seconds": 430.9
+    },
+    {
+      "beat_id": "closing",
+      "section": "closing",
+      "role": "closing",
+      "label": "الخلاصة",
+      "title": "الخلاصة: من الفكرة إلى التعميم",
+      "focus": "التقييم على Data جديدة",
+      "takeaway": "الدرس كله بيرجع لسؤال واحد: هل الـ Model بيتعمم على Data ما شفهاش؟",
+      "composition": "workflow",
+      "case": "service",
+      "sentences": [
+        {
+          "sentence": "خلاص، إحنا دلوقتي عندنا صورة كاملة.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-6",
+          "source_sentence_index": 0,
+          "source_scene_start": 234.41,
+          "source_scene_end": 236.7,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 0.4,
+          "end_seconds_in_beat": 2.69,
+          "duration_seconds": 2.29,
+          "master_start_seconds": 431.3,
+          "master_end_seconds": 433.59
+        },
+        {
+          "sentence": "التقييم على Data جديدة بيقولنا إذا كان الـ Model بيتعمم ولا بيحفظ.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-6",
+          "source_sentence_index": 5,
+          "source_scene_start": 253.09,
+          "source_scene_end": 256.98,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.833,
+          "start_seconds_in_beat": 3.085,
+          "end_seconds_in_beat": 6.975,
+          "duration_seconds": 3.89,
+          "master_start_seconds": 433.985,
+          "master_end_seconds": 437.875
+        },
+        {
+          "sentence": "جودة الـ Data والـ Bias والـ Monitoring بيحددوا إذا كان التعميم ده هيستمر في الدنيا الحقيقية.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-6",
+          "source_sentence_index": 6,
+          "source_scene_start": 257.23,
+          "source_scene_end": 262.33,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.75,
+          "start_seconds_in_beat": 7.435,
+          "end_seconds_in_beat": 12.535,
+          "duration_seconds": 5.1,
+          "master_start_seconds": 438.335,
+          "master_end_seconds": 443.435
+        },
+        {
+          "sentence": "شكراً لمتابعتكم.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-6",
+          "source_sentence_index": 10,
+          "source_scene_start": 276.78,
+          "source_scene_end": 277.81,
+          "alignment_confidence": "medium",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 12.905,
+          "end_seconds_in_beat": 13.935,
+          "duration_seconds": 1.03,
+          "master_start_seconds": 443.805,
+          "master_end_seconds": 444.835
+        }
+      ],
+      "runs": [
+        {
+          "first_source_sentence": [
+            "scene-003",
+            "seg-6",
+            0
+          ],
+          "last_source_sentence": [
+            "scene-003",
+            "seg-6",
+            0
+          ],
+          "start": 234.01,
+          "end": 236.855,
+          "duration_seconds": 2.845,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -63.43,
+          "end_dbfs": -54.14
+        },
+        {
+          "first_source_sentence": [
+            "scene-003",
+            "seg-6",
+            5
+          ],
+          "last_source_sentence": [
+            "scene-003",
+            "seg-6",
+            5
+          ],
+          "start": 252.85,
+          "end": 257.21,
+          "duration_seconds": 4.36,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -57.84,
+          "end_dbfs": -54.69
+        },
+        {
+          "first_source_sentence": [
+            "scene-003",
+            "seg-6",
+            6
+          ],
+          "last_source_sentence": [
+            "scene-003",
+            "seg-6",
+            6
+          ],
+          "start": 257.0,
+          "end": 262.41,
+          "duration_seconds": 5.41,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -56.59,
+          "end_dbfs": -71.37
+        },
+        {
+          "first_source_sentence": [
+            "scene-003",
+            "seg-6",
+            10
+          ],
+          "last_source_sentence": [
+            "scene-003",
+            "seg-6",
+            10
+          ],
+          "start": 276.49,
+          "end": 278.21,
+          "duration_seconds": 1.72,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -79.57,
+          "end_dbfs": -77.4
+        }
+      ],
+      "audio": {
+        "path": "artifacts/production_final_v6/phase4/arabic/15_closing.wav",
+        "sha256": "a58e16bd76b3cc6ffe696e6c8bbbd2b165ad81d65a9a6af1620a3df8b8cec60f",
+        "duration_seconds": 14.335,
+        "sample_rate": 24000
+      },
+      "sentence_speech_seconds": 12.31,
+      "speech_seconds": 14.335,
+      "event_seconds": 14.335,
+      "start_seconds": 430.9,
+      "end_seconds": 445.235
+    }
+  ],
+  "sentence_count": 95,
+  "beat_count": 16,
+  "new_audio_dependencies": [
+    {
+      "id": "AR-N1",
+      "purpose": "Exact spoken thesis (optional; the opening now uses the existing generalization thesis)",
+      "text": "الدرس ده كله بيجاوب على سؤال واحد: هل الـ Model يقدر يتعلم من الأمثلة، ويفضل شغال على بيانات ما شفهاش؟"
+    },
+    {
+      "id": "AR-N2",
+      "purpose": "Classification → clustering bridge",
+      "text": "بس مش كل المشاكل ليها Labels؛ ساعات الهدف نفسه إننا نكتشف مجموعات من غير ما نحدد الإجابة مقدمًا."
+    },
+    {
+      "id": "AR-N3",
+      "purpose": "Clustering → neural bridge",
+      "text": "الـ Clustering بيشتغل من غير Labels. لكن لما يكون عندنا Labels وBoundary معقد، فيه أكتر من Model مرن؛ واحد منهم الـ Neural Network."
+    },
+    {
+      "id": "AR-N4",
+      "purpose": "Precision definition",
+      "text": "الـ Precision بتجاوب على سؤال: من كل الإيميلات اللي قلنا عليها Spam، كام واحد كان Spam فعلاً؟"
+    },
+    {
+      "id": "AR-N5",
+      "purpose": "Recall definition",
+      "text": "الـ Recall بتجاوب على سؤال: من كل الإيميلات اللي كانت Spam فعلاً، كام واحد لقيناه؟"
+    },
+    {
+      "id": "AR-N5b",
+      "purpose": "Threshold gloss",
+      "text": "الـ Model بيحكم إن الإيميل Spam لما الـ Score يعدي حد معين، وتغيير الحد ده بيغيّر الـ Precision والـ Recall."
+    },
+    {
+      "id": "AR-N6",
+      "purpose": "Metrics → calibration bridge (ranking and calibration definition)",
+      "text": "الـ Precision والـ Recall بيحكموا على القرارات عند حد معين. والـ Ranking معناه ترتيب الأمثلة حسب الـ Score. لكن الـ Calibration بتسأل سؤال تاني: لما الـ Model يقول 0.9، هل هو صح في 90% من الحالات؟"
+    },
+    {
+      "id": "AR-N7",
+      "purpose": "Calibration → deployment bridge",
+      "text": "حتى لو الـ Model اتقيّم، لسه Model في Notebook. النشر هو اللي بيحطه قدام مستخدمين حقيقيين، بتأخير وترافيك وخصوصية وتغيّر."
+    }
+  ],
+  "reviewed_rows": [
+    {
+      "beat": "opening",
+      "sentence_index": 0,
+      "source": "scene-001/seg-1[0]",
+      "confidence": "medium",
+      "matched_fraction": 1.0,
+      "review_note": "Exact source reference retained; the sentence sits inside a continuous source run and was checked against the source ASR timeline. Code-switched Latin terms are the main reason the ASR confidence is low."
+    },
+    {
+      "beat": "opening",
+      "sentence_index": 6,
+      "source": "scene-001/seg-1[6]",
+      "confidence": "low",
+      "matched_fraction": 0.4,
+      "review_note": "Exact source reference retained; the sentence sits inside a continuous source run and was checked against the source ASR timeline. Code-switched Latin terms are the main reason the ASR confidence is low."
+    },
+    {
+      "beat": "opening",
+      "sentence_index": 1,
+      "source": "scene-002/seg-1[1]",
+      "confidence": "medium",
+      "matched_fraction": 0.7143,
+      "review_note": "Exact source reference retained; the sentence sits inside a continuous source run and was checked against the source ASR timeline. Code-switched Latin terms are the main reason the ASR confidence is low."
+    },
+    {
+      "beat": "dataset",
+      "sentence_index": 0,
+      "source": "scene-001/seg-3[0]",
+      "confidence": "medium",
+      "matched_fraction": 0.6,
+      "review_note": "Exact source reference retained; the sentence sits inside a continuous source run and was checked against the source ASR timeline. Code-switched Latin terms are the main reason the ASR confidence is low."
+    },
+    {
+      "beat": "dataset",
+      "sentence_index": 1,
+      "source": "scene-001/seg-3[1]",
+      "confidence": "medium",
+      "matched_fraction": 0.6,
+      "review_note": "Exact source reference retained; the sentence sits inside a continuous source run and was checked against the source ASR timeline. Code-switched Latin terms are the main reason the ASR confidence is low."
+    },
+    {
+      "beat": "data_collection",
+      "sentence_index": 0,
+      "source": "scene-003/seg-1[0]",
+      "confidence": "medium",
+      "matched_fraction": 0.6667,
+      "review_note": "Exact source reference retained; the sentence sits inside a continuous source run and was checked against the source ASR timeline. Code-switched Latin terms are the main reason the ASR confidence is low."
+    },
+    {
+      "beat": "data_collection",
+      "sentence_index": 3,
+      "source": "scene-003/seg-1[3]",
+      "confidence": "medium",
+      "matched_fraction": 0.5455,
+      "review_note": "Exact source reference retained; the sentence sits inside a continuous source run and was checked against the source ASR timeline. Code-switched Latin terms are the main reason the ASR confidence is low."
+    },
+    {
+      "beat": "data_collection",
+      "sentence_index": 1,
+      "source": "scene-001/seg-12[1]",
+      "confidence": "low",
+      "matched_fraction": 0.4615,
+      "review_note": "Exact source reference retained; the sentence sits inside a continuous source run and was checked against the source ASR timeline. Code-switched Latin terms are the main reason the ASR confidence is low."
+    },
+    {
+      "beat": "data_preprocessing",
+      "sentence_index": 6,
+      "source": "scene-001/seg-11[6]",
+      "confidence": "medium",
+      "matched_fraction": 0.8235,
+      "review_note": "Exact source reference retained; the sentence sits inside a continuous source run and was checked against the source ASR timeline. Code-switched Latin terms are the main reason the ASR confidence is low."
+    },
+    {
+      "beat": "linear_regression",
+      "sentence_index": 2,
+      "source": "scene-001/seg-5[2]",
+      "confidence": "medium",
+      "matched_fraction": 0.7143,
+      "review_note": "Exact source reference retained; the sentence sits inside a continuous source run and was checked against the source ASR timeline. Code-switched Latin terms are the main reason the ASR confidence is low."
+    },
+    {
+      "beat": "classification",
+      "sentence_index": 5,
+      "source": "scene-001/seg-5[5]",
+      "confidence": "medium",
+      "matched_fraction": 0.6923,
+      "review_note": "Exact source reference retained; the sentence sits inside a continuous source run and was checked against the source ASR timeline. Code-switched Latin terms are the main reason the ASR confidence is low."
+    },
+    {
+      "beat": "classification",
+      "sentence_index": 7,
+      "source": "scene-001/seg-5[7]",
+      "confidence": "medium",
+      "matched_fraction": 0.75,
+      "review_note": "Exact source reference retained; the sentence sits inside a continuous source run and was checked against the source ASR timeline. Code-switched Latin terms are the main reason the ASR confidence is low."
+    },
+    {
+      "beat": "clustering",
+      "sentence_index": 0,
+      "source": "scene-001/seg-6[0]",
+      "confidence": "medium",
+      "matched_fraction": 0.5714,
+      "review_note": "Exact source reference retained; the sentence sits inside a continuous source run and was checked against the source ASR timeline. Code-switched Latin terms are the main reason the ASR confidence is low."
+    },
+    {
+      "beat": "neural_network",
+      "sentence_index": 3,
+      "source": "scene-002/seg-1[3]",
+      "confidence": "medium",
+      "matched_fraction": 0.8182,
+      "review_note": "Exact source reference retained; the sentence sits inside a continuous source run and was checked against the source ASR timeline. Code-switched Latin terms are the main reason the ASR confidence is low."
+    },
+    {
+      "beat": "neural_network",
+      "sentence_index": 4,
+      "source": "scene-002/seg-1[4]",
+      "confidence": "medium",
+      "matched_fraction": 0.5,
+      "review_note": "Exact source reference retained; the sentence sits inside a continuous source run and was checked against the source ASR timeline. Code-switched Latin terms are the main reason the ASR confidence is low."
+    },
+    {
+      "beat": "neural_network",
+      "sentence_index": 5,
+      "source": "scene-002/seg-1[5]",
+      "confidence": "medium",
+      "matched_fraction": 0.6364,
+      "review_note": "Exact source reference retained; the sentence sits inside a continuous source run and was checked against the source ASR timeline. Code-switched Latin terms are the main reason the ASR confidence is low."
+    },
+    {
+      "beat": "neural_network",
+      "sentence_index": 6,
+      "source": "scene-002/seg-1[6]",
+      "confidence": "medium",
+      "matched_fraction": 0.7778,
+      "review_note": "Exact source reference retained; the sentence sits inside a continuous source run and was checked against the source ASR timeline. Code-switched Latin terms are the main reason the ASR confidence is low."
+    },
+    {
+      "beat": "neural_network",
+      "sentence_index": 7,
+      "source": "scene-002/seg-1[7]",
+      "confidence": "low",
+      "matched_fraction": 0.4,
+      "review_note": "Exact source reference retained; the sentence sits inside a continuous source run and was checked against the source ASR timeline. Code-switched Latin terms are the main reason the ASR confidence is low."
+    },
+    {
+      "beat": "training",
+      "sentence_index": 0,
+      "source": "scene-002/seg-2[0]",
+      "confidence": "medium",
+      "matched_fraction": 0.5556,
+      "review_note": "Exact source reference retained; the sentence sits inside a continuous source run and was checked against the source ASR timeline. Code-switched Latin terms are the main reason the ASR confidence is low."
+    },
+    {
+      "beat": "training",
+      "sentence_index": 3,
+      "source": "scene-002/seg-5[3]",
+      "confidence": "medium",
+      "matched_fraction": 0.5,
+      "review_note": "Exact source reference retained; the sentence sits inside a continuous source run and was checked against the source ASR timeline. Code-switched Latin terms are the main reason the ASR confidence is low."
+    },
+    {
+      "beat": "training",
+      "sentence_index": 4,
+      "source": "scene-002/seg-5[4]",
+      "confidence": "medium",
+      "matched_fraction": 0.5,
+      "review_note": "Exact source reference retained; the sentence sits inside a continuous source run and was checked against the source ASR timeline. Code-switched Latin terms are the main reason the ASR confidence is low."
+    },
+    {
+      "beat": "gradient_descent",
+      "sentence_index": 2,
+      "source": "scene-002/seg-2[2]",
+      "confidence": "medium",
+      "matched_fraction": 0.6667,
+      "review_note": "Exact source reference retained; the sentence sits inside a continuous source run and was checked against the source ASR timeline. Code-switched Latin terms are the main reason the ASR confidence is low."
+    },
+    {
+      "beat": "gradient_descent",
+      "sentence_index": 4,
+      "source": "scene-002/seg-2[4]",
+      "confidence": "medium",
+      "matched_fraction": 0.6667,
+      "review_note": "Exact source reference retained; the sentence sits inside a continuous source run and was checked against the source ASR timeline. Code-switched Latin terms are the main reason the ASR confidence is low."
+    },
+    {
+      "beat": "gradient_descent",
+      "sentence_index": 7,
+      "source": "scene-002/seg-2[7]",
+      "confidence": "medium",
+      "matched_fraction": 0.6364,
+      "review_note": "Exact source reference retained; the sentence sits inside a continuous source run and was checked against the source ASR timeline. Code-switched Latin terms are the main reason the ASR confidence is low."
+    },
+    {
+      "beat": "overfitting",
+      "sentence_index": 0,
+      "source": "scene-002/seg-4[0]",
+      "confidence": "medium",
+      "matched_fraction": 0.7857,
+      "review_note": "Exact source reference retained; the sentence sits inside a continuous source run and was checked against the source ASR timeline. Code-switched Latin terms are the main reason the ASR confidence is low."
+    },
+    {
+      "beat": "overfitting",
+      "sentence_index": 2,
+      "source": "scene-002/seg-4[2]",
+      "confidence": "medium",
+      "matched_fraction": 0.75,
+      "review_note": "Exact source reference retained; the sentence sits inside a continuous source run and was checked against the source ASR timeline. Code-switched Latin terms are the main reason the ASR confidence is low."
+    },
+    {
+      "beat": "overfitting",
+      "sentence_index": 3,
+      "source": "scene-002/seg-4[3]",
+      "confidence": "medium",
+      "matched_fraction": 0.6667,
+      "review_note": "Exact source reference retained; the sentence sits inside a continuous source run and was checked against the source ASR timeline. Code-switched Latin terms are the main reason the ASR confidence is low."
+    },
+    {
+      "beat": "leakage",
+      "sentence_index": 8,
+      "source": "scene-002/seg-4[8]",
+      "confidence": "medium",
+      "matched_fraction": 0.75,
+      "review_note": "Exact source reference retained; the sentence sits inside a continuous source run and was checked against the source ASR timeline. Code-switched Latin terms are the main reason the ASR confidence is low."
+    },
+    {
+      "beat": "leakage",
+      "sentence_index": 5,
+      "source": "scene-002/seg-9[5]",
+      "confidence": "medium",
+      "matched_fraction": 0.7143,
+      "review_note": "Exact source reference retained; the sentence sits inside a continuous source run and was checked against the source ASR timeline. Code-switched Latin terms are the main reason the ASR confidence is low."
+    },
+    {
+      "beat": "leakage",
+      "sentence_index": 8,
+      "source": "scene-002/seg-9[8]",
+      "confidence": "medium",
+      "matched_fraction": 0.7,
+      "review_note": "Exact source reference retained; the sentence sits inside a continuous source run and was checked against the source ASR timeline. Code-switched Latin terms are the main reason the ASR confidence is low."
+    },
+    {
+      "beat": "precision_recall",
+      "sentence_index": 2,
+      "source": "scene-002/seg-10[2]",
+      "confidence": "low",
+      "matched_fraction": 0.2857,
+      "review_note": "Exact source reference retained; the sentence sits inside a continuous source run and was checked against the source ASR timeline. Code-switched Latin terms are the main reason the ASR confidence is low."
+    },
+    {
+      "beat": "precision_recall",
+      "sentence_index": 5,
+      "source": "scene-002/seg-10[5]",
+      "confidence": "medium",
+      "matched_fraction": 0.5,
+      "review_note": "Exact source reference retained; the sentence sits inside a continuous source run and was checked against the source ASR timeline. Code-switched Latin terms are the main reason the ASR confidence is low."
+    },
+    {
+      "beat": "precision_recall",
+      "sentence_index": 6,
+      "source": "scene-002/seg-10[6]",
+      "confidence": "medium",
+      "matched_fraction": 0.5,
+      "review_note": "Exact source reference retained; the sentence sits inside a continuous source run and was checked against the source ASR timeline. Code-switched Latin terms are the main reason the ASR confidence is low."
+    },
+    {
+      "beat": "calibration",
+      "sentence_index": 4,
+      "source": "scene-002/seg-11[4]",
+      "confidence": "medium",
+      "matched_fraction": 0.5,
+      "review_note": "Exact source reference retained; the sentence sits inside a continuous source run and was checked against the source ASR timeline. Code-switched Latin terms are the main reason the ASR confidence is low."
+    },
+    {
+      "beat": "deployment",
+      "sentence_index": 1,
+      "source": "scene-003/seg-4[1]",
+      "confidence": "medium",
+      "matched_fraction": 0.6364,
+      "review_note": "Exact source reference retained; the sentence sits inside a continuous source run and was checked against the source ASR timeline. Code-switched Latin terms are the main reason the ASR confidence is low."
+    },
+    {
+      "beat": "deployment",
+      "sentence_index": 4,
+      "source": "scene-003/seg-4[4]",
+      "confidence": "medium",
+      "matched_fraction": 0.625,
+      "review_note": "Exact source reference retained; the sentence sits inside a continuous source run and was checked against the source ASR timeline. Code-switched Latin terms are the main reason the ASR confidence is low."
+    }
+  ],
+  "cut_warnings": [],
+  "source_audio_sha256": {
+    "artifacts/visual_storytelling_upgrade/ml-arabic-30min-20261125-professional-v3-final/audio/scene-001.wav": "20a96def9596bbd08b459483ce4d43f43988cd79fe8a084a0288ad98e0c28916",
+    "artifacts/visual_storytelling_upgrade/ml-arabic-30min-20261125-professional-v3-final/audio/scene-002.wav": "8eb94a1baadeca74d1fcd1ab0ea3162cb707222f914022dbacc106e1be05ca1f",
+    "artifacts/visual_storytelling_upgrade/ml-arabic-30min-20261125-professional-v3-final/audio/scene-003.wav": "59bf00db5b9df474c87463cfc6d103bb7c1af530ca808fe7d982df5d8b7d9e29"
+  }
+}

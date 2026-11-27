@@ -42,3 +42,7 @@ artifacts/*
 
 # Optional local tool bundles
 .tools/
+
+# Local neural TTS models (large; download on demand)
+models/*
+!models/README.md

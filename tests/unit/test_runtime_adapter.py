@@ -117,6 +117,43 @@ def test_scene_adaptation_preserves_narration_and_provenance(
     assert scene.status.value == "pending"
 
 
+def test_arabic_runtime_can_preserve_standard_english_terms(
+    planning_input, script_payload, whiteboard_payload
+):
+    script_data = copy.deepcopy(script_payload)
+    script_data["language"] = "ar-EG"
+    script_data["segments"][0]["text"] = (
+        "الـ Machine Learning أو تعلم الآلة، فكرته إن الكمبيوتر بيتعلم "
+        "من الأمثلة والبيانات."
+    )
+    script = _script(script_data)
+    whiteboard = WhiteboardPlan.from_dict(copy.deepcopy(whiteboard_payload))
+    package = _package(planning_input, script, whiteboard)
+
+    preserved = SceneRuntimeAdapter().adapt_scene(
+        package,
+        planning_input.scene,
+        scene_index=0,
+        options=RuntimeSceneOptions(preserve_english_terms=True),
+        language="ar-EG",
+    )
+    mapped = SceneRuntimeAdapter().adapt_scene(
+        package,
+        planning_input.scene,
+        scene_index=0,
+        options=RuntimeSceneOptions(preserve_english_terms=False),
+        language="ar-EG",
+    )
+
+    assert "Machine Learning" in preserved.speech_narration
+    assert "تعلّم الآلة" not in preserved.speech_narration
+    assert preserved.narration_segments[0].terminology_source == (
+        "preserve_english_terms"
+    )
+    assert "تعلّم الآلة" in mapped.speech_narration
+    assert mapped.narration_segments[0].terminology_source == "terminology_map"
+
+
 def test_scene_adaptation_builds_visual_text_from_whiteboard_and_visual_plan(
     planning_input, script_payload, whiteboard_payload
 ):
@@ -357,3 +394,115 @@ def test_adapter_carries_declared_label_position(
     )
     actions = {action.action_id: action for action in scene.visual.drawing_actions}
     assert actions["act-1"].label_position == "below"
+
+
+def test_long_visual_exact_text_that_repeats_narration_is_not_duplicated(
+    planning_input, script_payload, whiteboard_payload
+):
+    script = _script(script_payload)
+    package = _package(
+        planning_input,
+        script,
+        WhiteboardPlan.from_dict(copy.deepcopy(whiteboard_payload)),
+        _visual("scene-001", script.narration),
+    )
+
+    scene = SceneRuntimeAdapter().adapt_scene(
+        package, planning_input.scene, scene_index=0
+    )
+
+    texts = [element.text for element in scene.visual.text_elements]
+    assert script.narration not in texts
+    assert all(len(text.split()) <= 12 or "=" in text for text in texts)
+
+
+def test_mixed_script_text_elements_get_explicit_language_and_direction(
+    planning_input, script_payload, whiteboard_payload
+):
+    data = copy.deepcopy(whiteboard_payload)
+    actions = data["drawing"]["actions"]
+    actions[0]["text"] = "Gradient Descent (طريقة لتقليل الخطأ)"
+    actions[1]["text"] = "Input Layer → Hidden Layer → Output Layer"
+    actions[3]["action_type"] = "write_equation"
+    actions[3]["text"] = "w := w - alpha * grad(L)"
+    data["handwriting"]["cues"][2]["mode"] = "equation"
+
+    package = _package(
+        planning_input,
+        _script(script_payload),
+        WhiteboardPlan.from_dict(data),
+    )
+    scene = SceneRuntimeAdapter().adapt_scene(
+        package, planning_input.scene, scene_index=0
+    )
+    by_text = {element.text: element for element in scene.visual.text_elements}
+
+    mixed = by_text["Gradient Descent (طريقة لتقليل الخطأ)"]
+    assert mixed.language == "mixed"
+    assert mixed.direction == "rtl"
+    assert mixed.alignment == "right"
+
+    english = by_text["Input Layer → Hidden Layer → Output Layer"]
+    assert english.language == "en"
+    assert english.direction == "ltr"
+    assert english.alignment == "left"
+
+    equation = by_text["w := w - alpha * grad(L)"]
+    assert equation.language == "math"
+    assert equation.direction == "ltr"
+    assert equation.alignment == "left"
+
+
+def test_explicit_planning_language_metadata_wins_over_inference(
+    planning_input, script_payload, whiteboard_payload
+):
+    data = copy.deepcopy(whiteboard_payload)
+    action = data["drawing"]["actions"][0]
+    action["text"] = "Gradient Descent"
+    action["language"] = "ar-EG"
+    action["direction"] = "rtl"
+    action["alignment"] = "center"
+    action["semantic_role"] = "technical_heading"
+
+    package = _package(
+        planning_input,
+        _script(script_payload),
+        WhiteboardPlan.from_dict(data),
+    )
+    scene = SceneRuntimeAdapter().adapt_scene(
+        package, planning_input.scene, scene_index=0
+    )
+    element = next(
+        item
+        for item in scene.visual.text_elements
+        if item.text == "Gradient Descent"
+    )
+
+    assert element.language == "ar-EG"
+    assert element.direction == "rtl"
+    assert element.alignment == "center"
+    assert element.semantic_role == "technical_heading"
+
+
+def test_storytelling_option_adds_narration_linked_visual_events(
+    planning_input, script_payload, whiteboard_payload
+):
+    package = _package(
+        planning_input,
+        _script(script_payload),
+        WhiteboardPlan.from_dict(copy.deepcopy(whiteboard_payload)),
+    )
+
+    scene = SceneRuntimeAdapter().adapt_scene(
+        package,
+        planning_input.scene,
+        scene_index=0,
+        options=RuntimeSceneOptions(visual_storytelling=True),
+    )
+
+    assert scene.visual.story_events
+    action_ids = {action.action_id for action in scene.visual.drawing_actions}
+    for event in scene.visual.story_events:
+        assert event.segment_id
+        assert set(event.action_ids) <= action_ids
+        assert 0.0 <= event.start_fraction <= event.end_fraction <= 1.0

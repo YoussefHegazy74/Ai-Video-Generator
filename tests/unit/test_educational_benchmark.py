@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import json
 from ai_video_generator.education.benchmark import default_benchmark_dir, load_benchmark_suite
-from ai_video_generator.education.evidence import BenchmarkEvidence, SceneEvidence
+from ai_video_generator.education.evidence import (
+    BenchmarkEvidence,
+    SceneEvidence,
+    _merge_scene,
+)
 from ai_video_generator.education.mathcheck import (
     evaluate_math_check,
     evaluate_expression,
@@ -12,6 +16,8 @@ from ai_video_generator.education.mathcheck import (
 from ai_video_generator.education.runner import _build_lesson_plan, _build_scene_set
 from ai_video_generator.education.validators import (
     _contradictory_equalities,
+    _formula_present,
+    _term_present,
     evaluate_case,
 )
 from ai_video_generator.education.video_eval import evaluate_final_video
@@ -76,6 +82,60 @@ def test_false_arithmetic_equalities_are_detected_but_percentages_are_not_false(
         "The false line says 1/5 + 2/5 = 3/10."
     )
     assert not _contradictory_equalities("0.5 = 50% and 1/2 = 0.5")
+
+
+def test_division_operator_does_not_create_a_false_contradiction():
+    assert not _contradictory_equalities(
+        "Example: 6 units × 4 units ÷ 2 = 12 square units."
+    )
+    assert not _contradictory_equalities("1/2 × 6 × 4 = 12")
+    # A standalone false statement is still detected.
+    assert _contradictory_equalities("2 = 12")
+
+
+def test_evidence_excludes_generated_axis_tick_labels():
+    scene = _merge_scene(
+        "scene-001",
+        planning={
+            "scene": {"scene_id": "scene-001"},
+            "script": {"narration": "Plot the point (3,4)."},
+            "whiteboard": {
+                "diagrams": [
+                    {
+                        "diagram_type": "coordinate_graph",
+                        "objects": [
+                            {"object_id": "axis", "role": "axis", "action_ids": ["tick0"]},
+                            {"object_id": "point1", "role": "point", "action_ids": ["p1"]},
+                        ],
+                    }
+                ]
+            },
+        },
+        runtime={
+            "visual": {
+                "drawing_actions": [
+                    {"action_id": "tick0", "label": "0"},
+                    {"action_id": "p1", "label": "(3,4)"},
+                ]
+            }
+        },
+    )
+
+    assert "0" not in scene.visible_texts
+    assert "(3,4)" in scene.visible_texts
+
+
+def test_number_words_and_digits_match_equivalently():
+    assert _term_present(
+        "A 6 by 4 rectangle has area 24 square units.",
+        "twenty-four",
+    )
+    assert _term_present("The distance is 5 units.", "five")
+    assert _formula_present(
+        "6 * 4 = 24",
+        "six * four = twenty-four",
+    )
+    assert _formula_present("3^2 + 4^2 = 25", "three squared plus four squared") is False
 
 
 def test_case_compilation_produces_source_grounded_lesson_and_scene_contracts(tmp_path):
@@ -321,3 +381,108 @@ def test_case_record_includes_reproducibility_context(tmp_path):
     assert payload["prompt_versions"]["script"] == "1.2.0"
     assert payload["cache_status"] == "disabled"
     assert payload["started_at"] and payload["finished_at"]
+
+
+def test_source_provenance_resolves_pdf_page_ids_by_page_and_section():
+    from ai_video_generator.education.validators import _source_fidelity
+
+    suite = load_benchmark_suite(default_benchmark_dir())
+    case = suite.case_by_id("fractions-core")
+    lesson_plan = {
+        "scenes": [
+            {
+                "scene_id": "scene-001",
+                "source_excerpts": [
+                    {
+                        "source_id": "src-p1",
+                        "reference": {
+                            "page_number": 1,
+                            "section_title": "What Is a Fraction?",
+                        },
+                        "text": "A fraction is part of a whole.",
+                    }
+                ],
+            },
+            {
+                "scene_id": "scene-002",
+                "source_excerpts": [
+                    {
+                        "source_id": "src-p2",
+                        "reference": {
+                            "page_number": 2,
+                            "section_title": "Adding Fractions",
+                        },
+                        "text": "Add the numerators and keep the denominator.",
+                    }
+                ],
+            },
+        ]
+    }
+    evidence = BenchmarkEvidence(
+        lesson_plan=lesson_plan,
+        scenes=(
+            SceneEvidence(
+                scene_id="scene-001",
+                source_ids=("src-p1",),
+                narration="A fraction is part of a whole with equal parts.",
+                visible_texts=("numerator", "denominator"),
+            ),
+            SceneEvidence(
+                scene_id="scene-002",
+                source_ids=("src-p2",),
+                narration="Add the numerators and keep the denominator.",
+                visible_texts=("1/5 + 2/5 = 3/5",),
+            ),
+        ),
+    )
+
+    result = _source_fidelity(case, evidence)
+    provenance = next(
+        check for check in result.checks if check.check_id == "source.provenance"
+    )
+    assert provenance.status == "pass"
+    assert provenance.evidence["resolved_source_aliases"] == {
+        "src-frac-1": "src-p1",
+        "src-frac-2": "src-p2",
+    }
+
+
+def test_source_provenance_rejects_a_page_mismatch_alias():
+    from ai_video_generator.education.validators import _source_fidelity
+
+    suite = load_benchmark_suite(default_benchmark_dir())
+    case = suite.case_by_id("fractions-core")
+    lesson_plan = {
+        "scenes": [
+            {
+                "scene_id": "scene-001",
+                "source_excerpts": [
+                    {
+                        "source_id": "src-other",
+                        "reference": {
+                            "page_number": 9,
+                            "section_title": "Unrelated section",
+                        },
+                        "text": "Unrelated.",
+                    }
+                ],
+            }
+        ]
+    }
+    evidence = BenchmarkEvidence(
+        lesson_plan=lesson_plan,
+        scenes=(
+            SceneEvidence(
+                scene_id="scene-001",
+                source_ids=("src-other",),
+                narration="A fraction is part of a whole.",
+            ),
+        ),
+    )
+
+    result = _source_fidelity(case, evidence)
+    provenance = next(
+        check for check in result.checks if check.check_id == "source.provenance"
+    )
+    assert provenance.status == "fail"
+    assert "src-frac-1" in provenance.evidence["missing_source_ids"]

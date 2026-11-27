@@ -58,10 +58,20 @@ from ai_video_generator.whiteboard.visual_continuity import (
 def test_script_prompt_preserves_pages_sources_and_preferences(planning_input):
     prompt = build_script_prompt(planning_input)
 
-    assert SCRIPT_PROMPT_VERSION == "1.2.0"
+    assert SCRIPT_PROMPT_VERSION == "1.5.1"
     assert "Script Agent" in prompt.system_prompt
     assert "Do not describe an on-screen" in prompt.system_prompt
     assert "instructor" in prompt.system_prompt
+    assert "key_point_ids array" in prompt.system_prompt
+    assert "not a source_id" in prompt.system_prompt
+    assert "2.26 words per second" in prompt.system_prompt
+    assert "خلينا نفهم" in prompt.system_prompt
+    assert "سوف نقوم" in prompt.system_prompt
+    assert "Narration word budget:" in prompt.user_prompt
+    assert "Speaking pace: approximately 2.60 words per second" in prompt.user_prompt
+    assert "language_guidance" in prompt.user_prompt
+    assert "segments[*].key_point_ids is required" in prompt.user_prompt
+    assert "only kp-* IDs defined in key_points[*].key_point_id" in prompt.user_prompt
     assert "10-20" in prompt.user_prompt
     assert "22-24" in prompt.user_prompt
     assert "src-1" in prompt.user_prompt
@@ -280,6 +290,23 @@ def test_whiteboard_prompt_requires_geometric_completeness():
     assert "semantic diagram" in lowered
     assert "highlight policy" in lowered
     assert "construction" in lowered
+
+
+def test_semantic_whiteboard_prompt_limits_board_text():
+    from ai_video_generator.agents.scene_planning.prompts import (
+        SEMANTIC_WHITEBOARD_PROMPT_VERSION,
+        SEMANTIC_WHITEBOARD_SYSTEM_PROMPT,
+    )
+
+    lowered = " ".join(SEMANTIC_WHITEBOARD_SYSTEM_PROMPT.lower().split())
+    assert "at most 5 steps" in lowered
+    assert "at most 2 diagrams" in lowered
+    assert "at most 12 words" in lowered
+    assert "one diagram for each" in lowered
+    assert "names the quantity" in lowered
+    assert "never put the left side" in lowered
+    assert "gradient descent" in lowered
+    assert SEMANTIC_WHITEBOARD_PROMPT_VERSION == "2.0.8"
 
 
 def test_whiteboard_schema_accepts_semantic_layout_fields(whiteboard_payload):

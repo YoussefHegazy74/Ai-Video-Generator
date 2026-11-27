@@ -14,6 +14,9 @@ validation, the LLM boundary, and the Whiteboard Director Agent.
 
 from __future__ import annotations
 
+from dataclasses import replace
+
+from ...core.logging import get_logger
 from ...models.base import ContractError, require_number
 from ...models.scene import ScenePlanningInput, SceneScript
 from ..scene_planning.errors import (
@@ -25,8 +28,15 @@ from ..scene_planning.errors import (
 )
 from ..scene_planning.llm import LLMClient, LLMRequest, LLMResponse, parse_json_object
 from ..scene_planning.prompts import SCRIPT_PROMPT_VERSION, build_script_prompt
+from ..scene_planning.pacing import compact_script_to_budget
 from ..scene_planning.schemas import SCENE_SCRIPT_OUTPUT_SCHEMA
-from ..scene_planning.validation import validate_planning_input, validate_script
+from ..scene_planning.validation import (
+    narration_word_limit,
+    validate_planning_input,
+    validate_script,
+)
+
+logger = get_logger(__name__)
 
 
 class ScriptAgent:
@@ -89,7 +99,9 @@ class ScriptAgent:
                 response_schema_name="SceneScript",
                 response_schema=SCENE_SCRIPT_OUTPUT_SCHEMA,
                 temperature=self._temperature,
-                max_output_tokens=2400,
+                # Long-form scenes can need well over 1,000 spoken words;
+                # 3,200 tokens truncated the JSON before validation.
+                max_output_tokens=5000,
                 validate_response_schema=getattr(self._llm_client, "provider", None)
                 != "ollama",
                 metadata={
@@ -118,6 +130,15 @@ class ScriptAgent:
                     )
                 try:
                     payload = parse_json_object(response.content)
+                    segments = payload.get("segments")
+                    if isinstance(segments, list):
+                        for segment in segments:
+                            if isinstance(segment, dict):
+                                text = segment.get("text")
+                                if text and not segment.get("visual_text"):
+                                    segment["visual_text"] = text
+                                if text and not segment.get("speech_text"):
+                                    segment["speech_text"] = text
                 except LLMResponseFormatError as exc:
                     raise AgentOutputError(
                         self.agent_name,
@@ -143,7 +164,76 @@ class ScriptAgent:
                         ),
                         raw_output=response.content,
                     )
-                return script
+                budget_issues = [
+                    issue
+                    for issue in output_report.issues
+                    if issue.code == "script.word_budget_exceeded"
+                ]
+                if budget_issues:
+                    # Keep the LLM responsible for teaching quality, but do not
+                    # let a few extra words fail the whole chapter. Remove
+                    # trailing elaboration deterministically, then revalidate.
+                    compacted = compact_script_to_budget(
+                        script, narration_word_limit(planning_input)
+                    )
+                    compacted_report = validate_script(
+                        compacted, planning_input
+                    )
+                    if compacted_report.is_valid:
+                        under_after_compaction = [
+                            issue
+                            for issue in compacted_report.issues
+                            if issue.code == "script.under_budget"
+                        ]
+                        if under_after_compaction:
+                            raise AgentOutputError(
+                                self.agent_name,
+                                "compacted script is below the narration word budget",
+                                details=tuple(
+                                    f"{issue.code}: {issue.message}"
+                                    for issue in under_after_compaction
+                                ),
+                                raw_output=response.content,
+                            )
+                        logger.info(
+                            "Compact narration applied",
+                            extra={
+                                "lesson_id": planning_input.lesson_id,
+                                "scene_id": planning_input.scene.scene_id,
+                                "before_words": script.word_count,
+                                "after_words": compacted.word_count,
+                            },
+                        )
+                        return self._normalize_segment_timing(
+                            compacted, planning_input.target_duration_seconds
+                        )
+                    raise AgentOutputError(
+                        self.agent_name,
+                        "script still failed validation after compaction",
+                        details=tuple(
+                            f"{issue.code}: {issue.message}"
+                            for issue in compacted_report.errors
+                        ),
+                        raw_output=response.content,
+                    )
+                under_budget = [
+                    issue
+                    for issue in output_report.issues
+                    if issue.code == "script.under_budget"
+                ]
+                if under_budget:
+                    raise AgentOutputError(
+                        self.agent_name,
+                        "script is below the configured narration word budget",
+                        details=tuple(
+                            f"{issue.code}: {issue.message}"
+                            for issue in under_budget
+                        ),
+                        raw_output=response.content,
+                    )
+                return self._normalize_segment_timing(
+                    script, planning_input.target_duration_seconds
+                )
             except AgentOutputError as exc:
                 last_error = exc
                 if attempt >= self._max_attempts:
@@ -151,6 +241,38 @@ class ScriptAgent:
                 feedback = exc.details or (str(exc),)
         assert last_error is not None
         raise last_error
+
+
+    @staticmethod
+    def _normalize_segment_timing(
+        script: SceneScript, target_seconds: float
+    ) -> SceneScript:
+        """Scale segment timing metadata to the requested scene duration.
+
+        Narration text, word count, and key points are unchanged. The measured
+        TTS duration remains authoritative at render time; this only prevents a
+        model's arbitrary timing labels from failing the scene duration contract.
+        """
+        total = sum(
+            segment.estimated_duration_seconds for segment in script.segments
+        )
+        if total <= 0 or abs(total - target_seconds) <= 0.5:
+            return script
+        factor = target_seconds / total
+        segments = []
+        running = 0.0
+        for index, segment in enumerate(script.segments):
+            if index == len(script.segments) - 1:
+                duration = max(0.1, target_seconds - running)
+            else:
+                duration = max(
+                    0.1, round(segment.estimated_duration_seconds * factor, 3)
+                )
+            running += duration
+            segments.append(
+                replace(segment, estimated_duration_seconds=round(duration, 3))
+            )
+        return replace(script, segments=tuple(segments))
 
 
 __all__ = ["ScriptAgent"]

@@ -53,7 +53,7 @@ assembly:
   outro_subtitle: null
   intro_duration_seconds: 2.5
   outro_duration_seconds: 2.5
-  transition: fade_black
+  transition: fade_white
   transition_duration_seconds: 0.35
   width: 1280
   height: 720
@@ -63,8 +63,11 @@ assembly:
   sample_rate: 48000
   channels: 2
   output_container: mp4
-  show_scene_titles: true
-  show_progress: true
+  # Legacy UI toggles retained for configuration compatibility. Scene-title
+  # chips are opt-in; the dark footer, chapter title, and "Scene X of Y"
+  # progress display are no longer rendered, and show_progress is a no-op.
+  show_scene_titles: false
+  show_progress: false
   audio_fade_seconds: 0.0
   duration_tolerance_seconds: 1.5
   render_timeout_seconds: 3600

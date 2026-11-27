@@ -1,0 +1,1426 @@
+[
+ {
+  "index": 0,
+  "sentence": "Instead of writing every decision rule by hand, we show a program many examples and let it learn a pattern from them.",
+  "match": {
+   "sentence_index": 0,
+   "tokens": 22,
+   "matched": 22,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 22,
+   "first_known": 0,
+   "last_known": 21,
+   "first_asr": 0,
+   "last_asr": 21
+  }
+ },
+ {
+  "index": 1,
+  "sentence": "The result is a model: a reusable mapping from input to prediction.",
+  "match": {
+   "sentence_index": 1,
+   "tokens": 12,
+   "matched": 12,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 12,
+   "first_known": 22,
+   "last_known": 33,
+   "first_asr": 22,
+   "last_asr": 33
+  }
+ },
+ {
+  "index": 2,
+  "sentence": "The model does not memorize one house; it learns a relationship that can be applied to another house.",
+  "match": {
+   "sentence_index": 2,
+   "tokens": 18,
+   "matched": 18,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 18,
+   "first_known": 34,
+   "last_known": 51,
+   "first_asr": 34,
+   "last_asr": 51
+  }
+ },
+ {
+  "index": 3,
+  "sentence": "A dataset is a collection of examples.",
+  "match": {
+   "sentence_index": 3,
+   "tokens": 7,
+   "matched": 7,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 7,
+   "first_known": 52,
+   "last_known": 58,
+   "first_asr": 52,
+   "last_asr": 58
+  }
+ },
+ {
+  "index": 4,
+  "sentence": "Each example is a sample, and each sample is described by features.",
+  "match": {
+   "sentence_index": 4,
+   "tokens": 12,
+   "matched": 12,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 12,
+   "first_known": 59,
+   "last_known": 70,
+   "first_asr": 59,
+   "last_asr": 70
+  }
+ },
+ {
+  "index": 5,
+  "sentence": "A feature is a measurable property, such as a house's size, age, or distance to the city center.",
+  "match": {
+   "sentence_index": 5,
+   "tokens": 18,
+   "matched": 18,
+   "matched_fraction": 1.0,
+   "mean_similarity": 0.9949,
+   "strong_matches": 18,
+   "first_known": 71,
+   "last_known": 88,
+   "first_asr": 71,
+   "last_asr": 89
+  }
+ },
+ {
+  "index": 6,
+  "sentence": "A label is the answer we want to predict, such as the price or whether an email is spam.",
+  "match": {
+   "sentence_index": 6,
+   "tokens": 19,
+   "matched": 19,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 19,
+   "first_known": 89,
+   "last_known": 107,
+   "first_asr": 90,
+   "last_asr": 108
+  }
+ },
+ {
+  "index": 7,
+  "sentence": "In supervised learning every training sample has a label, so the model can compare its prediction with the truth.",
+  "match": {
+   "sentence_index": 7,
+   "tokens": 19,
+   "matched": 19,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 19,
+   "first_known": 108,
+   "last_known": 126,
+   "first_asr": 109,
+   "last_asr": 127
+  }
+ },
+ {
+  "index": 8,
+  "sentence": "A complete workflow starts with problem definition.",
+  "match": {
+   "sentence_index": 8,
+   "tokens": 7,
+   "matched": 7,
+   "matched_fraction": 1.0,
+   "mean_similarity": 0.9916,
+   "strong_matches": 7,
+   "first_known": 127,
+   "last_known": 133,
+   "first_asr": 128,
+   "last_asr": 134
+  }
+ },
+ {
+  "index": 9,
+  "sentence": "Decide what the model will predict, who will use the prediction, and what errors are acceptable.",
+  "match": {
+   "sentence_index": 9,
+   "tokens": 16,
+   "matched": 16,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 16,
+   "first_known": 134,
+   "last_known": 149,
+   "first_asr": 135,
+   "last_asr": 151
+  }
+ },
+ {
+  "index": 10,
+  "sentence": "Collect data that match the real use case.",
+  "match": {
+   "sentence_index": 10,
+   "tokens": 8,
+   "matched": 8,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 8,
+   "first_known": 150,
+   "last_known": 157,
+   "first_asr": 152,
+   "last_asr": 159
+  }
+ },
+ {
+  "index": 11,
+  "sentence": "Inspect the data, correct obvious label errors, and record ambiguous cases.",
+  "match": {
+   "sentence_index": 11,
+   "tokens": 11,
+   "matched": 11,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 11,
+   "first_known": 158,
+   "last_known": 168,
+   "first_asr": 160,
+   "last_asr": 170
+  }
+ },
+ {
+  "index": 12,
+  "sentence": "Split into training, validation, and test sets before fitting preprocessing.",
+  "match": {
+   "sentence_index": 12,
+   "tokens": 10,
+   "matched": 9,
+   "matched_fraction": 0.9,
+   "mean_similarity": 0.9444,
+   "strong_matches": 9,
+   "first_known": 169,
+   "last_known": 178,
+   "first_asr": 171,
+   "last_asr": 180
+  }
+ },
+ {
+  "index": 13,
+  "sentence": "The validation set guides choices such as architecture, learning rate, and early stopping.",
+  "match": {
+   "sentence_index": 13,
+   "tokens": 13,
+   "matched": 13,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 13,
+   "first_known": 179,
+   "last_known": 191,
+   "first_asr": 181,
+   "last_asr": 193
+  }
+ },
+ {
+  "index": 14,
+  "sentence": "Data quality and bias deserve as much attention as model architecture.",
+  "match": {
+   "sentence_index": 14,
+   "tokens": 11,
+   "matched": 11,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 11,
+   "first_known": 192,
+   "last_known": 202,
+   "first_asr": 194,
+   "last_asr": 204
+  }
+ },
+ {
+  "index": 15,
+  "sentence": "Labels can be wrong or ambiguous.",
+  "match": {
+   "sentence_index": 15,
+   "tokens": 6,
+   "matched": 6,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 6,
+   "first_known": 203,
+   "last_known": 208,
+   "first_asr": 205,
+   "last_asr": 210
+  }
+ },
+ {
+  "index": 16,
+  "sentence": "Features can be missing or measured differently across sites.",
+  "match": {
+   "sentence_index": 16,
+   "tokens": 9,
+   "matched": 9,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 9,
+   "first_known": 209,
+   "last_known": 217,
+   "first_asr": 211,
+   "last_asr": 219
+  }
+ },
+ {
+  "index": 17,
+  "sentence": "A model trained on summer photographs may fail in winter.",
+  "match": {
+   "sentence_index": 17,
+   "tokens": 10,
+   "matched": 10,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 10,
+   "first_known": 218,
+   "last_known": 227,
+   "first_asr": 220,
+   "last_asr": 229
+  }
+ },
+ {
+  "index": 18,
+  "sentence": "Clear scope, good data, and honest evaluation matter more than a complicated model.",
+  "match": {
+   "sentence_index": 18,
+   "tokens": 13,
+   "matched": 13,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 13,
+   "first_known": 228,
+   "last_known": 240,
+   "first_asr": 230,
+   "last_asr": 242
+  }
+ },
+ {
+  "index": 19,
+  "sentence": "Regression predicts a continuous number, such as a house price, a temperature, or a delivery time.",
+  "match": {
+   "sentence_index": 19,
+   "tokens": 16,
+   "matched": 16,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 16,
+   "first_known": 241,
+   "last_known": 256,
+   "first_asr": 243,
+   "last_asr": 258
+  }
+ },
+ {
+  "index": 20,
+  "sentence": "Here is a concrete first pass at the house-price problem.",
+  "match": {
+   "sentence_index": 20,
+   "tokens": 10,
+   "matched": 10,
+   "matched_fraction": 1.0,
+   "mean_similarity": 0.9667,
+   "strong_matches": 10,
+   "first_known": 257,
+   "last_known": 266,
+   "first_asr": 259,
+   "last_asr": 269
+  }
+ },
+ {
+  "index": 21,
+  "sentence": "The table has one row per house.",
+  "match": {
+   "sentence_index": 21,
+   "tokens": 7,
+   "matched": 7,
+   "matched_fraction": 1.0,
+   "mean_similarity": 0.8912,
+   "strong_matches": 6,
+   "first_known": 267,
+   "last_known": 273,
+   "first_asr": 270,
+   "last_asr": 276
+  }
+ },
+ {
+  "index": 22,
+  "sentence": "The label is the sale price.",
+  "match": {
+   "sentence_index": 22,
+   "tokens": 6,
+   "matched": 6,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 6,
+   "first_known": 274,
+   "last_known": 279,
+   "first_asr": 277,
+   "last_asr": 282
+  }
+ },
+ {
+  "index": 23,
+  "sentence": "We split the rows into a training set and a test set before we compute any scaling statistic.",
+  "match": {
+   "sentence_index": 23,
+   "tokens": 18,
+   "matched": 18,
+   "matched_fraction": 1.0,
+   "mean_similarity": 0.9861,
+   "strong_matches": 18,
+   "first_known": 280,
+   "last_known": 297,
+   "first_asr": 283,
+   "last_asr": 300
+  }
+ },
+ {
+  "index": 24,
+  "sentence": "We fit a simple linear regression on the training rows, then predict the test rows.",
+  "match": {
+   "sentence_index": 24,
+   "tokens": 15,
+   "matched": 15,
+   "matched_fraction": 1.0,
+   "mean_similarity": 0.9667,
+   "strong_matches": 15,
+   "first_known": 298,
+   "last_known": 312,
+   "first_asr": 301,
+   "last_asr": 315
+  }
+ },
+ {
+  "index": 25,
+  "sentence": "The mean absolute error tells us the average size of the mistake in the same currency as the price.",
+  "match": {
+   "sentence_index": 25,
+   "tokens": 19,
+   "matched": 19,
+   "matched_fraction": 1.0,
+   "mean_similarity": 0.9942,
+   "strong_matches": 19,
+   "first_known": 313,
+   "last_known": 331,
+   "first_asr": 316,
+   "last_asr": 335
+  }
+ },
+ {
+  "index": 26,
+  "sentence": "Classification predicts a category, such as spam or not spam, cat or dog, or a disease risk level.",
+  "match": {
+   "sentence_index": 26,
+   "tokens": 18,
+   "matched": 18,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 18,
+   "first_known": 332,
+   "last_known": 349,
+   "first_asr": 336,
+   "last_asr": 353
+  }
+ },
+ {
+  "index": 27,
+  "sentence": "The same dataset can support different tasks depending on the label.",
+  "match": {
+   "sentence_index": 27,
+   "tokens": 11,
+   "matched": 11,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 11,
+   "first_known": 350,
+   "last_known": 360,
+   "first_asr": 354,
+   "last_asr": 364
+  }
+ },
+ {
+  "index": 28,
+  "sentence": "A price is a regression target; a price band such as low, medium, or high turns the same problem into classification.",
+  "match": {
+   "sentence_index": 28,
+   "tokens": 21,
+   "matched": 21,
+   "matched_fraction": 1.0,
+   "mean_similarity": 0.9817,
+   "strong_matches": 21,
+   "first_known": 361,
+   "last_known": 381,
+   "first_asr": 365,
+   "last_asr": 386
+  }
+ },
+ {
+  "index": 29,
+  "sentence": "A classification model might learn a boundary that separates spam from ordinary email.",
+  "match": {
+   "sentence_index": 29,
+   "tokens": 13,
+   "matched": 13,
+   "matched_fraction": 1.0,
+   "mean_similarity": 0.9955,
+   "strong_matches": 13,
+   "first_known": 382,
+   "last_known": 394,
+   "first_asr": 387,
+   "last_asr": 399
+  }
+ },
+ {
+  "index": 30,
+  "sentence": "Unsupervised learning works without labels.",
+  "match": {
+   "sentence_index": 30,
+   "tokens": 5,
+   "matched": 5,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 5,
+   "first_known": 395,
+   "last_known": 399,
+   "first_asr": 400,
+   "last_asr": 404
+  }
+ },
+ {
+  "index": 31,
+  "sentence": "Clustering groups samples that are similar to one another.",
+  "match": {
+   "sentence_index": 31,
+   "tokens": 9,
+   "matched": 9,
+   "matched_fraction": 1.0,
+   "mean_similarity": 0.9899,
+   "strong_matches": 9,
+   "first_known": 400,
+   "last_known": 408,
+   "first_asr": 405,
+   "last_asr": 413
+  }
+ },
+ {
+  "index": 32,
+  "sentence": "A company might group customers by purchase frequency and average spending, then design different services for each group.",
+  "match": {
+   "sentence_index": 32,
+   "tokens": 18,
+   "matched": 18,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 18,
+   "first_known": 409,
+   "last_known": 426,
+   "first_asr": 414,
+   "last_asr": 431
+  }
+ },
+ {
+  "index": 33,
+  "sentence": "The algorithm does not know the group names in advance.",
+  "match": {
+   "sentence_index": 33,
+   "tokens": 10,
+   "matched": 10,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 10,
+   "first_known": 427,
+   "last_known": 436,
+   "first_asr": 432,
+   "last_asr": 441
+  }
+ },
+ {
+  "index": 34,
+  "sentence": "The analyst interprets the clusters and decides whether they are meaningful.",
+  "match": {
+   "sentence_index": 34,
+   "tokens": 11,
+   "matched": 11,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 11,
+   "first_known": 437,
+   "last_known": 447,
+   "first_asr": 442,
+   "last_asr": 452
+  }
+ },
+ {
+  "index": 35,
+  "sentence": "A neural network is a flexible model built from layers of simple units.",
+  "match": {
+   "sentence_index": 35,
+   "tokens": 13,
+   "matched": 13,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 13,
+   "first_known": 448,
+   "last_known": 460,
+   "first_asr": 453,
+   "last_asr": 465
+  }
+ },
+ {
+  "index": 36,
+  "sentence": "The weights and biases are the parameters learned during training.",
+  "match": {
+   "sentence_index": 36,
+   "tokens": 10,
+   "matched": 9,
+   "matched_fraction": 0.9,
+   "mean_similarity": 0.925,
+   "strong_matches": 9,
+   "first_known": 461,
+   "last_known": 470,
+   "first_asr": 466,
+   "last_asr": 475
+  }
+ },
+ {
+  "index": 37,
+  "sentence": "A forward pass carries the input through the layers and produces an output.",
+  "match": {
+   "sentence_index": 37,
+   "tokens": 13,
+   "matched": 13,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 13,
+   "first_known": 471,
+   "last_known": 483,
+   "first_asr": 476,
+   "last_asr": 488
+  }
+ },
+ {
+  "index": 38,
+  "sentence": "Backpropagation then carries the error backward and computes how each weight contributed to it.",
+  "match": {
+   "sentence_index": 38,
+   "tokens": 14,
+   "matched": 14,
+   "matched_fraction": 1.0,
+   "mean_similarity": 0.9604,
+   "strong_matches": 13,
+   "first_known": 484,
+   "last_known": 497,
+   "first_asr": 490,
+   "last_asr": 503
+  }
+ },
+ {
+  "index": 39,
+  "sentence": "The optimiser updates the weights.",
+  "match": {
+   "sentence_index": 39,
+   "tokens": 5,
+   "matched": 5,
+   "matched_fraction": 1.0,
+   "mean_similarity": 0.9647,
+   "strong_matches": 5,
+   "first_known": 498,
+   "last_known": 502,
+   "first_asr": 504,
+   "last_asr": 509
+  }
+ },
+ {
+  "index": 40,
+  "sentence": "This cycle repeats many times.",
+  "match": {
+   "sentence_index": 40,
+   "tokens": 5,
+   "matched": 5,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 5,
+   "first_known": 503,
+   "last_known": 507,
+   "first_asr": 510,
+   "last_asr": 514
+  }
+ },
+ {
+  "index": 41,
+  "sentence": "Training is the process of adjusting a model's parameters so its predictions move closer to the labels.",
+  "match": {
+   "sentence_index": 41,
+   "tokens": 17,
+   "matched": 16,
+   "matched_fraction": 0.9412,
+   "mean_similarity": 0.9559,
+   "strong_matches": 16,
+   "first_known": 508,
+   "last_known": 524,
+   "first_asr": 515,
+   "last_asr": 531
+  }
+ },
+ {
+  "index": 42,
+  "sentence": "A small training loop makes the mechanics concrete.",
+  "match": {
+   "sentence_index": 42,
+   "tokens": 8,
+   "matched": 8,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 8,
+   "first_known": 525,
+   "last_known": 532,
+   "first_asr": 532,
+   "last_asr": 539
+  }
+ },
+ {
+  "index": 43,
+  "sentence": "A loss function measures the difference between a prediction and the target.",
+  "match": {
+   "sentence_index": 43,
+   "tokens": 12,
+   "matched": 12,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 12,
+   "first_known": 533,
+   "last_known": 544,
+   "first_asr": 540,
+   "last_asr": 551
+  }
+ },
+ {
+  "index": 44,
+  "sentence": "Start with random weights.",
+  "match": {
+   "sentence_index": 44,
+   "tokens": 4,
+   "matched": 4,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 4,
+   "first_known": 545,
+   "last_known": 548,
+   "first_asr": 552,
+   "last_asr": 555
+  }
+ },
+ {
+  "index": 45,
+  "sentence": "Take one mini-batch, compute the forward pass, and compare the output with the labels using the loss.",
+  "match": {
+   "sentence_index": 45,
+   "tokens": 17,
+   "matched": 17,
+   "matched_fraction": 1.0,
+   "mean_similarity": 0.9832,
+   "strong_matches": 17,
+   "first_known": 549,
+   "last_known": 565,
+   "first_asr": 556,
+   "last_asr": 573
+  }
+ },
+ {
+  "index": 46,
+  "sentence": "Backpropagation gives the gradient for every weight.",
+  "match": {
+   "sentence_index": 46,
+   "tokens": 7,
+   "matched": 7,
+   "matched_fraction": 1.0,
+   "mean_similarity": 0.9209,
+   "strong_matches": 6,
+   "first_known": 566,
+   "last_known": 572,
+   "first_asr": 575,
+   "last_asr": 581
+  }
+ },
+ {
+  "index": 47,
+  "sentence": "The optimiser updates each weight by a small step opposite the gradient.",
+  "match": {
+   "sentence_index": 47,
+   "tokens": 12,
+   "matched": 12,
+   "matched_fraction": 1.0,
+   "mean_similarity": 0.9853,
+   "strong_matches": 12,
+   "first_known": 573,
+   "last_known": 584,
+   "first_asr": 582,
+   "last_asr": 595
+  }
+ },
+ {
+  "index": 48,
+  "sentence": "Repeat for the next batch.",
+  "match": {
+   "sentence_index": 48,
+   "tokens": 5,
+   "matched": 5,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 5,
+   "first_known": 585,
+   "last_known": 589,
+   "first_asr": 596,
+   "last_asr": 600
+  }
+ },
+ {
+  "index": 49,
+  "sentence": "The loss turns many individual errors into one number that the optimiser can reduce.",
+  "match": {
+   "sentence_index": 49,
+   "tokens": 14,
+   "matched": 14,
+   "matched_fraction": 1.0,
+   "mean_similarity": 0.9517,
+   "strong_matches": 13,
+   "first_known": 590,
+   "last_known": 603,
+   "first_asr": 601,
+   "last_asr": 615
+  }
+ },
+ {
+  "index": 50,
+  "sentence": "Gradient descent computes the slope of the loss with respect to each parameter and moves the parameters in the downhill direction.",
+  "match": {
+   "sentence_index": 50,
+   "tokens": 21,
+   "matched": 21,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 21,
+   "first_known": 604,
+   "last_known": 624,
+   "first_asr": 616,
+   "last_asr": 636
+  }
+ },
+ {
+  "index": 51,
+  "sentence": "The learning rate controls the step size.",
+  "match": {
+   "sentence_index": 51,
+   "tokens": 7,
+   "matched": 7,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 7,
+   "first_known": 625,
+   "last_known": 631,
+   "first_asr": 637,
+   "last_asr": 643
+  }
+ },
+ {
+  "index": 52,
+  "sentence": "If it is too large, training can jump past a good region, oscillate, or diverge.",
+  "match": {
+   "sentence_index": 52,
+   "tokens": 15,
+   "matched": 15,
+   "matched_fraction": 1.0,
+   "mean_similarity": 0.9689,
+   "strong_matches": 14,
+   "first_known": 632,
+   "last_known": 646,
+   "first_asr": 644,
+   "last_asr": 658
+  }
+ },
+ {
+  "index": 53,
+  "sentence": "If it is too small, training is stable but slow and may appear stuck.",
+  "match": {
+   "sentence_index": 53,
+   "tokens": 14,
+   "matched": 14,
+   "matched_fraction": 1.0,
+   "mean_similarity": 0.9857,
+   "strong_matches": 14,
+   "first_known": 647,
+   "last_known": 660,
+   "first_asr": 659,
+   "last_asr": 672
+  }
+ },
+ {
+  "index": 54,
+  "sentence": "Overfitting means learning details that are specific to the training examples but not to the underlying concept.",
+  "match": {
+   "sentence_index": 54,
+   "tokens": 17,
+   "matched": 17,
+   "matched_fraction": 1.0,
+   "mean_similarity": 0.9869,
+   "strong_matches": 17,
+   "first_known": 661,
+   "last_known": 677,
+   "first_asr": 674,
+   "last_asr": 690
+  }
+ },
+ {
+  "index": 55,
+  "sentence": "Underfitting means the model is too simple or training is insufficient, so it misses the pattern in both training and validation data.",
+  "match": {
+   "sentence_index": 55,
+   "tokens": 22,
+   "matched": 22,
+   "matched_fraction": 1.0,
+   "mean_similarity": 0.988,
+   "strong_matches": 22,
+   "first_known": 678,
+   "last_known": 699,
+   "first_asr": 692,
+   "last_asr": 713
+  }
+ },
+ {
+  "index": 56,
+  "sentence": "A model with many parameters can memorize a small dataset, while a model with too few parameters can fail to represent the relationship.",
+  "match": {
+   "sentence_index": 56,
+   "tokens": 23,
+   "matched": 23,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 23,
+   "first_known": 700,
+   "last_known": 722,
+   "first_asr": 714,
+   "last_asr": 736
+  }
+ },
+ {
+  "index": 57,
+  "sentence": "The right capacity depends on the amount and quality of data.",
+  "match": {
+   "sentence_index": 57,
+   "tokens": 11,
+   "matched": 11,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 11,
+   "first_known": 723,
+   "last_known": 733,
+   "first_asr": 737,
+   "last_asr": 747
+  }
+ },
+ {
+  "index": 58,
+  "sentence": "Generalization is the ability to perform well on data the model has not seen.",
+  "match": {
+   "sentence_index": 58,
+   "tokens": 14,
+   "matched": 14,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 14,
+   "first_known": 734,
+   "last_known": 747,
+   "first_asr": 748,
+   "last_asr": 761
+  }
+ },
+ {
+  "index": 59,
+  "sentence": "It is the central goal, not a secondary metric.",
+  "match": {
+   "sentence_index": 59,
+   "tokens": 9,
+   "matched": 9,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 9,
+   "first_known": 748,
+   "last_known": 756,
+   "first_asr": 762,
+   "last_asr": 770
+  }
+ },
+ {
+  "index": 60,
+  "sentence": "Evaluation must therefore use data that were not used to fit the parameters.",
+  "match": {
+   "sentence_index": 60,
+   "tokens": 13,
+   "matched": 13,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 13,
+   "first_known": 757,
+   "last_known": 769,
+   "first_asr": 771,
+   "last_asr": 783
+  }
+ },
+ {
+  "index": 61,
+  "sentence": "The test set is used once, at the end, to estimate final performance.",
+  "match": {
+   "sentence_index": 61,
+   "tokens": 13,
+   "matched": 13,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 13,
+   "first_known": 770,
+   "last_known": 782,
+   "first_asr": 784,
+   "last_asr": 796
+  }
+ },
+ {
+  "index": 62,
+  "sentence": "Reusing the test set for tuning turns it into another validation set and makes the final estimate optimistic.",
+  "match": {
+   "sentence_index": 62,
+   "tokens": 18,
+   "matched": 18,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 18,
+   "first_known": 783,
+   "last_known": 800,
+   "first_asr": 797,
+   "last_asr": 814
+  }
+ },
+ {
+  "index": 63,
+  "sentence": "Data leakage occurs when information from the test set or the future enters training.",
+  "match": {
+   "sentence_index": 63,
+   "tokens": 14,
+   "matched": 14,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 14,
+   "first_known": 801,
+   "last_known": 814,
+   "first_asr": 815,
+   "last_asr": 828
+  }
+ },
+ {
+  "index": 64,
+  "sentence": "Scaling features before splitting, using a patient's later records to predict an earlier outcome, or including an identifier correlated with the label can create leakage.",
+  "match": {
+   "sentence_index": 64,
+   "tokens": 25,
+   "matched": 24,
+   "matched_fraction": 0.96,
+   "mean_similarity": 0.97,
+   "strong_matches": 24,
+   "first_known": 815,
+   "last_known": 839,
+   "first_asr": 829,
+   "last_asr": 853
+  }
+ },
+ {
+  "index": 65,
+  "sentence": "A clean pipeline splits first, fits preprocessing on training data only, and applies the frozen transformation to validation and test data.",
+  "match": {
+   "sentence_index": 65,
+   "tokens": 21,
+   "matched": 21,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 21,
+   "first_known": 840,
+   "last_known": 860,
+   "first_asr": 854,
+   "last_asr": 874
+  }
+ },
+ {
+  "index": 66,
+  "sentence": "Leakage can produce near-perfect scores that collapse in production.",
+  "match": {
+   "sentence_index": 66,
+   "tokens": 9,
+   "matched": 9,
+   "matched_fraction": 1.0,
+   "mean_similarity": 0.9753,
+   "strong_matches": 9,
+   "first_known": 861,
+   "last_known": 869,
+   "first_asr": 875,
+   "last_asr": 884
+  }
+ },
+ {
+  "index": 67,
+  "sentence": "A confusion matrix separates true positives, true negatives, false positives, and false negatives.",
+  "match": {
+   "sentence_index": 67,
+   "tokens": 13,
+   "matched": 13,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 13,
+   "first_known": 870,
+   "last_known": 882,
+   "first_asr": 885,
+   "last_asr": 897
+  }
+ },
+ {
+  "index": 68,
+  "sentence": "Consider a spam filter with one hundred emails.",
+  "match": {
+   "sentence_index": 68,
+   "tokens": 7,
+   "matched": 7,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 7,
+   "first_known": 883,
+   "last_known": 889,
+   "first_asr": 898,
+   "last_asr": 904
+  }
+ },
+ {
+  "index": 69,
+  "sentence": "The model predicts spam for twenty emails.",
+  "match": {
+   "sentence_index": 69,
+   "tokens": 7,
+   "matched": 7,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 7,
+   "first_known": 890,
+   "last_known": 896,
+   "first_asr": 905,
+   "last_asr": 911
+  }
+ },
+ {
+  "index": 70,
+  "sentence": "Fifteen of those are truly spam, and five are ordinary messages.",
+  "match": {
+   "sentence_index": 70,
+   "tokens": 11,
+   "matched": 11,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 11,
+   "first_known": 897,
+   "last_known": 907,
+   "first_asr": 912,
+   "last_asr": 922
+  }
+ },
+ {
+  "index": 71,
+  "sentence": "It also misses ten spam emails that it labels ordinary.",
+  "match": {
+   "sentence_index": 71,
+   "tokens": 10,
+   "matched": 10,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 10,
+   "first_known": 908,
+   "last_known": 917,
+   "first_asr": 923,
+   "last_asr": 932
+  }
+ },
+ {
+  "index": 72,
+  "sentence": "Precision measures how many predicted positives are correct.",
+  "match": {
+   "sentence_index": 72,
+   "tokens": 8,
+   "matched": 8,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 8,
+   "first_known": 918,
+   "last_known": 925,
+   "first_asr": 933,
+   "last_asr": 940
+  }
+ },
+ {
+  "index": 73,
+  "sentence": "Recall measures how many real positives were found.",
+  "match": {
+   "sentence_index": 73,
+   "tokens": 8,
+   "matched": 8,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 8,
+   "first_known": 926,
+   "last_known": 933,
+   "first_asr": 941,
+   "last_asr": 948
+  }
+ },
+ {
+  "index": 74,
+  "sentence": "Precision is fifteen divided by twenty, which is 0.75.",
+  "match": {
+   "sentence_index": 74,
+   "tokens": 9,
+   "matched": 9,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 9,
+   "first_known": 934,
+   "last_known": 942,
+   "first_asr": 949,
+   "last_asr": 957
+  }
+ },
+ {
+  "index": 75,
+  "sentence": "Recall is fifteen divided by twenty-five real spam emails, which is 0.60.",
+  "match": {
+   "sentence_index": 75,
+   "tokens": 12,
+   "matched": 11,
+   "matched_fraction": 0.9167,
+   "mean_similarity": 0.9167,
+   "strong_matches": 11,
+   "first_known": 943,
+   "last_known": 954,
+   "first_asr": 958,
+   "last_asr": 969
+  }
+ },
+ {
+  "index": 76,
+  "sentence": "Accuracy may still look high because most emails are ordinary, but the missed spam and the blocked messages are the errors users actually feel.",
+  "match": {
+   "sentence_index": 76,
+   "tokens": 24,
+   "matched": 23,
+   "matched_fraction": 0.9583,
+   "mean_similarity": 0.9521,
+   "strong_matches": 22,
+   "first_known": 955,
+   "last_known": 978,
+   "first_asr": 970,
+   "last_asr": 993
+  }
+ },
+ {
+  "index": 77,
+  "sentence": "Calibration asks whether predicted probabilities match observed frequencies: a model that says 0.9 should be correct about 90 percent of the time among examples where it says 0.9.",
+  "match": {
+   "sentence_index": 77,
+   "tokens": 27,
+   "matched": 27,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 27,
+   "first_known": 979,
+   "last_known": 1005,
+   "first_asr": 994,
+   "last_asr": 1021
+  }
+ },
+ {
+  "index": 78,
+  "sentence": "A model can rank examples well and still be poorly calibrated.",
+  "match": {
+   "sentence_index": 78,
+   "tokens": 11,
+   "matched": 11,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 11,
+   "first_known": 1006,
+   "last_known": 1016,
+   "first_asr": 1022,
+   "last_asr": 1032
+  }
+ },
+ {
+  "index": 79,
+  "sentence": "When the probability itself drives a decision, calibration matters.",
+  "match": {
+   "sentence_index": 79,
+   "tokens": 9,
+   "matched": 9,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 9,
+   "first_known": 1017,
+   "last_known": 1025,
+   "first_asr": 1033,
+   "last_asr": 1041
+  }
+ },
+ {
+  "index": 80,
+  "sentence": "Deployment is where the lesson becomes operational.",
+  "match": {
+   "sentence_index": 80,
+   "tokens": 7,
+   "matched": 7,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 7,
+   "first_known": 1026,
+   "last_known": 1032,
+   "first_asr": 1042,
+   "last_asr": 1048
+  }
+ },
+ {
+  "index": 81,
+  "sentence": "Deployment adds latency, traffic, privacy, and monitoring concerns.",
+  "match": {
+   "sentence_index": 81,
+   "tokens": 8,
+   "matched": 8,
+   "matched_fraction": 1.0,
+   "mean_similarity": 0.9821,
+   "strong_matches": 8,
+   "first_known": 1033,
+   "last_known": 1040,
+   "first_asr": 1049,
+   "last_asr": 1056
+  }
+ },
+ {
+  "index": 82,
+  "sentence": "Log predictions and confidence scores, protect user data, and watch the input distribution.",
+  "match": {
+   "sentence_index": 82,
+   "tokens": 13,
+   "matched": 13,
+   "matched_fraction": 1.0,
+   "mean_similarity": 0.9879,
+   "strong_matches": 13,
+   "first_known": 1041,
+   "last_known": 1053,
+   "first_asr": 1057,
+   "last_asr": 1069
+  }
+ },
+ {
+  "index": 83,
+  "sentence": "In production, the transaction mix changes during a holiday, a new payment method appears, and the model's inputs drift.",
+  "match": {
+   "sentence_index": 83,
+   "tokens": 19,
+   "matched": 19,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 19,
+   "first_known": 1054,
+   "last_known": 1072,
+   "first_asr": 1070,
+   "last_asr": 1088
+  }
+ },
+ {
+  "index": 84,
+  "sentence": "A model that was accurate at launch can decay without any code change.",
+  "match": {
+   "sentence_index": 84,
+   "tokens": 13,
+   "matched": 13,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 13,
+   "first_known": 1073,
+   "last_known": 1085,
+   "first_asr": 1089,
+   "last_asr": 1101
+  }
+ },
+ {
+  "index": 85,
+  "sentence": "A retraining trigger should be defined in advance, and the new model should pass the same validation and shadow testing as the original.",
+  "match": {
+   "sentence_index": 85,
+   "tokens": 23,
+   "matched": 23,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 23,
+   "first_known": 1086,
+   "last_known": 1108,
+   "first_asr": 1102,
+   "last_asr": 1124
+  }
+ },
+ {
+  "index": 86,
+  "sentence": "Rollback must be possible.",
+  "match": {
+   "sentence_index": 86,
+   "tokens": 4,
+   "matched": 4,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 4,
+   "first_known": 1109,
+   "last_known": 1112,
+   "first_asr": 1125,
+   "last_asr": 1128
+  }
+ },
+ {
+  "index": 87,
+  "sentence": "A larger model is not automatically better, and a high test score is not automatically trustworthy.",
+  "match": {
+   "sentence_index": 87,
+   "tokens": 16,
+   "matched": 16,
+   "matched_fraction": 1.0,
+   "mean_similarity": 1.0,
+   "strong_matches": 16,
+   "first_known": 1113,
+   "last_known": 1128,
+   "first_asr": 1129,
+   "last_asr": 1144
+  }
+ },
+ {
+  "index": 88,
+  "sentence": "The goal is not a model that never changes; it is a system that detects change and responds safely.",
+  "match": {
+   "sentence_index": 88,
+   "tokens": 19,
+   "matched": 19,
+   "matched_fraction": 1.0,
+   "mean_similarity": 0.9934,
+   "strong_matches": 19,
+   "first_known": 1129,
+   "last_known": 1147,
+   "first_asr": 1145,
+   "last_asr": 1163
+  }
+ }
+]

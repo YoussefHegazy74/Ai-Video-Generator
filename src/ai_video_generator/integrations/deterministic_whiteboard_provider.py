@@ -16,7 +16,7 @@ import threading
 import time
 import uuid
 from pathlib import Path
-from typing import Iterator
+from typing import Iterable, Iterator
 
 from PIL import Image, ImageDraw, ImageOps
 
@@ -38,25 +38,94 @@ from ai_video_generator.integrations.audiovisual_generation_provider import (
 from ai_video_generator.integrations.narration_synthesizer import (
     NarrationSynthesizer,
 )
+from ai_video_generator.integrations.speech_text import (
+    SPEECH_TEXT_VERSION,
+    normalize_for_speech,
+)
+from ai_video_generator.integrations.egyptian_lexicon import (
+    EGYPTIAN_LEXICON_VERSION,
+    LexiconMode,
+    apply_egyptian_lexicon,
+)
+from ai_video_generator.integrations.terminology import (
+    ARABIC_TERMINOLOGY_VERSION,
+    plan_segment_speech,
+)
+from ai_video_generator.models.scene import NARRATION_MODEL_VERSION
 from ai_video_generator.video.media_probe import FFmpegTools
 from ai_video_generator.video.generation_contract import SceneSpec, SourceFigureSpec
 from ai_video_generator.video.text_rendering import (
+    contains_arabic,
+    needs_dual_script,
     contrasting_text_color,
     draw_grid,
     draw_wrapped,
     load_font,
+    load_premium_font,
     parse_color,
+    shape_arabic,
     wrap_text,
 )
+from ai_video_generator.video.text_layout import TextLayout, fit_text_block
 from ai_video_generator.utils.paths import resolve_within
-from ai_video_generator.whiteboard.layout_contract import SAFE_BOTTOM
+from ai_video_generator.whiteboard.layout_contract import (
+    RENDER_SAFE_BOTTOM,
+    SAFE_BOTTOM,
+)
 
-_RENDERER_VERSION = "deterministic-whiteboard-4"
+_RENDERER_VERSION = "deterministic-whiteboard-8-premium"
 # Finish progressive content before the final frames so formulas and diagrams
 # remain readable for a short hold instead of completing at the last instant.
 _CONTENT_COMPLETE_FRACTION = 0.88
 _MAX_SUPERSAMPLE_WIDTH = 960
-_BOTTOM_SAFE_FRACTION = 1.0 - SAFE_BOTTOM
+_STORY_BOUNDARY_FADE_SECONDS = 0.20
+_STORY_FINAL_FADE_SECONDS = 0.45
+
+
+def frame_progress(frame_index: int, fps: int, total_seconds: float) -> float:
+    """Map a video frame to the authored audio timeline.
+
+    The renderer deliberately appends a short video tail after the narration.
+    Normalizing frame progress over that padded duration shifted every visual
+    event later than its audio timestamp.  This helper keeps visual time equal
+    to media time and clamps the tail to the final authored frame.
+    """
+    if total_seconds <= 0 or fps <= 0:
+        return 0.0
+    elapsed = max(0.0, float(frame_index)) / float(fps)
+    return min(1.0, elapsed / float(total_seconds))
+
+
+def story_fade_amount(
+    current_seconds: float,
+    total_seconds: float,
+    boundaries: Iterable[float],
+    *,
+    boundary_fade_seconds: float = _STORY_BOUNDARY_FADE_SECONDS,
+    final_fade_seconds: float = _STORY_FINAL_FADE_SECONDS,
+) -> float:
+    """Return the whiteboard blend for a pre-rolled concept transition.
+
+    The boundary fade runs only *before* the next concept starts, while the
+    previous sentence is already in its comprehension hold.  At the boundary
+    the new panel is fully visible, so the new sentence's first word is never
+    shown through a 92%-white frame.  The final fade is unchanged.
+    """
+    if total_seconds <= 0:
+        return 0.0
+    amount = 0.0
+    for boundary in boundaries:
+        remaining = float(boundary) - current_seconds
+        if 0.0 < remaining < boundary_fade_seconds:
+            amount = max(amount, 1.0 - remaining / boundary_fade_seconds)
+    remaining_total = total_seconds - current_seconds
+    if remaining_total < final_fade_seconds:
+        amount = max(amount, 1.0 - max(0.0, remaining_total) / final_fade_seconds)
+    return min(0.92, amount)
+# Playback UI (progress bar and cursor) is no longer painted into scene frames.
+# Only a small bottom clip guard remains so descenders and underlines stay inside
+# the canvas while educational content can use the reclaimed band.
+_BOTTOM_SAFE_FRACTION = 1.0 - RENDER_SAFE_BOTTOM
 
 
 class DeterministicWhiteboardProvider:
@@ -67,7 +136,9 @@ class DeterministicWhiteboardProvider:
         supports_duration_control=True,
         supported_durations_seconds=None,
         min_duration_seconds=1.0,
-        max_duration_seconds=120.0,
+        # Long-form lessons may use multi-minute scenes; the renderer streams
+        # frames, so the previous 120 s ceiling was an unnecessary restriction.
+        max_duration_seconds=660.0,
         supports_separate_audio=False,
         supports_idempotency_key=True,
         supports_cancellation=False,
@@ -79,7 +150,7 @@ class DeterministicWhiteboardProvider:
             "Not an AI generator. Renders authoritative text deterministically.",
             "Narration is synthesized locally; audio duration determines measured "
             "clip duration.",
-            "Supports progressive whiteboard reveals and a visible cursor.",
+            "Supports progressive whiteboard reveals without playback footer UI.",
         ],
     )
 
@@ -93,6 +164,7 @@ class DeterministicWhiteboardProvider:
         fps: int = 24,
         preset: str = "veryfast",
         crf: int = 20,
+        premium_visuals: bool = False,
     ) -> None:
         if width < 160 or height < 90:
             raise ValueError("Whiteboard dimensions are too small")
@@ -111,6 +183,11 @@ class DeterministicWhiteboardProvider:
         self.fps = fps
         self.preset = preset
         self.crf = crf
+        self.premium_visuals = bool(premium_visuals)
+        self.story_action_culling = True
+        self.capture_text_audit = False
+        self._text_audit: list[dict[str, object]] = []
+        self._label_audit: list[dict[str, object]] = []
 
     @property
     def cache_identity(self) -> dict:
@@ -124,17 +201,23 @@ class DeterministicWhiteboardProvider:
             "fps": self.fps,
             "preset": self.preset,
             "crf": self.crf,
+            "premium_visuals": self.premium_visuals,
             "narrator": self.narrator.name,
             "narrator_selected": selected,
             "narrator_rate": getattr(self.narrator, "rate", None),
+            "narrator_identity": getattr(self.narrator, "cache_identity", None),
+            "speech_text_version": SPEECH_TEXT_VERSION,
+            "narration_model_version": NARRATION_MODEL_VERSION,
+            "arabic_terminology_version": ARABIC_TERMINOLOGY_VERSION,
         }
 
     def check_ready(self) -> None:
         self.media_tools.ensure_available()
         if not self.narrator.available():
             raise ProviderCapabilityError(
-                "No local narration synthesizer is available. The deterministic "
-                "whiteboard provider cannot generate narration audio.",
+                "No narration synthesizer is available for the selected "
+                "language. The deterministic whiteboard provider cannot "
+                "generate narration audio.",
                 provider=self.capabilities.provider_id,
             )
         if self.narrator.name == "auto_local" and getattr(
@@ -193,9 +276,49 @@ class DeterministicWhiteboardProvider:
         manifest_path = output_dir / f"{scene.scene_id}.manifest.json"
 
         remaining = max(1.0, deadline - time.monotonic())
+        language = getattr(scene, "language", "en")
+        if getattr(scene, "speech_narration", None):
+            provider_text = scene.speech_narration
+        else:
+            # Legacy scene manifests predate structured narration. Resolve the
+            # speech-only terminology form deterministically instead of sending
+            # English technical terms to an Arabic voice.
+            provider_text = plan_segment_speech(
+                scene.narration,
+                language=language,
+                preserve_english_terms=bool(
+                    getattr(self.narrator, "preserve_english_terms", False)
+                ),
+            ).speech_text
+        narrator_strategy = getattr(self.narrator, "strategy", "single")
+        lexicon_replacements = []
+        lexicon_version = None
+        if language == "ar-EG" and narrator_strategy in {
+            "lexicon",
+            "lexicon_extended",
+        }:
+            lexicon_mode = (
+                LexiconMode.EXTENDED
+                if narrator_strategy == "lexicon_extended"
+                else LexiconMode.SAFE
+            )
+            applied = apply_egyptian_lexicon(
+                provider_text, mode=lexicon_mode
+            )
+            provider_text = applied.text
+            lexicon_version = applied.version
+            lexicon_replacements = [
+                {
+                    "canonical": item.canonical,
+                    "spoken": item.spoken,
+                    "status": item.status.value,
+                    "confidence": item.confidence,
+                }
+                for item in applied.replacements
+            ]
         try:
             self.narrator.synthesize(
-                scene.narration,
+                normalize_for_speech(provider_text, language=language),
                 narration_path,
                 timeout_seconds=remaining,
             )
@@ -267,10 +390,25 @@ class DeterministicWhiteboardProvider:
             "fps": self.fps,
             "frame_count": frame_count,
             "narration_sha256": scene.narration_sha256,
+            "speech_narration_sha256": scene.speech_narration_sha256,
+            "narration_model_version": NARRATION_MODEL_VERSION,
+            "arabic_terminology_version": ARABIC_TERMINOLOGY_VERSION,
+            "egyptian_lexicon_version": lexicon_version,
+            "egyptian_lexicon_replacements": lexicon_replacements,
+            "provider_speech_text_sha256": hashlib.sha256(
+                provider_text.encode("utf-8")
+            ).hexdigest(),
+            "narration_segments": [
+                segment.model_dump(mode="json")
+                for segment in scene.narration_segments
+            ],
+            "delivery_intent_support": "metadata_only",
             "narrator": self.narrator.name,
             "audio_duration_seconds": audio_duration,
             "video_duration_seconds": video_duration,
             "target_duration_seconds": scene.target_duration_seconds,
+            "predicted_duration_seconds": scene.target_duration_seconds,
+            "measured_duration_seconds": audio_duration,
             "progressive_reveal": True,
             "presenter_visible": False,
         }
@@ -320,6 +458,14 @@ class DeterministicWhiteboardProvider:
                 "background_color": scene.visual.background_color,
                 "accent_color": scene.visual.accent_color,
                 "audio_duration_seconds": audio_duration,
+                "speech_narration_sha256": scene.speech_narration_sha256,
+                "narration_model_version": NARRATION_MODEL_VERSION,
+                "arabic_terminology_version": ARABIC_TERMINOLOGY_VERSION,
+                "egyptian_lexicon_version": lexicon_version,
+                "provider_speech_text_sha256": hashlib.sha256(
+                    provider_text.encode("utf-8")
+                ).hexdigest(),
+                "delivery_intent_support": "metadata_only",
                 "frame_count": frame_count,
                 "progressive_reveal": True,
                 "presenter_visible": False,
@@ -328,6 +474,58 @@ class DeterministicWhiteboardProvider:
         )
 
     # -------------------------------------------------------------- rendering
+
+    def audit_scene_text(self, scene: SceneSpec) -> list[dict[str, object]]:
+        """Render sampled beats and return deterministic text-layout records.
+
+        The records come from the same drawing path as the video. Premium mode
+        raises instead of truncating, so an audit cannot report a clipped block
+        as a success.
+        """
+        previous = self.capture_text_audit
+        records: list[dict[str, object]] = []
+        self.capture_text_audit = True
+        try:
+            if scene.visual.story_events:
+                points = sorted(
+                    {
+                        round(
+                            min(
+                                0.999,
+                                max(
+                                    0.001,
+                                    event.end_fraction - 0.002,
+                                ),
+                            ),
+                            6,
+                        )
+                        for event in scene.visual.story_events
+                    }
+                )
+            else:
+                points = [1.0]
+            seen: set[tuple[str, str]] = set()
+            for progress in points:
+                self._text_audit = []
+                self._label_audit = []
+                self._render_frame(scene, progress)
+                for record in [*self._text_audit, *self._label_audit]:
+                    key = (
+                        str(record.get("action_id") or ""),
+                        str(record.get("text") or record.get("label") or ""),
+                    )
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    item = dict(record)
+                    item["sample_progress"] = progress
+                    item["scene_id"] = scene.scene_id
+                    records.append(item)
+        finally:
+            self.capture_text_audit = previous
+            self._text_audit = []
+            self._label_audit = []
+        return records
 
     @staticmethod
     def _rendered_texts(scene: SceneSpec) -> list[str]:
@@ -440,11 +638,18 @@ class DeterministicWhiteboardProvider:
             raise ProviderOutputError("Source figure pane has no usable area")
         source_image = self._source_figure_image(figure)
         pad = max(8, int(12 * scale))
-        caption_font = load_font(max(11, int(22 * scale)), "regular")
+        caption_text = (figure.caption or "").strip()
+        caption_arabic = contains_arabic(caption_text)
+        caption_mixed = caption_arabic and needs_dual_script(caption_text)
+        caption_font = load_font(
+            max(11, int(22 * scale)),
+            "regular",
+            arabic=caption_arabic,
+            mixed=caption_mixed,
+        )
         caption_lines: list[str] = []
         caption_line_height = max(14, int(28 * scale))
         caption_height = 0
-        caption_text = (figure.caption or "").strip()
         if caption_text:
             max_caption_width = max(40, right - left - 2 * pad)
             caption_font, caption_lines, caption_line_height = self._fit_text(
@@ -455,6 +660,8 @@ class DeterministicWhiteboardProvider:
                 max_width=max_caption_width,
                 max_height=max(24, int(78 * scale)),
                 scale=scale,
+                arabic=caption_arabic,
+                mixed=caption_mixed,
             )
             caption_height = (
                 len(caption_lines) * caption_line_height + max(10, int(16 * scale))
@@ -530,12 +737,19 @@ class DeterministicWhiteboardProvider:
             )
             text_y = caption_top
             for line in caption_lines:
-                text_width = draw.textlength(line, font=caption_font)
+                visible = shape_arabic(line) if caption_arabic else line
+                text_width = draw.textlength(
+                    visible,
+                    font=caption_font,
+                    direction="rtl" if caption_arabic else None,
+                )
                 draw.text(
                     (caption_left + max(0, (caption_right - caption_left - text_width) / 2), text_y),
-                    line,
+                    visible,
                     font=caption_font,
                     fill=text_color,
+                    direction="rtl" if caption_arabic else None,
+                    language="ar" if caption_arabic else None,
                 )
                 text_y += caption_line_height
 
@@ -637,13 +851,24 @@ class DeterministicWhiteboardProvider:
     def _frames(
         self, scene: SceneSpec, frame_count: int, duration: float
     ) -> Iterator[bytes]:
+        # The scene actions are authored against the lesson timeline.  Use the
+        # real media clock (frame time / timeline duration) instead of
+        # normalizing over the video's padded duration, which made every visual
+        # event run late by up to the 0.25 s renderer tail.
+        total = float(scene.target_duration_seconds or duration or 0.0)
         for frame_index in range(frame_count):
-            progress = frame_index / max(1, frame_count - 1)
+            progress = frame_progress(frame_index, self.fps, total)
             image = self._render_frame(scene, progress)
             yield image.tobytes()
 
     def _render_frame(self, scene: SceneSpec, progress: float) -> Image.Image:
-        content_progress = min(1.0, progress / _CONTENT_COMPLETE_FRACTION)
+        # Storyboard scenes use the full scene timeline so every narration beat
+        # gets its own reveal window. Legacy scenes finish their content early.
+        content_progress = (
+            progress
+            if scene.visual.story_events
+            else min(1.0, progress / _CONTENT_COMPLETE_FRACTION)
+        )
         # Supersample small outputs for geometry/text anti-aliasing. Large
         # outputs render natively to keep frame time and memory reasonable.
         supersample = 2 if self.width <= _MAX_SUPERSAMPLE_WIDTH else 1
@@ -653,9 +878,14 @@ class DeterministicWhiteboardProvider:
         background = parse_color(scene.visual.background_color)
         accent = parse_color(scene.visual.accent_color, "#2563EB")
         text_color = contrasting_text_color(scene.visual.background_color)
-        grid_color = tuple(
-            int(channel * 0.92 + 255 * 0.08) for channel in background
-        )
+        if self.premium_visuals:
+            grid_color = tuple(
+                int(channel * 0.975 + 247 * 0.025) for channel in background
+            )
+        else:
+            grid_color = tuple(
+                int(channel * 0.92 + 255 * 0.08) for channel in background
+            )
         image = Image.new(
             "RGBA", (render_width, render_height), background + (255,)
         )
@@ -667,14 +897,38 @@ class DeterministicWhiteboardProvider:
             spacing=max(24, int(48 * scale)),
         )
 
-        title_size = max(20, int(44 * scale))
-        body_size = max(14, int(30 * scale))
-        code_size = max(13, int(25 * scale))
-        label_size = max(11, int(20 * scale))
-        title_font = load_font(title_size, "bold")
-        body_font = load_font(body_size, "regular")
-        code_font = load_font(code_size, "mono")
-        label_font = load_font(label_size, "regular")
+        if self.premium_visuals:
+            title_size = max(22, int(48 * scale))
+            body_size = max(16, int(34 * scale))
+            code_size = max(14, int(27 * scale))
+            label_size = max(13, int(24 * scale))
+        else:
+            title_size = max(20, int(44 * scale))
+            body_size = max(14, int(30 * scale))
+            code_size = max(13, int(25 * scale))
+            label_size = max(11, int(20 * scale))
+        scene_arabic = contains_arabic(
+            " ".join(
+                [
+                    scene.title,
+                    scene.narration,
+                    *[action.text or "" for action in scene.visual.drawing_actions],
+                    *[element.text for element in scene.visual.text_elements],
+                ]
+            )
+        )
+        title_arabic = contains_arabic(scene.title)
+        title_mixed = title_arabic and needs_dual_script(scene.title)
+        font_loader = load_premium_font if self.premium_visuals else load_font
+        title_font = font_loader(
+            title_size,
+            "bold",
+            arabic=title_arabic,
+            mixed=title_mixed,
+        )
+        body_font = font_loader(body_size, "regular", arabic=scene_arabic)
+        code_font = font_loader(code_size, "mono")
+        label_font = font_loader(label_size, "regular", arabic=scene_arabic)
 
         margin = int(72 * scale)
         title_y = int(28 * scale)
@@ -720,45 +974,65 @@ class DeterministicWhiteboardProvider:
                     title_band_bottom - title_y - int(4 * scale),
                 ),
                 scale=scale,
+                arabic=title_arabic,
+                mixed=title_mixed,
             )
             title_height = title_line_height * len(title_lines)
-            draw.rectangle(
+            bar_width = max(5, int((10 if self.premium_visuals else 8) * scale))
+            draw.rounded_rectangle(
                 [
                     (margin, title_y + int(4 * scale)),
                     (
-                        margin + int(8 * scale),
+                        margin + bar_width,
                         title_y + max(int(24 * scale), title_height),
                     ),
                 ],
+                radius=max(2, int(3 * scale)),
                 fill=accent,
             )
             text_y = title_y
+            title_right = render_width - margin
             for line in title_lines:
+                draw_x = margin + int(26 * scale)
+                if title_arabic:
+                    width = int(
+                        draw.textlength(
+                            line, font=title_font, direction="rtl"
+                        )
+                    )
+                    draw_x = max(margin, title_right - width)
                 draw.text(
-                    (margin + int(26 * scale), text_y),
-                    line,
+                    (draw_x, text_y),
+                    shape_arabic(line),
                     font=title_font,
                     fill=text_color,
+                    direction="rtl" if title_arabic else None,
+                    language="ar" if title_arabic else None,
                 )
                 text_y += title_line_height
             title_bottom = text_y
-            y = max(
-                int(content_tops[0]) if content_tops else title_bottom,
-                title_bottom + int(4 * scale),
-            )
+            divider_y = title_bottom + int(10 * scale)
+            if content_tops:
+                # Keep the rule above absolute geometry, but do not stretch it
+                # down to a low content region just because that region exists.
+                divider_y = min(
+                    divider_y, int(content_tops[0]) - int(6 * scale)
+                )
+            divider_y = max(divider_y, title_bottom + int(2 * scale))
             draw.line(
-                [(margin, y), (render_width - margin, y)],
+                [(margin, divider_y), (render_width - margin, divider_y)],
                 fill=accent,
-                width=max(2, int(3 * scale)),
+                width=max(1, int((2 if self.premium_visuals else 3) * scale)),
             )
-            y += int(22 * scale)
+            y = divider_y + int(20 * scale)
         else:
             y = int(70 * scale)
 
         body_width = render_width - 2 * margin
-        safe_bottom = render_height - int(_BOTTOM_SAFE_FRACTION * render_height)
+        safe_bottom = render_height - max(
+            int(6 * scale), int(_BOTTOM_SAFE_FRACTION * render_height)
+        )
         bboxes: dict[str, tuple[float, float, float, float]] = {}
-        cursor_area: tuple[int, int, int, int] | None = None
         if scene.visual.source_figures:
             figure = scene.visual.source_figures[0]
             figure_box, pane = self._figure_rects(
@@ -856,7 +1130,6 @@ class DeterministicWhiteboardProvider:
                     )
                     image.alpha_composite(overlay)
                     draw = ImageDraw.Draw(image)
-                cursor_area = pane
         elif scene.visual.drawing_actions:
             y, bboxes = self._draw_actions(
                 draw,
@@ -920,7 +1193,6 @@ class DeterministicWhiteboardProvider:
                 )
                 image = Image.alpha_composite(image, overlay)
                 draw = ImageDraw.Draw(image)
-            cursor_area = (margin, y, margin + body_width, safe_bottom)
         else:
             y = self._draw_legacy_text(
                 draw,
@@ -940,49 +1212,49 @@ class DeterministicWhiteboardProvider:
                 code_font=code_font,
                 body_size=body_size,
                 code_size=code_size,
+                safe_bottom=safe_bottom,
             )
-            cursor_area = (margin, y, margin + body_width, safe_bottom)
 
-        if cursor_area is not None:
-            cursor_left, cursor_top, cursor_right, cursor_bottom = cursor_area
-            cursor_x = cursor_left + int(
-                progress * max(1, (cursor_right - cursor_left) - int(30 * scale))
-            )
-            cursor_y = min(cursor_bottom - int(6 * scale), y + int(8 * scale))
-            if cursor_y >= cursor_top:
-                draw.ellipse(
-                    [
-                        (cursor_x, cursor_y),
-                        (cursor_x + int(12 * scale), cursor_y + int(12 * scale)),
-                    ],
-                    fill=accent,
-                )
-        bar_y = render_height - int(38 * scale)
-        draw.rounded_rectangle(
-            [
-                (margin, bar_y),
-                (render_width - margin, bar_y + max(4, int(6 * scale))),
-            ],
-            radius=max(2, int(3 * scale)),
-            fill=grid_color,
-        )
-        draw.rounded_rectangle(
-            [
-                (margin, bar_y),
-                (
-                    margin
-                    + int((render_width - 2 * margin) * progress),
-                    bar_y + max(4, int(6 * scale)),
-                ),
-            ],
-            radius=max(2, int(3 * scale)),
-            fill=accent,
-        )
+        image = self._apply_story_fade(image, scene, progress, background)
+
         if supersample > 1:
             return image.convert("RGB").resize(
                 (self.width, self.height), Image.LANCZOS
             )
         return image.convert("RGB")
+
+    def _apply_story_fade(
+        self,
+        image: Image.Image,
+        scene: SceneSpec,
+        progress: float,
+        background: tuple[int, ...],
+    ) -> Image.Image:
+        """Fade whole frames through the board color at concept boundaries.
+
+        The lesson is one continuous scene. A short whiteboard-color dip keeps
+        concept changes from reading as hard slide cuts without introducing an
+        overlapping crossfade or trimming any spoken audio.
+        """
+        total = float(scene.target_duration_seconds or 0.0)
+        if total <= 0 or not scene.visual.story_events:
+            return image
+        current = max(0.0, min(1.0, progress)) * total
+        boundaries = [
+            (
+                float(event.start_seconds)
+                if event.start_seconds is not None
+                else float(event.start_fraction) * total
+            )
+            for event in scene.visual.story_events[1:]
+        ]
+        amount = story_fade_amount(current, total, boundaries)
+        if amount <= 0:
+            return image
+        amount = min(0.92, amount)
+        color = tuple(background[:3]) + (255,)
+        layer = Image.new("RGBA", image.size, color)
+        return Image.blend(image, layer, amount)
 
     def _draw_legacy_text(
         self,
@@ -1004,6 +1276,7 @@ class DeterministicWhiteboardProvider:
         code_font,
         body_size: int,
         code_size: int,
+        safe_bottom: int,
     ) -> int:
         y = start_y
         elements = scene.visual.text_elements
@@ -1018,10 +1291,12 @@ class DeterministicWhiteboardProvider:
             self._draw_abstract_diagram(
                 draw,
                 scene,
-                (margin, y, render_width - margin, render_height - int(120 * scale)),
+                (margin, y, render_width - margin, safe_bottom),
                 accent,
             )
         for index, element in enumerate(elements[:reveal_count]):
+            if y >= safe_bottom:
+                break
             is_active = index == active_index
             if element.kind in {"code", "equation"}:
                 box_top = y
@@ -1029,6 +1304,18 @@ class DeterministicWhiteboardProvider:
                     draw, element.text, code_font, body_width - int(36 * scale)
                 )
                 line_height = code_size + max(4, int(8 * scale))
+                available_lines = max(
+                    0,
+                    int(
+                        (safe_bottom - box_top - int(24 * scale))
+                        // max(1, line_height)
+                    ),
+                )
+                if available_lines <= 0:
+                    break
+                if len(lines) > available_lines:
+                    lines = lines[:available_lines]
+                    lines[-1] = lines[-1].rstrip() + "…"
                 box_height = max(
                     int(52 * scale), line_height * len(lines) + int(24 * scale)
                 )
@@ -1056,6 +1343,24 @@ class DeterministicWhiteboardProvider:
                 y = box_top + box_height + int(18 * scale)
             else:
                 bullet_radius = max(4, int(7 * scale))
+                element_arabic = contains_arabic(
+                    element.text
+                ) and getattr(element, "direction", "auto") != "ltr"
+                element_mixed = element_arabic and needs_dual_script(element.text)
+                element_font = load_font(
+                    body_size,
+                    "regular",
+                    arabic=element_arabic,
+                    mixed=element_mixed,
+                )
+                line_spacing = max(4, int(7 * scale))
+                ascent, descent = element_font.getmetrics()
+                body_line_height = max(1, ascent + descent + line_spacing)
+                available_lines = max(
+                    0, int((safe_bottom - y) // body_line_height)
+                )
+                if available_lines <= 0:
+                    break
                 if is_active:
                     draw.rounded_rectangle(
                         [
@@ -1085,11 +1390,12 @@ class DeterministicWhiteboardProvider:
                     draw,
                     element.text,
                     (margin + int(30 * scale), y),
-                    body_font,
+                    element_font,
                     body_width - int(30 * scale),
                     text_color,
-                    line_spacing=max(4, int(7 * scale)),
-                    max_lines=3,
+                    line_spacing=line_spacing,
+                    max_lines=min(3, available_lines),
+                    rtl=element_arabic,
                 )
                 if is_active or element.emphasis:
                     draw.line(
@@ -1108,6 +1414,27 @@ class DeterministicWhiteboardProvider:
                     )
                 y = text_bottom + int(22 * scale)
         return y
+
+    @staticmethod
+    def _ease(progress: float, easing: str) -> float:
+        value = max(0.0, min(1.0, float(progress)))
+        if easing == "ease_out":
+            return 1.0 - (1.0 - value) ** 3
+        if easing == "ease_in_out":
+            return value * value * (3.0 - 2.0 * value)
+        return value
+
+    @staticmethod
+    def _blend_color(
+        color: tuple[int, int, int],
+        background: tuple[int, int, int],
+        alpha: float,
+    ) -> tuple[int, int, int]:
+        amount = max(0.0, min(1.0, float(alpha)))
+        return tuple(
+            int(round(background[index] + (color[index] - background[index]) * amount))
+            for index in range(3)
+        )
 
     @staticmethod
     def _window_progress(progress: float, start: float, end: float) -> float:
@@ -1173,12 +1500,60 @@ class DeterministicWhiteboardProvider:
         max_width: int,
         max_height: int,
         scale: float,
+        arabic: bool = False,
+        mixed: bool = False,
+        context: str = "text",
     ):
+        """Return font, complete wrapped lines, and line height.
+
+        Premium mode never truncates text. It reduces the size within a
+        readable range and raises a structured error if the complete block
+        cannot fit, so a planner/layout defect cannot silently reach a video.
+        """
+        if self.premium_visuals:
+            layout = fit_text_block(
+                draw,
+                text,
+                base_size=base_size,
+                weight=weight,
+                max_width=max_width,
+                max_height=max_height,
+                scale=scale,
+                arabic=arabic,
+                mixed=mixed,
+                premium=True,
+                min_size=max(11, int(base_size * 0.62)),
+                line_spacing=max(4, int(7 * scale)),
+            )
+            if not layout.fits:
+                raise ProviderOutputError(
+                    "Premium text block does not fit its region",
+                    provider=self.capabilities.provider_id,
+                    details={
+                        "context": context,
+                        "text": (text or "")[:240],
+                        "font_size": layout.font_size,
+                        "lines": len(layout.lines),
+                        "required_height": layout.height,
+                        "available_height": max_height,
+                        "required_width": round(layout.max_line_width, 1),
+                        "available_width": max_width,
+                        "reason": layout.reason,
+                    },
+                )
+            return layout.font, list(layout.lines), layout.line_height
+
         chosen = None
         for factor in (1.0, 0.9, 0.8, 0.7, 0.6):
             size = max(10, int(base_size * factor))
-            font = load_font(size, weight)
-            lines = wrap_text(draw, text, font, max(20, max_width))
+            font = load_font(size, weight, arabic=arabic, mixed=mixed)
+            lines = wrap_text(
+                draw,
+                text,
+                font,
+                max(20, max_width),
+                direction="rtl" if arabic else None,
+            )
             line_height = size + max(4, int(8 * scale))
             max_lines = max(1, int(max_height // max(1, line_height)))
             if chosen is None:
@@ -1214,10 +1589,54 @@ class DeterministicWhiteboardProvider:
         body_size: int,
         code_size: int,
         slot: tuple[int, int] | None = None,
+        safe_bottom: int | None = None,
     ) -> tuple[tuple[float, float, float, float], int]:
         is_equation = action.action_type in {"write_equation"}
+        declared_direction = getattr(action, "direction", "auto")
+        arabic = not is_equation and (
+            declared_direction == "rtl"
+            or (
+                declared_direction == "auto"
+                and contains_arabic(action.text or "")
+            )
+        )
+        right_aligned = arabic and getattr(action, "alignment", "auto") in {
+            "auto",
+            "right",
+        }
+        # An RTL-declared line can be pure Latin (e.g. "Forward Pass"). Do not
+        # force an Arabic-only face for that line; use the dual-script face so
+        # Latin glyphs cannot turn into tofu boxes.
+        mixed = arabic and (
+            needs_dual_script(action.text or "")
+            or not contains_arabic(action.text or "")
+        )
+        role = (getattr(action, "semantic_role", None) or "").strip()
+        if self.premium_visuals and role == "focus_support":
+            # Small supporting tags use the dual-script sans face so Noto
+            # Arabic's generous vertical metrics do not force an oversized
+            # footer band.
+            mixed = True
+        is_focus_kicker = role == "focus_kicker"
+        is_focus_statement = role == "focus_statement"
+        is_focus_support = role == "focus_support"
+        is_focus_detail = role == "focus_detail"
+        is_metric_value = role == "metric_value"
         base_size = code_size if is_equation else body_size
         weight = "mono" if is_equation else "regular"
+        if self.premium_visuals and not is_equation:
+            if is_focus_kicker:
+                base_size = max(13, int(19 * scale))
+                weight = "bold"
+            elif is_focus_statement:
+                base_size = max(16, int(body_size * 1.10))
+            elif is_focus_support:
+                base_size = max(15, int(21 * scale))
+            elif is_focus_detail:
+                base_size = max(16, int(body_size * 0.74))
+            elif is_metric_value:
+                base_size = max(28, int(body_size * 1.85))
+                weight = "bold"
         pad = max(4, int(10 * scale))
 
         if action.region is not None:
@@ -1226,21 +1645,43 @@ class DeterministicWhiteboardProvider:
             top = int(region.y * render_height) + pad
             right = int((region.x + region.width) * render_width) - pad
             bottom = int((region.y + region.height) * render_height) - pad
+            if safe_bottom is not None:
+                bottom = min(bottom, safe_bottom)
+            indent = int((14 if is_equation else 30) * scale)
+            if self.premium_visuals and is_focus_kicker:
+                indent = 0
+            elif self.premium_visuals and is_focus_statement:
+                indent = int(14 * scale)
             if slot is not None:
                 y, slot_bottom = slot
-                max_width = max(20, right - left)
+                max_width = max(20, right - left - indent)
                 max_height = max(20, slot_bottom - y)
             else:
                 y = top
-                max_width = max(20, right - left)
+                max_width = max(20, right - left - indent)
                 max_height = max(20, bottom - y)
         else:
             left = margin
             top = start_y
             y = start_y
-            max_width = max(20, body_width)
-            max_height = max(20, render_height - y - int(120 * scale))
-            right = left + max_width
+            indent = int((14 if is_equation else 30) * scale)
+            if self.premium_visuals and is_focus_kicker:
+                indent = 0
+            elif self.premium_visuals and is_focus_statement:
+                indent = int(14 * scale)
+            max_width = max(20, body_width - indent)
+            bottom_limit = (
+                safe_bottom
+                if safe_bottom is not None
+                else render_height - int(120 * scale)
+            )
+            max_height = max(20, bottom_limit - y)
+            right = left + body_width
+
+        if safe_bottom is not None and y >= safe_bottom:
+            # A region that starts inside the clip guard cannot render a full
+            # line without crossing the canvas edge; omit it rather than clip.
+            return (left, y, right, y), y
 
         font, lines, line_height = self._fit_text(
             draw,
@@ -1250,6 +1691,8 @@ class DeterministicWhiteboardProvider:
             max_width=max_width,
             max_height=max_height,
             scale=scale,
+            arabic=arabic,
+            mixed=mixed,
         )
         text_height = line_height * len(lines)
         total_chars = max(1, sum(len(line) for line in lines))
@@ -1268,56 +1711,169 @@ class DeterministicWhiteboardProvider:
             text_x = left + int(14 * scale)
             bbox = (left, y, right, box_bottom)
         else:
-            bullet_radius = max(4, int(7 * scale))
-            text_x = left + int(30 * scale)
+            bullet_radius = max(4, int(8 * scale))
+            text_x = left
             text_width = max(
-                [draw.textlength(line, font=font) for line in lines] or [0]
+                [
+                    draw.textlength(
+                        shape_arabic(line) if arabic else line,
+                        font=font,
+                        direction="rtl" if arabic else None,
+                    )
+                    for line in lines
+                ]
+                or [0]
             )
-            bbox = (
-                left,
-                y,
-                min(right, text_x + int(text_width) + 4),
-                y + text_height,
-            )
-            if local < 1.0:
+            if self.premium_visuals and is_focus_kicker:
+                text_x = right - int(text_width) if right_aligned else left
+                if right_aligned:
+                    bbox = (max(left, text_x - 2), y, right, y + text_height + 2 * pad)
+                else:
+                    bbox = (left, y, min(right, left + int(text_width) + 2), y + text_height + 2 * pad)
+                draw.line(
+                    [
+                        (bbox[0], y - int(4 * scale)),
+                        (bbox[2], y - int(4 * scale)),
+                    ],
+                    fill=accent,
+                    width=max(2, int(2 * scale)),
+                )
+                text_color_used = accent
+            elif self.premium_visuals and is_metric_value:
+                text_x = left
+                bbox = (left, y, min(right, left + int(text_width)), y + text_height)
+                text_color_used = accent
+            elif self.premium_visuals and is_focus_detail:
+                if right_aligned:
+                    text_x = right - int(text_width)
+                    bbox = (max(left, text_x - 2), y, right, y + text_height)
+                else:
+                    text_x = left
+                    bbox = (left, y, min(right, left + int(text_width) + 2), y + text_height)
+                text_color_used = (71, 85, 105)
+            elif self.premium_visuals and is_focus_support:
+                if right_aligned:
+                    text_x = right - int(text_width)
+                    bbox = (max(left, text_x - 2), y, right, y + text_height)
+                else:
+                    text_x = left
+                    bbox = (left, y, min(right, left + int(text_width) + 2), y + text_height)
+                text_color_used = (71, 85, 105)
+            elif self.premium_visuals and is_focus_statement:
+                gutter = int(14 * scale)
+                if right_aligned:
+                    text_right = right - gutter
+                    bbox = (
+                        max(left, text_right - int(text_width)),
+                        y,
+                        right,
+                        y + text_height,
+                    )
+                    bar_x = right - int(3 * scale)
+                else:
+                    text_x = left + gutter
+                    bbox = (
+                        left,
+                        y,
+                        min(right, text_x + int(text_width)),
+                        y + text_height,
+                    )
+                    bar_x = left
                 draw.rounded_rectangle(
                     [
-                        (left - int(6 * scale), y - int(4 * scale)),
-                        (bbox[2] + int(6 * scale), bbox[3] + int(6 * scale)),
+                        (bar_x, y + int(3 * scale)),
+                        (bar_x + max(2, int(4 * scale)), y + max(8, text_height - int(3 * scale))),
                     ],
-                    radius=max(4, int(8 * scale)),
-                    fill=tuple(
-                        int(background[channel] * 0.90 + accent[channel] * 0.10)
-                        for channel in range(3)
-                    ),
+                    radius=max(1, int(2 * scale)),
+                    fill=accent,
                 )
-            draw.ellipse(
-                [
-                    (left, y + int(10 * scale)),
-                    (
-                        left + bullet_radius * 2,
-                        y + int(10 * scale) + bullet_radius * 2,
-                    ),
-                ],
-                fill=accent,
-            )
-            text_color_used = text_color
+                text_color_used = text_color
+            else:
+                text_x = left + int(30 * scale)
+                if right_aligned:
+                    text_right = right - int(30 * scale)
+                    bbox = (
+                        max(left, text_right - int(text_width) - 4),
+                        y,
+                        text_right,
+                        y + text_height,
+                    )
+                else:
+                    bbox = (
+                        left,
+                        y,
+                        min(right, text_x + int(text_width) + 4),
+                        y + text_height,
+                    )
+                if local < 1.0 and not self.premium_visuals:
+                    draw.rounded_rectangle(
+                        [
+                            (left - int(6 * scale), y - int(4 * scale)),
+                            (bbox[2] + int(6 * scale), bbox[3] + int(6 * scale)),
+                        ],
+                        radius=max(4, int(8 * scale)),
+                        fill=tuple(
+                            int(background[channel] * 0.90 + accent[channel] * 0.10)
+                            for channel in range(3)
+                        ),
+                    )
+                bullet_x = right - bullet_radius * 2 if right_aligned else left
+                draw.ellipse(
+                    [
+                        (bullet_x, y + int(10 * scale)),
+                        (
+                            bullet_x + bullet_radius * 2,
+                            y + int(10 * scale) + bullet_radius * 2,
+                        ),
+                    ],
+                    fill=accent,
+                )
+                text_color_used = text_color
 
         remaining = budget
         text_y = y + (pad if is_equation else 0)
         if is_equation:
             text_y = y + pad
         for line in lines:
-            if remaining <= 0:
-                break
-            visible = line[:remaining]
-            remaining -= len(visible)
+            if not arabic:
+                if is_metric_value:
+                    # Numeric values are revealed as a whole so the viewer
+                    # never sees a misleading partial number such as "2.".
+                    visible = line if local >= 0.18 else ""
+                elif remaining <= 0:
+                    break
+                else:
+                    visible = line[:remaining]
+                    remaining -= len(visible)
+            else:
+                # Character slicing breaks Arabic joining. Reveal whole shaped
+                # lines once the action has started.
+                visible = line if local >= 0.15 else ""
             if visible:
+                draw_x = text_x
+                if right_aligned:
+                    width = int(
+                        draw.textlength(
+                            visible, font=font, direction="rtl"
+                        )
+                    )
+                    if self.premium_visuals and is_focus_statement:
+                        draw_x = max(left, right - int(14 * scale) - width)
+                    elif self.premium_visuals and is_focus_kicker:
+                        draw_x = max(left, right - width)
+                    elif self.premium_visuals and is_focus_support:
+                        draw_x = max(left, right - width)
+                    elif self.premium_visuals and is_focus_detail:
+                        draw_x = max(left, right - width)
+                    else:
+                        draw_x = max(left, right - int(30 * scale) - width)
                 draw.text(
-                    (text_x, text_y),
-                    visible,
+                    (draw_x, text_y),
+                    shape_arabic(visible),
                     font=font,
                     fill=text_color_used,
+                    direction="rtl" if arabic else None,
+                    language="ar" if arabic else None,
                 )
             text_y += line_height
 
@@ -1331,6 +1887,24 @@ class DeterministicWhiteboardProvider:
                 width=max(1, int(2 * scale)),
             )
 
+        if self.premium_visuals and self.capture_text_audit:
+            self._text_audit.append(
+                {
+                    "action_id": action.action_id,
+                    "semantic_role": role or None,
+                    "text": action.text or "",
+                    "region_id": action.region.region_id if action.region else None,
+                    "font_size": getattr(font, "size", None),
+                    "line_count": len(lines),
+                    "line_height": line_height,
+                    "bbox": [round(float(value), 2) for value in bbox],
+                    "max_width": max_width,
+                    "max_height": max_height,
+                    "arabic": arabic,
+                    "shaped": arabic,
+                    "fits": True,
+                }
+            )
         next_y = (
             slot[1]
             if slot is not None
@@ -1422,8 +1996,56 @@ class DeterministicWhiteboardProvider:
             ]
         if not points:
             return None
+        motion = getattr(action, "motion", "draw")
+        easing = getattr(action, "easing", "linear")
+        eased = self._ease(local, easing)
         color = parse_color(action.color, "#2563EB") if action.color else accent
+        fill = (
+            parse_color(getattr(action, "fill", None), "#F8FAFC")
+            if getattr(action, "fill", None)
+            else None
+        )
         stroke = max(1, int((action.stroke_width or 3.0) * scale))
+        reveal = eased
+
+        # Professional entrance primitives are opaque-color fades and geometric
+        # transforms on the same primitive geometry. They never create a second
+        # rendering system.
+        if motion == "slide_up" and local > 0:
+            distance = max(6, int(22 * scale))
+            points = [(x, y - (1.0 - eased) * distance) for x, y in points]
+            reveal = 1.0
+        elif motion == "grow_up" and action.action_type == "draw_rectangle" and local > 0:
+            x0, y0 = points[0]
+            x1, y1 = points[1]
+            low, high = min(y0, y1), max(y0, y1)
+            new_low = high - (high - low) * eased
+            points = [
+                (x0, new_low if y0 <= y1 else high),
+                (x1, high if y0 <= y1 else new_low),
+            ]
+            reveal = 1.0
+        elif motion == "grow_right" and action.action_type == "draw_rectangle" and local > 0:
+            x0, y0 = points[0]
+            x1, y1 = points[1]
+            low, high = min(x0, x1), max(x0, x1)
+            new_high = low + (high - low) * eased
+            points = [
+                (low if x0 <= x1 else new_high, y0),
+                (new_high if x0 <= x1 else low, y1),
+            ]
+            reveal = 1.0
+        elif motion == "none":
+            reveal = 1.0
+        elif motion == "fade":
+            reveal = 1.0
+            # Keep a legible minimum presence so a card never vanishes into the
+            # page at the start of a beat.
+            fade_alpha = 0.55 + 0.45 * eased
+            color = self._blend_color(color, background, fade_alpha)
+            if fill is not None:
+                fill = self._blend_color(fill, background, fade_alpha)
+
         x_values = [point[0] for point in points]
         y_values = [point[1] for point in points]
         bbox = (
@@ -1436,18 +2058,18 @@ class DeterministicWhiteboardProvider:
         if action.action_type == "draw_line":
             start, end = points[0], points[1]
             drawn_end = (
-                start[0] + (end[0] - start[0]) * local,
-                start[1] + (end[1] - start[1]) * local,
+                start[0] + (end[0] - start[0]) * reveal,
+                start[1] + (end[1] - start[1]) * reveal,
             )
             draw.line([start, drawn_end], fill=color, width=stroke)
         elif action.action_type == "draw_arrow":
             start, end = points[0], points[1]
             drawn_end = (
-                start[0] + (end[0] - start[0]) * local,
-                start[1] + (end[1] - start[1]) * local,
+                start[0] + (end[0] - start[0]) * reveal,
+                start[1] + (end[1] - start[1]) * reveal,
             )
             draw.line([start, drawn_end], fill=color, width=stroke)
-            if local > 0.55:
+            if reveal > 0.55:
                 angle = math.atan2(end[1] - start[1], end[0] - start[0])
                 size = max(8, int(16 * scale))
                 left = (
@@ -1462,17 +2084,36 @@ class DeterministicWhiteboardProvider:
         elif action.action_type == "draw_rectangle":
             x0, y0 = points[0]
             x1, y1 = points[1]
-            path = [(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)]
-            drawn = self._partial_polyline(path, local)
-            if len(drawn) >= 2:
-                draw.line(drawn, fill=color, width=stroke, joint="curve")
+            box = (min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1))
+            radius = max(
+                3,
+                min(
+                    int(18 * scale),
+                    int(min(box[2] - box[0], box[3] - box[1]) * 0.10),
+                ),
+            )
+            if fill is not None:
+                if self.premium_visuals:
+                    draw.rounded_rectangle(box, radius=radius, fill=fill)
+                else:
+                    draw.rectangle(box, fill=fill)
+            full = reveal >= 1.0
+            if self.premium_visuals and full:
+                draw.rounded_rectangle(
+                    box, radius=radius, outline=color, width=stroke
+                )
+            elif full:
+                draw.rectangle(box, outline=color, width=stroke)
+            else:
+                path = [(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)]
+                drawn = self._partial_polyline(path, reveal)
+                if len(drawn) >= 2:
+                    draw.line(drawn, fill=color, width=stroke, joint="curve")
         elif action.action_type == "draw_circle":
             x0, y0 = points[0]
             x1, y1 = points[1]
-            # The agent contract does not fix circle point semantics. Live
-            # Whiteboard Director plans use an axis-aligned center + radius
-            # point (0.5,0.4)->(0.6,0.4); bounding boxes use both axes. Support
-            # both deterministically and never silently skip a degenerate circle.
+            center_x = (x0 + x1) / 2.0
+            center_y = (y0 + y1) / 2.0
             if abs(x1 - x0) < 1 or abs(y1 - y0) < 1:
                 center_x, center_y = x0, y0
                 radius = max(
@@ -1492,9 +2133,6 @@ class DeterministicWhiteboardProvider:
                     max(x0, x1),
                     max(y0, y1),
                 )
-                # A normalized square is a circle request. In pixel space a
-                # normalized square becomes an ellipse on a 16:9 canvas, so
-                # center a screen circle using the smaller pixel dimension.
                 normalized_square = abs(
                     abs(action.points[0].x - action.points[1].x)
                     - abs(action.points[0].y - action.points[1].y)
@@ -1509,13 +2147,28 @@ class DeterministicWhiteboardProvider:
                         center_x + radius,
                         center_y + radius,
                     )
-            if local >= 1.0:
+            if motion == "scale_in" and local > 0:
+                factor = 0.86 + 0.14 * eased
+                center_x = (box[0] + box[2]) / 2.0
+                center_y = (box[1] + box[3]) / 2.0
+                half_w = (box[2] - box[0]) * factor / 2.0
+                half_h = (box[3] - box[1]) * factor / 2.0
+                box = (
+                    center_x - half_w,
+                    center_y - half_h,
+                    center_x + half_w,
+                    center_y + half_h,
+                )
+                reveal = 1.0
+            if reveal >= 1.0:
+                if fill is not None:
+                    draw.ellipse(box, fill=fill)
                 draw.ellipse(box, outline=color, width=stroke)
             else:
                 draw.arc(
                     box,
                     start=-90,
-                    end=-90 + 360 * local,
+                    end=-90 + 360 * reveal,
                     fill=color,
                     width=stroke,
                 )
@@ -1526,7 +2179,7 @@ class DeterministicWhiteboardProvider:
                 box[3] + stroke,
             )
         elif action.action_type in {"draw_path", "erase"}:
-            drawn = self._partial_polyline(points, local)
+            drawn = self._partial_polyline(points, reveal)
             if len(drawn) >= 2:
                 erase = action.action_type == "erase"
                 draw.line(
@@ -1570,6 +2223,69 @@ class DeterministicWhiteboardProvider:
         actions = sorted(
             scene.visual.drawing_actions, key=lambda item: item.order
         )
+        if scene.visual.story_events and self.story_action_culling:
+            # Each story beat starts with a full-panel background fill. Older
+            # geometry is therefore invisible, but drawing it every frame would
+            # make long lessons needlessly expensive. Keep only the active
+            # beat's actions plus the persistent left-hand key text.
+            active_background = None
+            for action in actions:
+                if (
+                    action.action_id.endswith("-bg")
+                    and action.region is not None
+                    and action.region.region_id == "story-visual-bg"
+                    and action.start_fraction <= progress + 1e-9
+                ):
+                    active_background = action
+            if active_background is not None:
+                beat_cover = active_background.semantic_role == "beat_cover"
+                retention_start = active_background.start_fraction
+                if beat_cover:
+                    event = next(
+                        (
+                            item
+                            for item in scene.visual.story_events
+                            if item.segment_id == active_background.segment_id
+                            and item.start_fraction <= progress + 1e-9
+                            and progress <= item.end_fraction + 1e-9
+                        ),
+                        None,
+                    )
+                    if event is not None:
+                        retention_start = event.start_fraction
+                actions = [
+                    action
+                    for action in actions
+                    if action.order >= active_background.order
+                    or (
+                        not beat_cover
+                        and action.action_type == "write_text"
+                        and action.region is not None
+                        and action.region.region_id == "story-text"
+                    )
+                    or (
+                        beat_cover
+                        and action.action_type == "write_text"
+                        and action.region is not None
+                        and action.region.x + action.region.width <= 0.5 + 1e-6
+                        and action.start_fraction >= retention_start - 1e-6
+                    )
+                ]
+        # Actions scheduled in a future beat must not compete for text slots in
+        # the current beat, and actions whose explicit lifetime has ended must
+        # not stack into the slot of the sentence currently being spoken.
+        # ``end_fraction <= start_fraction`` is the long-standing marker for a
+        # persistent overlay (rail, ticks, kicker, case card); keep those.
+        actions = [
+            action
+            for action in actions
+            if action.start_fraction <= progress + 1e-9
+            and (
+                not getattr(action, "expires", False)
+                or action.end_fraction <= action.start_fraction + 1e-9
+                or progress <= action.end_fraction + 1e-9
+            )
+        ]
         text_groups: dict[str, list] = {}
         for action in actions:
             if action.action_type in {"write_text", "write_equation"}:
@@ -1584,31 +2300,90 @@ class DeterministicWhiteboardProvider:
             if key == "__default__":
                 top = start_y
                 bottom = safe_bottom
+                left = margin
+                right = margin + body_width
             else:
                 region = group[0].region
-                top = max(
-                    start_y,
-                    int(region.y * render_height) + max(4, int(8 * scale)),
-                )
+                # Explicit regions own their vertical placement.  Clamping the
+                # top to ``start_y`` pushed title/kicker regions that sit above
+                # the body into a 20 px slot and made premium text unrenderable.
+                top = int(region.y * render_height) + max(4, int(8 * scale))
                 bottom = min(
                     safe_bottom,
                     int((region.y + region.height) * render_height)
                     - max(4, int(8 * scale)),
                 )
-            required = 0
-            for action in group:
-                base = code_size if action.action_type == "write_equation" else body_size
-                required += int(base * 1.4) + max(6, int(10 * scale))
-            if bottom - top < required:
-                top = max(start_y, bottom - required)
-            if bottom - top < 20:
-                bottom = min(safe_bottom, top + 20)
-            slot_height = max(1, (bottom - top) // max(1, len(group)))
-            for index, action in enumerate(group):
-                slots[action.action_id] = (
-                    top + index * slot_height,
-                    top + (index + 1) * slot_height,
+                left = int(region.x * render_width) + max(
+                    4, int(10 * scale)
                 )
+                right = int((region.x + region.width) * render_width) - max(
+                    4, int(10 * scale)
+                )
+            available_height = max(20, bottom - top)
+            required_by_action: dict[str, int] = {}
+            for action in group:
+                is_equation = action.action_type == "write_equation"
+                base = code_size if is_equation else body_size
+                indent = int((14 if is_equation else 30) * scale)
+                _, lines, line_height = self._fit_text(
+                    draw,
+                    action.text or "",
+                    base_size=base,
+                    weight="mono" if is_equation else "regular",
+                    max_width=max(20, right - left - indent)
+                    if key != "__default__"
+                    else max(20, body_width - indent),
+                    max_height=available_height,
+                    scale=scale,
+                    arabic=(
+                        action.action_type != "write_equation"
+                        and contains_arabic(action.text or "")
+                    ),
+                    mixed=(
+                        action.action_type != "write_equation"
+                        and contains_arabic(action.text or "")
+                        and (
+                            needs_dual_script(action.text or "")
+                            or getattr(action, "semantic_role", None)
+                            == "focus_support"
+                        )
+                    ),
+                )
+                padding = 2 * max(4, int(10 * scale)) if is_equation else 0
+                required_by_action[action.action_id] = (
+                    len(lines) * line_height + padding
+                    + max(6, int(10 * scale))
+                )
+            total_required = sum(required_by_action.values())
+            if total_required <= available_height:
+                cursor = top
+                for action in group:
+                    height = required_by_action[action.action_id]
+                    slots[action.action_id] = (cursor, cursor + height)
+                    cursor += height
+            else:
+                # Keep a deterministic order while giving taller blocks a
+                # proportional share of the region instead of equal slices that
+                # force one action's text into the next action's slot.
+                total_weight = max(1, total_required)
+                cursor = top
+                for index, action in enumerate(group):
+                    if index == len(group) - 1:
+                        slot_bottom = bottom
+                    else:
+                        share = max(
+                            1,
+                            int(
+                                round(
+                                    available_height
+                                    * required_by_action[action.action_id]
+                                    / total_weight
+                                )
+                            ),
+                        )
+                        slot_bottom = min(bottom, cursor + share)
+                    slots[action.action_id] = (cursor, slot_bottom)
+                    cursor = slot_bottom
 
         # Geometry in the same region must start below any preceding text (for
         # example an equation above a fraction bar model). Shift the whole
@@ -1645,6 +2420,19 @@ class DeterministicWhiteboardProvider:
                     max_width=max(20, right - left),
                     max_height=max(20, slot_bottom - slot_top),
                     scale=scale,
+                    arabic=(
+                        action.action_type != "write_equation"
+                        and contains_arabic(action.text or "")
+                    ),
+                    mixed=(
+                        action.action_type != "write_equation"
+                        and contains_arabic(action.text or "")
+                        and (
+                            needs_dual_script(action.text or "")
+                            or getattr(action, "semantic_role", None)
+                            == "focus_support"
+                        )
+                    ),
                 )
                 padding = (
                     2 * max(4, int(10 * scale))
@@ -1714,6 +2502,7 @@ class DeterministicWhiteboardProvider:
                     body_size=body_size,
                     code_size=code_size,
                     slot=slots.get(action.action_id),
+                    safe_bottom=safe_bottom,
                 )
             else:
                 bbox = self._draw_geometry_action(
@@ -1744,10 +2533,36 @@ class DeterministicWhiteboardProvider:
                 label_obstacles.append(bbox)
                 if (
                     action.label
-                    and local >= 1.0
+                    and local
+                    >= (0.06 if self.premium_visuals else 1.0)
                     and action.action_type
                     not in {"write_text", "write_equation"}
                 ):
+                    label_min_x = min_x
+                    label_max_x = max_x
+                    label_min_y = start_y
+                    label_max_y = safe_bottom
+                    if action.region is not None:
+                        label_min_x = int(
+                            action.region.x * render_width
+                        ) + max(4, int(8 * scale))
+                        label_max_x = int(
+                            (action.region.x + action.region.width)
+                            * render_width
+                        ) - max(4, int(8 * scale))
+                        label_min_y = max(
+                            start_y,
+                            int(action.region.y * render_height)
+                            + max(4, int(8 * scale)),
+                        )
+                        label_max_y = min(
+                            safe_bottom,
+                            int(
+                                (action.region.y + action.region.height)
+                                * render_height
+                            )
+                            - max(4, int(8 * scale)),
+                        )
                     label_rect = self._draw_label(
                         draw,
                         action.label,
@@ -1760,15 +2575,66 @@ class DeterministicWhiteboardProvider:
                         accent=accent,
                         background=background,
                         text_color=text_color,
-                        min_y=start_y,
-                        max_y=safe_bottom,
-                        obstacles=label_obstacles,
+                        min_y=label_min_y,
+                        max_y=label_max_y,
+                        obstacles=[
+                            item for item in label_obstacles if item != bbox
+                        ],
                         preferred_position=action.label_position,
-                        min_x=min_x,
-                        max_x=max_x,
+                        min_x=label_min_x,
+                        max_x=label_max_x,
                     )
                     if label_rect is not None:
                         label_obstacles.append(label_rect)
+                        if self.premium_visuals and self.capture_text_audit:
+                            self._label_audit.append(
+                                {
+                                    "kind": "label",
+                                    "action_id": action.action_id,
+                                    "label": action.label,
+                                    "bbox": [round(float(value), 2) for value in label_rect],
+                                    "font_size": self._last_label_font_size,
+                                    "fits": True,
+                                    "region_id": (
+                                        action.region.region_id
+                                        if action.region is not None
+                                        else None
+                                    ),
+                                }
+                            )
+                    else:
+                        if self.premium_visuals and self.capture_text_audit:
+                            self._label_audit.append(
+                                {
+                                    "kind": "label",
+                                    "action_id": action.action_id,
+                                    "label": action.label,
+                                    "bbox": None,
+                                    "fits": False,
+                                    "region_id": (
+                                        action.region.region_id
+                                        if action.region is not None
+                                        else None
+                                    ),
+                                    "reason": "label could not be placed in region",
+                                }
+                            )
+                    if label_rect is None and action.label_required:
+                        raise ProviderOutputError(
+                            f"Required diagram label {action.label!r} could not "
+                            f"be placed inside region "
+                            f"'{action.region.region_id if action.region else '?'}'",
+                            provider=self.capabilities.provider_id,
+                            details={
+                                "action_id": action.action_id,
+                                "label": action.label,
+                                "region_id": (
+                                    action.region.region_id
+                                    if action.region is not None
+                                    else None
+                                ),
+                            },
+                        )
         return flow_y, bboxes
 
     def _draw_label(
@@ -1792,20 +2658,118 @@ class DeterministicWhiteboardProvider:
         obstacles: list[tuple[float, float, float, float]] | None = None,
         preferred_position: str | None = None,
     ) -> tuple[int, int, int, int] | None:
+        self._last_label_font_size = None
         x_floor = margin if min_x is None else max(margin, min_x)
         x_ceiling = (
             render_width - margin if max_x is None else min(render_width - margin, max_x)
         )
+        label_arabic = contains_arabic(label)
+        font_loader = load_premium_font if self.premium_visuals else load_font
+        font = font_loader(
+            getattr(font, "size", 20),
+            "regular",
+            arabic=label_arabic,
+            mixed=label_arabic and needs_dual_script(label),
+        )
         available_width = max(40, x_ceiling - x_floor)
+        inside = preferred_position == "inside"
+        pad = max(2, int(3 * scale)) if inside else max(3, int(6 * scale))
+        if inside:
+            available_width = max(
+                40, int(bbox[2] - bbox[0]) - 2 * pad
+            )
+            available_height = max(20, int(bbox[3] - bbox[1]) - 2 * pad)
+            lines = [label]
+            line_height = font.size + max(3, int(5 * scale))
+            factors = (
+                (1.0, 0.92, 0.84, 0.76, 0.68, 0.60)
+                if self.premium_visuals
+                else (1.0, 0.9, 0.8, 0.7, 0.6, 0.5)
+            )
+            min_size = max(11, int(13 * scale)) if self.premium_visuals else 9
+            for factor in factors:
+                fitted = font_loader(
+                    max(min_size, int(getattr(font, "size", 20) * factor)),
+                    "regular",
+                    arabic=label_arabic,
+                    mixed=label_arabic and needs_dual_script(label),
+                )
+                candidate_lines = wrap_text(
+                    draw,
+                    label,
+                    fitted,
+                    max(40, min(int(360 * scale), available_width)),
+                    direction="rtl" if label_arabic else None,
+                )
+                candidate_height = (
+                    fitted.size + max(3, int(5 * scale))
+                ) * len(candidate_lines)
+                lines = candidate_lines
+                font = fitted
+                line_height = fitted.size + max(3, int(5 * scale))
+                if candidate_height <= available_height:
+                    break
+            if line_height * len(lines) > available_height:
+                return None
+            total_height = line_height * len(lines)
+            self._last_label_font_size = getattr(font, "size", None)
+            block_top = bbox[1] + (bbox[3] - bbox[1] - total_height) / 2
+            for index, line in enumerate(lines):
+                visible = shape_arabic(line) if label_arabic else line
+                ink = draw.textbbox(
+                    (0, 0),
+                    visible,
+                    font=font,
+                    direction="rtl" if label_arabic else None,
+                    language="ar" if label_arabic else None,
+                )
+                ink_height = ink[3] - ink[1]
+                line_y = int(
+                    block_top
+                    + index * line_height
+                    + (line_height - ink_height) / 2
+                    - ink[1]
+                )
+                width = int(
+                    draw.textlength(
+                        visible,
+                        font=font,
+                        direction="rtl" if label_arabic else None,
+                    )
+                )
+                draw_x = int(
+                    bbox[0] + (bbox[2] - bbox[0] - width) / 2
+                )
+                draw.text(
+                    (draw_x, line_y),
+                    visible,
+                    font=font,
+                    fill=text_color,
+                    direction="rtl" if label_arabic else None,
+                    language="ar" if label_arabic else None,
+                )
+            return (int(bbox[0]), int(bbox[1]), int(bbox[2]), int(bbox[3]))
+        else:
+            available_height = 10_000
         lines = wrap_text(
             draw,
             label,
             font,
-            max(40, min(int(320 * scale), available_width)),
+            max(40, min(int(360 * scale), available_width)),
+            direction="rtl" if label_arabic else None,
         )
         line_height = font.size + max(3, int(5 * scale))
-        text_width = max([draw.textlength(line, font=font) for line in lines] or [0])
-        pad = max(3, int(5 * scale))
+        text_width = max(
+            [
+                draw.textlength(
+                    shape_arabic(line) if label_arabic else line,
+                    font=font,
+                    direction="rtl" if label_arabic else None,
+                )
+                for line in lines
+            ]
+            or [0]
+        )
         label_width = int(text_width) + 2 * pad
         label_height = line_height * len(lines) + 2 * pad
         floor = margin if min_y is None else max(margin, min_y)
@@ -1814,7 +2778,9 @@ class DeterministicWhiteboardProvider:
             if max_y is None
             else min(render_height - margin, max_y)
         )
-        if label_width > available_width:
+        if label_width > available_width or (
+            inside and label_height > available_height
+        ):
             return None
 
         candidate_positions = {
@@ -1828,12 +2794,42 @@ class DeterministicWhiteboardProvider:
                 int(bbox[0]) - label_width - pad,
                 int((bbox[1] + bbox[3] - label_height) / 2),
             ),
+            # Diagonal slots keep point labels clear of both axes when the
+            # anchor sits on an axis or at the origin.
+            "above_right": (
+                int(bbox[2]) + pad,
+                int(bbox[1]) - label_height - pad,
+            ),
+            "above_left": (
+                int(bbox[0]) - label_width - pad,
+                int(bbox[1]) - label_height - pad,
+            ),
+            "below_right": (
+                int(bbox[2]) + pad,
+                int(bbox[3]) + pad,
+            ),
+            "below_left": (
+                int(bbox[0]) - label_width - pad,
+                int(bbox[3]) + pad,
+            ),
+            "inside": (
+                int(bbox[0] + (bbox[2] - bbox[0] - label_width) / 2),
+                int(bbox[1] + (bbox[3] - bbox[1] - label_height) / 2),
+            ),
         }
         preferred = candidate_positions.pop(
             preferred_position or "", candidate_positions["above"]
         )
         candidates = [preferred, *candidate_positions.values()]
-        occupied = list(obstacles or ())
+        occupied = (
+            []
+            if inside
+            else [
+                item
+                for item in (obstacles or ())
+                if not (inside and tuple(item) == tuple(bbox))
+            ]
+        )
         for raw_x, raw_y in candidates:
             x = max(x_floor, min(raw_x, x_ceiling - label_width))
             y = max(raw_y, floor)
@@ -1848,22 +2844,38 @@ class DeterministicWhiteboardProvider:
                 for other in occupied
             ):
                 continue
-            draw.rounded_rectangle(
-                [(x, y), (x + label_width, y + label_height)],
-                radius=max(2, int(4 * scale)),
-                fill=tuple(
+            if self.premium_visuals:
+                label_fill = (255, 255, 255)
+            else:
+                label_fill = tuple(
                     int(background[channel] * 0.92 + accent[channel] * 0.08)
                     for channel in range(3)
-                ),
+                )
+            self._last_label_font_size = getattr(font, "size", None)
+            draw.rounded_rectangle(
+                [(x, y), (x + label_width, y + label_height)],
+                radius=max(2, int(6 * scale)),
+                fill=label_fill,
                 outline=accent,
                 width=max(1, int(2 * scale)),
             )
             for index, line in enumerate(lines):
+                visible = shape_arabic(line) if label_arabic else line
+                draw_x = x + pad
+                if label_arabic:
+                    width = int(
+                        draw.textlength(
+                            visible, font=font, direction="rtl"
+                        )
+                    )
+                    draw_x = max(x + pad, x + label_width - pad - width)
                 draw.text(
-                    (x + pad, y + pad + index * line_height),
-                    line,
+                    (draw_x, y + pad + index * line_height),
+                    visible,
                     font=font,
                     fill=text_color,
+                    direction="rtl" if label_arabic else None,
+                    language="ar" if label_arabic else None,
                 )
             return rect
         return None
@@ -1884,7 +2896,7 @@ class DeterministicWhiteboardProvider:
         margin: int,
     ) -> None:
         for cue in cues:
-            if progress < cue.start_fraction:
+            if progress < cue.start_fraction or progress > cue.end_fraction:
                 continue
             bbox = bboxes.get(cue.target_action_id)
             if bbox is None:
@@ -1892,6 +2904,13 @@ class DeterministicWhiteboardProvider:
             color = parse_color(cue.color, "#2563EB") if cue.color else accent
             width = max(2, int(3 * scale))
             pad = int(8 * scale)
+            enter = min(1.0, max(0.0, (progress - cue.start_fraction) / 0.12))
+            exit_value = (
+                min(1.0, max(0.0, (cue.end_fraction - progress) / 0.12))
+                if cue.end_fraction < 0.999
+                else 1.0
+            )
+            alpha = min(enter, exit_value)
             if cue.style == "marker":
                 action = actions.get(cue.target_action_id)
                 if action is not None and action.action_type == "draw_circle":
@@ -1900,7 +2919,7 @@ class DeterministicWhiteboardProvider:
                             (bbox[0] - pad, bbox[1] - pad),
                             (bbox[2] + pad, bbox[3] + pad),
                         ],
-                        fill=color + (55,),
+                        fill=color + (int(55 * alpha),),
                     )
                 elif (
                     action is not None
@@ -1912,7 +2931,7 @@ class DeterministicWhiteboardProvider:
                         (point.x * render_width, point.y * render_height)
                         for point in action.points
                     ]
-                    draw.polygon(polygon, fill=color + (70,))
+                    draw.polygon(polygon, fill=color + (int(70 * alpha),))
                 else:
                     draw.rounded_rectangle(
                         [
@@ -1920,13 +2939,13 @@ class DeterministicWhiteboardProvider:
                             (bbox[2] + pad, bbox[3] + pad),
                         ],
                         radius=max(3, int(6 * scale)),
-                        fill=color + (55,),
+                        fill=color + (int(55 * alpha),),
                     )
             elif cue.style == "underline":
                 y = min(render_height - margin, bbox[3] + pad)
                 draw.line(
                     [(bbox[0], y), (bbox[2], y)],
-                    fill=color,
+                    fill=color + (int(255 * alpha),),
                     width=width,
                 )
             elif cue.style == "circle":
@@ -1935,7 +2954,7 @@ class DeterministicWhiteboardProvider:
                         (bbox[0] - pad, bbox[1] - pad),
                         (bbox[2] + pad, bbox[3] + pad),
                     ],
-                    outline=color,
+                    outline=color + (int(255 * alpha),),
                     width=width,
                 )
             elif cue.style == "box":
@@ -1945,7 +2964,7 @@ class DeterministicWhiteboardProvider:
                         (bbox[2] + pad, bbox[3] + pad),
                     ],
                     radius=max(4, int(8 * scale)),
-                    outline=color,
+                    outline=color + (int(255 * alpha),),
                     width=width,
                 )
             else:
@@ -2000,16 +3019,28 @@ class DeterministicWhiteboardProvider:
                 continue
             is_equation = element.kind in {"code", "equation"}
             base_size = code_size if is_equation else body_size
+            element_arabic = (
+                not is_equation
+                and contains_arabic(element.text)
+                and getattr(element, "direction", "auto") != "ltr"
+            )
+            element_mixed = element_arabic and needs_dual_script(element.text)
+            indent = int((16 if is_equation else 30) * scale)
             font, lines, line_height = self._fit_text(
                 draw,
                 element.text,
                 base_size=base_size,
                 weight="mono" if is_equation else "regular",
-                max_width=body_width,
+                max_width=max(20, body_width - indent),
                 max_height=max(20, safe_bottom - y),
                 scale=scale,
+                arabic=element_arabic,
+                mixed=element_mixed,
             )
-            if y + line_height * len(lines) > safe_bottom:
+            block_height = line_height * len(lines) + (
+                int(12 * scale) if is_equation else 0
+            )
+            if y + block_height > safe_bottom:
                 break
             total = max(1, sum(len(line) for line in lines))
             budget = int(math.ceil(total * local))
@@ -2024,24 +3055,53 @@ class DeterministicWhiteboardProvider:
                 fill = (226, 232, 240)
                 text_y = y + int(6 * scale)
             else:
+                bullet_x = margin
+                if element_arabic:
+                    bullet_x = right_limit - int(14 * scale)
                 draw.ellipse(
-                    [(margin, y + int(10 * scale)), (margin + int(10 * scale), y + int(20 * scale))],
+                    [
+                        (bullet_x, y + int(10 * scale)),
+                        (bullet_x + int(10 * scale), y + int(20 * scale)),
+                    ],
                     fill=accent,
                 )
                 fill = text_color
                 text_y = y
-            for line in lines:
-                if budget <= 0:
-                    break
-                visible = line[:budget]
-                budget -= len(visible)
-                draw.text(
-                    (margin + int(30 * scale), text_y),
-                    visible,
-                    font=font,
-                    fill=fill,
-                )
-                text_y += line_height
+            if element_arabic:
+                # Character slicing breaks Arabic joining. Reveal each whole
+                # shaped line once the element's window has started.
+                if local >= 0.15:
+                    for line in lines:
+                        visible = shape_arabic(line)
+                        width = int(
+                            draw.textlength(visible, font=font, direction="rtl")
+                        )
+                        draw_x = max(
+                            margin,
+                            right_limit - int(30 * scale) - width,
+                        )
+                        draw.text(
+                            (draw_x, text_y),
+                            visible,
+                            font=font,
+                            fill=fill,
+                            direction="rtl",
+                            language="ar",
+                        )
+                        text_y += line_height
+            else:
+                for line in lines:
+                    if budget <= 0:
+                        break
+                    visible = line[:budget]
+                    budget -= len(visible)
+                    draw.text(
+                        (margin + int(30 * scale), text_y),
+                        visible,
+                        font=font,
+                        fill=fill,
+                    )
+                    text_y += line_height
             y += line_height * len(lines) + int(16 * scale)
         return y
 

@@ -260,6 +260,23 @@ def test_planning_only_generates_lesson_and_scene_planning_artifacts(tmp_path):
     assert plan["scenes"][0]["source_excerpts"][0]["source_id"] == "src-p1"
     assert plan["scenes"][0]["source_excerpts"][0]["reference"]["page_number"] == 1
 
+    provenance_path = output / "planning" / "provenance.json"
+    assert provenance_path.is_file()
+    provenance = json.loads(provenance_path.read_text())
+    assert provenance["schema_version"] == "1.0"
+    assert provenance["summary"]["derived_explanation"] == 1
+    assert provenance["summary"]["source_id_errors"] == 0
+    assert provenance["scenes"][0]["statements"][0]["source_ids"] == ["src-p1"]
+
+    manifest = json.loads(
+        (output / "planning" / "planning_manifest.json").read_text()
+    )
+    assert manifest["provenance_file"] == "provenance.json"
+    assert manifest["provenance_summary"]["derived_explanation"] == 1
+    assert manifest["scenes"][0]["planned_target_seconds"] == 30.0
+    assert manifest["scenes"][0]["predicted_narration_seconds"] > 0
+    assert manifest["metadata"]["duration_model"] == {"model": "disabled"}
+
     report = evaluate_pdf_workflow(workflow_dir=output)
     assert report.status in {"passed", "warning"}
     assert not [check for check in report.checks if check.status == "fail"]
@@ -405,6 +422,29 @@ def test_pdf_cli_dry_run_is_offline_and_reports_provenance(tmp_path):
         "What Is a Fraction?"
     )
     assert any("Page 3" in warning for warning in payload["warnings"])
+
+
+def test_pdf_cli_dry_run_honors_max_chars_per_page(tmp_path):
+    completed = _run_cli(
+        "--pdf",
+        "examples/mini_lesson.pdf",
+        "--pages",
+        "1",
+        "--dry-run",
+        "--max-chars-per-page",
+        "120",
+        "--output-dir",
+        str(tmp_path / "dry"),
+        "--plain-logs",
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    payload = json.loads(completed.stdout)
+    assert payload["planned_request"]["source_excerpts"]
+    assert all(
+        excerpt["char_count"] <= 120
+        for excerpt in payload["planned_request"]["source_excerpts"]
+    )
 
 
 def test_pdf_cli_rejects_missing_pdf_and_bad_page_range(tmp_path):

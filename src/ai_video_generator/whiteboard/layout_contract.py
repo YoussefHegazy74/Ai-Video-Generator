@@ -28,10 +28,15 @@ SUPPORTED_LAYOUT_CONTRACT_VERSIONS = frozenset(
     {LEGACY_LAYOUT_CONTRACT_VERSION, LAYOUT_CONTRACT_VERSION}
 )
 
-# The assembly stage draws a footer/progress overlay over the bottom of the
-# frame. The renderer has historically reserved this fraction; the same value is
-# now shared with planning and validation.
+# Some assembly configurations still draw a footer/progress overlay over the
+# bottom of the frame. Planning and validation keep this conservative band so
+# legacy and assembled plans remain valid, but the deterministic scene renderer
+# itself no longer draws playback UI and may use the full canvas except for a
+# small clipping guard. Keep descenders, underlines, and equation-box outlines
+# inside the frame without reserving a visible footer strip.
 RESERVED_BOTTOM_FRACTION = 0.16
+RENDER_BOTTOM_CLIP_GUARD_FRACTION = 0.025
+RENDER_SAFE_BOTTOM = 1.0 - RENDER_BOTTOM_CLIP_GUARD_FRACTION  # 0.975
 SAFE_MARGIN_X = 0.03
 SAFE_TOP = 0.02
 SAFE_BOTTOM = 1.0 - RESERVED_BOTTOM_FRACTION  # 0.84
@@ -97,6 +102,8 @@ __all__ = [
     "LAYOUT_CONTRACT_VERSION",
     "LEGACY_LAYOUT_CONTRACT_VERSION",
     "QUALITY_POLICY_VERSION",
+    "RENDER_BOTTOM_CLIP_GUARD_FRACTION",
+    "RENDER_SAFE_BOTTOM",
     "LayoutContract",
     "RESERVED_BOTTOM_FRACTION",
     "SAFE_BOTTOM",

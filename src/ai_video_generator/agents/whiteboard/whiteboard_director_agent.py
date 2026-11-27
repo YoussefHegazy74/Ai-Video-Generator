@@ -291,6 +291,72 @@ class WhiteboardDirectorAgent:
                 for cue in highlight.get("cues") or []
                 if isinstance(cue, dict)
             ]
+        diagrams = normalized.get("diagrams")
+        if isinstance(diagrams, list) and len(diagrams) > 2:
+            kept = [item for item in diagrams if isinstance(item, dict)][:2]
+            normalized["diagrams"] = kept
+            kept_ids = {
+                str(item.get("diagram_id"))
+                for item in kept
+                if item.get("diagram_id")
+            }
+            steps = normalized.get("steps")
+            if isinstance(steps, list):
+                adjusted = []
+                for step in steps:
+                    if not isinstance(step, dict):
+                        adjusted.append(step)
+                        continue
+                    diagram_id = step.get("diagram_id")
+                    if diagram_id and str(diagram_id) not in kept_ids:
+                        step.pop("diagram_id", None)
+                        if not (step.get("text") or step.get("expression")):
+                            continue
+                    adjusted.append(step)
+                normalized["steps"] = adjusted
+        objective = str(normalized.get("objective") or "").casefold()
+        ml_terms = (
+            "machine learning",
+            "neural",
+            "dataset",
+            "training",
+            "classification",
+            "regression",
+            "clustering",
+            "model",
+        )
+        if any(term in objective for term in ml_terms):
+            allowed_types = {"flowchart", "equation_steps", "rectangle"}
+            current = [
+                item
+                for item in normalized.get("diagrams") or []
+                if isinstance(item, dict)
+            ]
+            kept = [
+                item for item in current
+                if str(item.get("diagram_type")) in allowed_types
+            ]
+            if len(kept) != len(current):
+                normalized["diagrams"] = kept
+                kept_ids = {
+                    str(item.get("diagram_id"))
+                    for item in kept
+                    if item.get("diagram_id")
+                }
+                steps = normalized.get("steps")
+                if isinstance(steps, list):
+                    adjusted = []
+                    for step in steps:
+                        if not isinstance(step, dict):
+                            adjusted.append(step)
+                            continue
+                        diagram_id = step.get("diagram_id")
+                        if diagram_id and str(diagram_id) not in kept_ids:
+                            step.pop("diagram_id", None)
+                            if not (step.get("text") or step.get("expression")):
+                                continue
+                        adjusted.append(step)
+                    normalized["steps"] = adjusted
         return normalized
 
     def _generate_semantic(
@@ -318,7 +384,7 @@ class WhiteboardDirectorAgent:
                 response_schema_name="SemanticWhiteboardPlan",
                 response_schema=semantic_whiteboard_schema(),
                 temperature=self._temperature,
-                max_output_tokens=1800,
+                max_output_tokens=900,
                 metadata={
                     "agent": f"{self.agent_name}_semantic",
                     "prompt_version": SEMANTIC_WHITEBOARD_PROMPT_VERSION,
@@ -350,6 +416,118 @@ class WhiteboardDirectorAgent:
                         str(exc),
                         raw_output=response.content,
                     ) from exc
+                if isinstance(payload, dict) and "drawing" not in payload:
+                    step_fields = {
+                        "step_id",
+                        "segment_id",
+                        "text",
+                        "expression",
+                        "diagram_id",
+                        "highlight",
+                        "language",
+                        "direction",
+                        "alignment",
+                        "semantic_role",
+                        "explanation",
+                    }
+                    steps = payload.get("steps")
+                    if isinstance(steps, list):
+                        for step in steps:
+                            if isinstance(step, dict):
+                                for key in list(step):
+                                    if key not in step_fields:
+                                        step.pop(key, None)
+                    objective = str(
+                        payload.get("objective")
+                        or planning_input.scene.objective
+                        or ""
+                    ).casefold()
+                    ml_terms = (
+                        "machine learning",
+                        "neural",
+                        "dataset",
+                        "training",
+                        "classification",
+                        "regression",
+                        "clustering",
+                        "model",
+                    )
+                    diagrams = payload.get("diagrams")
+                    if isinstance(diagrams, list):
+                        valid = []
+                        for diagram in diagrams:
+                            if not isinstance(diagram, dict):
+                                continue
+                            if str(diagram.get("diagram_type")) == "flowchart":
+                                data = diagram.get("data")
+                                if not isinstance(data, dict) or not data.get("edges"):
+                                    continue
+                            valid.append(diagram)
+                        if len(valid) != len(diagrams):
+                            payload["diagrams"] = valid
+                            kept_ids = {
+                                str(item.get("diagram_id"))
+                                for item in valid
+                                if item.get("diagram_id")
+                            }
+                            steps = payload.get("steps")
+                            if isinstance(steps, list):
+                                adjusted = []
+                                for step in steps:
+                                    if not isinstance(step, dict):
+                                        adjusted.append(step)
+                                        continue
+                                    diagram_id = step.get("diagram_id")
+                                    if (
+                                        diagram_id
+                                        and str(diagram_id) not in kept_ids
+                                    ):
+                                        step.pop("diagram_id", None)
+                                        if not (
+                                            step.get("text")
+                                            or step.get("expression")
+                                        ):
+                                            continue
+                                    adjusted.append(step)
+                                payload["steps"] = adjusted
+                    if any(term in objective for term in ml_terms):
+                        allowed = {"flowchart", "equation_steps", "rectangle"}
+                        diagrams = [
+                            item
+                            for item in payload.get("diagrams") or []
+                            if isinstance(item, dict)
+                        ]
+                        kept = [
+                            item for item in diagrams
+                            if str(item.get("diagram_type")) in allowed
+                        ]
+                        if len(kept) != len(diagrams):
+                            payload["diagrams"] = kept
+                            kept_ids = {
+                                str(item.get("diagram_id"))
+                                for item in kept
+                                if item.get("diagram_id")
+                            }
+                            steps = payload.get("steps")
+                            if isinstance(steps, list):
+                                adjusted = []
+                                for step in steps:
+                                    if not isinstance(step, dict):
+                                        adjusted.append(step)
+                                        continue
+                                    diagram_id = step.get("diagram_id")
+                                    if (
+                                        diagram_id
+                                        and str(diagram_id) not in kept_ids
+                                    ):
+                                        step.pop("diagram_id", None)
+                                        if not (
+                                            step.get("text")
+                                            or step.get("expression")
+                                        ):
+                                            continue
+                                    adjusted.append(step)
+                                payload["steps"] = adjusted
                 try:
                     if isinstance(payload, dict) and "drawing" in payload:
                         # Compatibility adapter: accept an existing validated

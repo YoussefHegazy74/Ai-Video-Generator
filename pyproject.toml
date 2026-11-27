@@ -14,12 +14,22 @@ dependencies = [
   "PyYAML>=6,<7",
   "python-dotenv>=1,<2",
   "jsonschema>=4.23,<5",
+  "httpx>=0.27,<1",
   "pypdf>=5,<7",
 ]
 
 [project.optional-dependencies]
 google = ["google-genai>=2,<3"]
 groq = ["groq>=1,<2"]
+# Local neural narration. On Python 3.14 install kokoro-onnx with
+# --ignore-requires-python (its metadata still declares <3.14).
+tts = [
+  "piper-tts>=1.8,<2",
+  "kokoro-onnx>=0.6,<0.7",
+  "edge-tts>=7,<8",
+  "arabic-reshaper>=3,<4",
+  "python-bidi>=0.6,<1",
+]
 dev = ["pytest>=8,<10", "reportlab>=4,<5"]
 web = [
   "fastapi>=0.115,<1",

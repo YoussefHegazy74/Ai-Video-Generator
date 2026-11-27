@@ -23,6 +23,9 @@ from ai_video_generator.core.exceptions import (
 from ai_video_generator.core.settings import load_settings
 from ai_video_generator.integrations.gemini_llm_client import GeminiLLMClient
 from ai_video_generator.integrations.groq_llm_client import GroqLLMClient
+from ai_video_generator.integrations.opencode_go_llm_client import (
+    OpenCodeGoLLMClient,
+)
 from ai_video_generator.integrations.provider_factory import (
     build_llm_client,
     build_provider,
@@ -51,18 +54,24 @@ def test_project_configuration_resolves_planning_and_validation_policy():
     assert settings.planning.whiteboard_style == "clean_whiteboard"
     assert settings.planning.background_color == "#F8FAFC"
     assert settings.planning.calibrate_script_durations is True
-    assert settings.planning.speech_words_per_second == 2.8
+    assert settings.planning.speech_words_per_second is None
     assert settings.validation.min_scene_duration_seconds == 5.0
     assert settings.validation.max_scene_duration_seconds == 120.0
     assert settings.validation.require_audio is True
     assert settings.assembly.width == 1280
     assert settings.assembly.height == 720
-    assert settings.llm.provider == "groq"
+    assert settings.llm.provider == "opencode_go"
     assert settings.llm.model == "gemini-3.8-flash"
     assert settings.llm.groq_model == "openai/gpt-oss-120b"
-    assert settings.llm.selected_model == "openai/gpt-oss-120b"
+    assert settings.llm.opencode_model == "deepseek-v4.1-flash"
+    assert settings.llm.opencode_base_url == (
+        "https://opencode.ai/inference/go/v1"
+    )
+    assert settings.llm.opencode_reasoning == "disabled"
+    assert settings.llm.selected_model == "deepseek-v4.1-flash"
     assert settings.llm.max_attempts == 3
     assert settings.llm.max_output_tokens == 8192
+    assert settings.llm.max_job_cost_usd == 2.0
 
 
 def test_environment_overrides_reach_planning_settings():
@@ -84,6 +93,10 @@ def test_llm_environment_overrides_reach_settings():
         {
             "AIVG_LLM_MODEL": "gemini-test-model",
             "AIVG_LLM_GROQ_MODEL": "groq-test-model",
+            "AIVG_LLM_OPENCODE_MODEL": "opencode-test-model",
+            "AIVG_LLM_OPENCODE_BASE_URL": "https://example.test/v1",
+            "AIVG_LLM_OPENCODE_REASONING": "low",
+            "AIVG_LLM_MAX_JOB_COST_USD": "1.25",
             "AIVG_LLM_TEMPERATURE": "0.4",
             "AIVG_LLM_MAX_ATTEMPTS": "5",
             "AIVG_LLM_TIMEOUT_SECONDS": "45",
@@ -92,6 +105,10 @@ def test_llm_environment_overrides_reach_settings():
 
     assert settings.llm.model == "gemini-test-model"
     assert settings.llm.groq_model == "groq-test-model"
+    assert settings.llm.opencode_model == "opencode-test-model"
+    assert settings.llm.opencode_base_url == "https://example.test/v1"
+    assert settings.llm.opencode_reasoning == "low"
+    assert settings.llm.max_job_cost_usd == 1.25
     assert settings.llm.temperature == 0.4
     assert settings.llm.max_attempts == 5
     assert settings.llm.timeout_seconds == 45.0
@@ -105,12 +122,14 @@ def test_unsupported_llm_provider_is_rejected():
 def test_planning_factory_requires_credentials_when_no_client_is_injected():
     settings = _settings()
 
-    with pytest.raises(ConfigurationError, match="GROQ_API_KEY"):
+    with pytest.raises(ConfigurationError, match="OPENCODE_API_KEY"):
         build_planning_pipeline(settings)
 
 
-def test_planning_factory_fails_fast_when_the_groq_sdk_is_missing(monkeypatch):
-    settings = _settings({"GROQ_API_KEY": "test-key"})
+def test_planning_factory_supports_explicit_groq_selection(monkeypatch):
+    settings = _settings(
+        {"AIVG_LLM_PROVIDER": "groq", "GROQ_API_KEY": "test-key"}
+    )
     monkeypatch.setitem(sys.modules, "groq", None)
 
     with pytest.raises(ConfigurationError, match="groq is not installed"):
@@ -134,9 +153,23 @@ def test_build_llm_client_uses_configured_model_and_injected_transport():
 
     client = build_llm_client(settings, client=sdk_client)
 
+    assert isinstance(client, OpenCodeGoLLMClient)
+    assert client.model == "deepseek-v4.1-flash"
+    assert client.base_url == "https://opencode.ai/inference/go/v1"
+    assert client.max_attempts == 3
+    assert client.max_job_cost_usd == 2.0
+    assert client.reasoning == "disabled"
+
+
+def test_build_llm_client_still_supports_explicit_groq_selection():
+    settings = _settings(
+        {"AIVG_LLM_PROVIDER": "groq", "GROQ_API_KEY": "test-key"}
+    )
+
+    client = build_llm_client(settings, client=object())
+
     assert isinstance(client, GroqLLMClient)
     assert client.model == "openai/gpt-oss-120b"
-    assert client.max_attempts == 3
 
 
 def test_build_llm_client_selects_gemini_when_configured():
@@ -152,11 +185,16 @@ def test_build_llm_client_selects_gemini_when_configured():
 
 
 def test_build_llm_client_requires_the_selected_provider_key():
+    opencode = _settings()
+    with pytest.raises(ConfigurationError, match="OPENCODE_API_KEY"):
+        build_llm_client(opencode)
+
     gemini = _settings({"AIVG_LLM_PROVIDER": "gemini"})
     with pytest.raises(ConfigurationError, match="GEMINI_API_KEY"):
         build_llm_client(gemini)
 
     # An injected transport bypasses credential checks by design for tests.
+    assert build_llm_client(opencode, client=object()) is not None
     assert build_llm_client(gemini, client=object()) is not None
 
 
@@ -170,7 +208,8 @@ def test_planning_factory_uses_the_configured_duration_policy(fake_llm_factory):
     assert components.duration_limits.maximum_seconds == 120.0
     assert components.runtime_options.whiteboard_style == "clean_whiteboard"
     assert components.planning.duration_limits is components.duration_limits
-    assert components.planning.speech_words_per_second == 2.8
+    assert components.planning.speech_words_per_second is None
+    assert components.planning.calibrate_durations is True
 
 
 def test_missing_gemini_credentials_fail_with_a_clear_typed_error(tmp_path):

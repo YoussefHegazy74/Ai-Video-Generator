@@ -22,6 +22,7 @@ from ...models.scene import (
     MAX_SCENE_SEGMENTS,
     MAX_SEGMENT_KEY_POINTS,
     SCENE_SCRIPT_SCHEMA_VERSION,
+    SUPPORTED_SCENE_SCRIPT_SCHEMA_VERSIONS,
 )
 from ...whiteboard.board_layout import (
     MAX_BOARD_REGIONS,
@@ -84,7 +85,7 @@ SCENE_SCRIPT_OUTPUT_SCHEMA: dict[str, Any] = {
     "properties": {
         "schema_version": {
             "type": "string",
-            "enum": [SCENE_SCRIPT_SCHEMA_VERSION],
+            "enum": sorted(SUPPORTED_SCENE_SCRIPT_SCHEMA_VERSIONS),
         },
         "scene_id": _ID,
         "language": {
@@ -111,6 +112,98 @@ SCENE_SCRIPT_OUTPUT_SCHEMA: dict[str, Any] = {
                         "type": "string",
                         "minLength": 1,
                         "maxLength": MAX_NARRATION_SEGMENT_TEXT_LENGTH,
+                    },
+                    "speech_text": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": MAX_NARRATION_SEGMENT_TEXT_LENGTH,
+                    },
+                    "visual_text": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": MAX_NARRATION_SEGMENT_TEXT_LENGTH,
+                    },
+                    "delivery_intent": {
+                        "type": "string",
+                        "enum": [
+                            "explain",
+                            "emphasize",
+                            "question",
+                            "reassure",
+                            "example",
+                            "contrast",
+                            "conclude",
+                        ],
+                    },
+                    "pause_hints": {
+                        "type": "array",
+                        "maxItems": 12,
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": False,
+                            "required": ["after_text", "duration_ms"],
+                            "properties": {
+                                "after_text": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                },
+                                "duration_ms": {
+                                    "type": "integer",
+                                    "minimum": 60,
+                                    "maximum": 2000,
+                                },
+                                "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                        "sentence",
+                                        "clause",
+                                        "emphasis",
+                                        "transition",
+                                    ],
+                                },
+                            },
+                        },
+                    },
+                    "emphasis_hints": {
+                        "type": "array",
+                        "maxItems": 12,
+                        "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300,
+                        },
+                    },
+                    "pronunciation_hints": {
+                        "type": "array",
+                        "maxItems": 20,
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": False,
+                            "required": ["term"],
+                            "properties": {
+                                "term": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                },
+                                "spoken": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                },
+                                "ipa": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                },
+                                "language": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32,
+                                },
+                            },
+                        },
                     },
                     "estimated_duration_seconds": {
                         "type": "number",

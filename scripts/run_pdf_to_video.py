@@ -131,6 +131,15 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
         help="Maximum number of lesson scenes (1-8, default: 5)",
     )
     parser.add_argument(
+        "--max-chars-per-page",
+        type=int,
+        default=4000,
+        help=(
+            "Maximum source characters retained per page before planning "
+            "(default: 4000; raise for dense long-form source pages)"
+        ),
+    )
+    parser.add_argument(
         "--output-dir",
         default=None,
         help=(
@@ -239,8 +248,12 @@ def _write_usage(path: str | None, workflow, settings) -> None:
     try:
         client = workflow._get_llm_client()
         usage_history = list(getattr(client, "usage_history", []))
+        list_cost_usd = getattr(client, "list_cost_usd", None)
+        session_id = getattr(client, "session_id", None)
     except Exception:
         usage_history = []
+        list_cost_usd = None
+        session_id = None
     usage_path = Path(path).expanduser().resolve()
     usage_path.parent.mkdir(parents=True, exist_ok=True)
     usage_path.write_text(
@@ -248,6 +261,8 @@ def _write_usage(path: str | None, workflow, settings) -> None:
             {
                 "provider": settings.llm.provider,
                 "model": settings.llm.selected_model,
+                "list_cost_usd": list_cost_usd,
+                "session_id": session_id,
                 "requests": usage_history,
             },
             indent=2,
@@ -295,6 +310,7 @@ def main(argv: list[str] | None = None) -> int:
             style_guidance=args.style_guidance,
             learning_objectives=tuple(args.objective or ()),
             max_scenes=args.max_scenes,
+            max_chars_per_page=args.max_chars_per_page,
             ocr_language=args.ocr_language,
             render_source_figures=not args.no_source_figures,
             owner_id=args.owner_id,

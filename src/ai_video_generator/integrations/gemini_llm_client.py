@@ -63,12 +63,7 @@ _ALLOWED_SCHEMA_KEYS = frozenset(
         "anyOf",
         "description",
         "enum",
-        "format",
         "items",
-        "maxItems",
-        "maximum",
-        "minItems",
-        "minimum",
         "nullable",
         "properties",
         "required",
@@ -521,6 +516,10 @@ class GeminiLLMClient:
             "response_json_schema": schema,
             "max_output_tokens": self.max_output_tokens,
         }
+        if "gemini-3." in self.model or "gemini-4" in self.model:
+            config["thinking_config"] = {"thinking_level": "low"}
+        elif self.model.startswith("gemini-2.5-"):
+            config["thinking_config"] = {"thinking_budget": 0}
         sampling_parameters_sent = _supports_temperature(self.model)
         if sampling_parameters_sent:
             config["temperature"] = request.temperature

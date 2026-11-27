@@ -208,6 +208,24 @@ def _merge_scene(
         if isinstance(point, Mapping):
             source_ids.update(str(item) for item in point.get("source_ids") or [])
 
+    tick_action_ids: set[str] = set()
+    for diagram in whiteboard.get("diagrams") or []:
+        if not isinstance(diagram, Mapping):
+            continue
+        if str(diagram.get("diagram_type")) not in {
+            "number_line",
+            "coordinate_graph",
+        }:
+            continue
+        for item in diagram.get("objects") or []:
+            if not isinstance(item, Mapping):
+                continue
+            if str(item.get("role")) not in {"axis", "line"}:
+                continue
+            tick_action_ids.update(
+                str(action_id) for action_id in item.get("action_ids") or []
+            )
+
     visible_texts: list[str] = []
     actions: list[dict[str, Any]] = []
     for action in (whiteboard.get("drawing") or {}).get("actions") or []:
@@ -227,7 +245,10 @@ def _merge_scene(
             actions.append(dict(action))
             if action.get("text"):
                 visible_texts.append(str(action["text"]))
-            if action.get("label"):
+            if (
+                action.get("label")
+                and str(action.get("action_id")) not in tick_action_ids
+            ):
                 visible_texts.append(str(action["label"]))
     figures = tuple(
         dict(item)

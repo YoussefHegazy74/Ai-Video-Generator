@@ -1,10 +1,13 @@
 """Deterministic video assembly planning and FFmpeg rendering.
 
 The renderer normalizes every clip to one video/audio format, adds optional
-intro/outro cards and scene/progress overlays, and concatenates in explicit
-``scene_index`` order. Supported transitions are hard cuts and non-overlapping
-fade-through-black; overlapping crossfades are intentionally not offered because
-they trim clip edges and can truncate narration.
+intro/outro cards, and concatenates in explicit ``scene_index`` order. Scene
+title overlays are legacy opt-in UI: the dark footer, chapter title, and
+"Scene X of Y" progress display are no longer rendered, and both overlay options
+default to disabled. Supported transitions are hard cuts and non-overlapping
+clip-edge fades through black or the whiteboard background (#F8FAFC);
+overlapping crossfades are intentionally not offered because they trim clip
+edges and can truncate narration.
 """
 
 from __future__ import annotations
@@ -15,13 +18,14 @@ from pathlib import Path
 from typing import Any, Callable, Literal
 
 from PIL import Image, ImageDraw
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from ai_video_generator.core.constants import (
     ASSEMBLY_SCHEMA_VERSION,
     TransitionStyle,
 )
 from ai_video_generator.core.exceptions import (
+    AppError,
     AssemblyInputError,
     AssemblyRenderError,
     MediaProbeError,
@@ -30,15 +34,28 @@ from ai_video_generator.video.continuity import validate_scene_set_structure
 from ai_video_generator.video.media_probe import FFmpegTools, MediaInfo, file_sha256
 from ai_video_generator.video.generation_contract import SceneSet, utc_now
 from ai_video_generator.video.text_rendering import (
+    contains_arabic,
+    contains_latin,
     contrasting_text_color,
     draw_grid,
     draw_wrapped,
     load_font,
     parse_color,
+    shape_arabic,
     wrap_text,
 )
 
 ProgressCallback = Callable[[str, float], None]
+
+#: Canonical whiteboard background used by padding, title cards, and fade_white.
+BACKGROUND_COLOR = "#F8FAFC"
+FADE_TRANSITIONS = frozenset(
+    {TransitionStyle.FADE_BLACK, TransitionStyle.FADE_WHITE}
+)
+_FADE_COLORS = {
+    TransitionStyle.FADE_BLACK: "black",
+    TransitionStyle.FADE_WHITE: BACKGROUND_COLOR,
+}
 
 
 class AssemblyOptions(BaseModel):
@@ -52,7 +69,7 @@ class AssemblyOptions(BaseModel):
     outro_subtitle: str | None = None
     intro_duration_seconds: float = Field(default=2.5, gt=0, le=30)
     outro_duration_seconds: float = Field(default=2.5, gt=0, le=30)
-    transition: TransitionStyle = TransitionStyle.FADE_BLACK
+    transition: TransitionStyle = TransitionStyle.FADE_WHITE
     transition_duration_seconds: float = Field(default=0.35, ge=0, le=2.0)
     width: int = Field(default=1280, ge=160)
     height: int = Field(default=720, ge=90)
@@ -62,23 +79,47 @@ class AssemblyOptions(BaseModel):
     sample_rate: Literal[44100, 48000] = 48000
     channels: Literal[2] = 2
     output_container: Literal["mp4", "mov"] = "mp4"
-    show_scene_titles: bool = True
-    show_progress: bool = True
+    show_scene_titles: bool = Field(
+        default=False,
+        description=(
+            "Legacy opt-in UI. When enabled, draws a compact scene-title chip "
+            "only; no footer, chapter title, or progress indicator is drawn."
+        ),
+    )
+    show_progress: bool = Field(
+        default=False,
+        description=(
+            "Legacy no-op retained for configuration compatibility. Progress "
+            "indicators are never composited into assembled videos."
+        ),
+    )
     audio_fade_seconds: float = Field(default=0.0, ge=0, le=1.0)
     duration_tolerance_seconds: float = Field(default=1.5, ge=0)
     render_timeout_seconds: float = Field(default=3600.0, gt=0)
     crf: int = Field(default=20, ge=0, le=51)
     preset: str = "veryfast"
 
+    @field_validator("width", "height")
+    @classmethod
+    def _even_output_dimension(cls, value: int) -> int:
+        if value % 2 != 0:
+            raise ValueError(
+                "width and height must be even; H.264 yuv420p requires "
+                "chroma-subsampled dimensions"
+            )
+        return value
+
     @model_validator(mode="after")
     def _validate_transition(self) -> "AssemblyOptions":
-        if (
-            self.transition == TransitionStyle.FADE_BLACK
-            and self.transition_duration_seconds <= 0
-        ):
-            raise ValueError("fade_black requires a positive transition duration")
-        if self.transition == TransitionStyle.FADE_BLACK:
-            shortest = min(self.intro_duration_seconds, self.outro_duration_seconds)
+        if self.transition in FADE_TRANSITIONS:
+            if self.transition_duration_seconds <= 0:
+                raise ValueError(
+                    f"{self.transition.value} requires a positive transition "
+                    "duration"
+                )
+            shortest = min(
+                self.intro_duration_seconds, self.outro_duration_seconds
+            )
             if self.transition_duration_seconds > shortest / 2:
                 raise ValueError(
                     "transition_duration_seconds must not exceed half of the "
@@ -179,9 +220,28 @@ class AssemblyManifest(BaseModel):
 
 
 def _effective_fade(options: AssemblyOptions, duration: float) -> float:
-    if options.transition != TransitionStyle.FADE_BLACK:
+    if options.transition not in FADE_TRANSITIONS:
         return 0.0
     return min(options.transition_duration_seconds, max(0.05, duration / 3))
+
+
+def _fade_filters(options: AssemblyOptions, duration: float) -> list[str]:
+    """Clip-edge fades that never trim or overlap a clip.
+
+    The fade-in starts at the clip's first frame and the fade-out ends at its
+    last frame; both operate within the existing duration, so audio timestamps
+    and concatenation boundaries are unchanged.
+    """
+
+    fade = _effective_fade(options, duration)
+    if fade <= 0:
+        return []
+    color = _FADE_COLORS[options.transition]
+    return [
+        f"fade=t=in:st=0:d={fade:.3f}:color={color}",
+        f"fade=t=out:st={max(0.0, duration - fade):.3f}:d={fade:.3f}:"
+        f"color={color}",
+    ]
 
 
 class FFmpegAssembler:
@@ -371,9 +431,10 @@ class FFmpegAssembler:
         assert entry.source_path is not None
         info = self.media_tools.probe(entry.source_path)
         duration = info.duration_seconds
-        fade = _effective_fade(self.options, duration)
+        # ``show_progress`` is a legacy no-op; only the explicit legacy title
+        # option may add a second input, so default renders stay single-input.
         overlay_path: Path | None = None
-        if self.options.show_scene_titles or self.options.show_progress:
+        if self.options.show_scene_titles:
             overlay_path = output_path.with_name(output_path.stem + "-overlay.png")
             self._create_scene_overlay(entry, overlay_path, scene_total)
 
@@ -381,24 +442,19 @@ class FFmpegAssembler:
             f"[0:v]scale={self.options.width}:{self.options.height}:"
             "force_original_aspect_ratio=decrease,"
             f"pad={self.options.width}:{self.options.height}:(ow-iw)/2:(oh-ih)/2:"
-            "color=#F8FAFC,setsar=1,"
+            f"color={BACKGROUND_COLOR},setsar=1,"
             f"fps={self.options.fps},format=yuv420p[base]"
         ]
         video_label = "base"
-        input_index = 1
         if overlay_path is not None:
-            filter_parts.append(f"[{input_index}:v]format=rgba[overlay]")
+            filter_parts.append("[1:v]format=rgba[overlay]")
             filter_parts.append(
                 f"[{video_label}][overlay]overlay=0:0:format=auto[composited]"
             )
             video_label = "composited"
-        fade_filters = []
-        if fade > 0:
-            fade_filters.append(f"fade=t=in:st=0:d={fade:.3f}")
-            fade_filters.append(
-                f"fade=t=out:st={max(0.0, duration - fade):.3f}:d={fade:.3f}"
-            )
-        video_chain = ",".join(fade_filters + ["format=yuv420p"])
+        video_chain = ",".join(
+            _fade_filters(self.options, duration) + ["format=yuv420p"]
+        )
         filter_parts.append(f"[{video_label}]{video_chain}[v]")
 
         audio_chain = [
@@ -484,15 +540,8 @@ class FFmpegAssembler:
         duration = entry.duration_seconds
         image_path = output_path.with_name(output_path.stem + "-card.png")
         self._create_title_card_image(entry, image_path)
-        fade = _effective_fade(self.options, duration)
-        fade_filters = []
-        if fade > 0:
-            fade_filters.append(f"fade=t=in:st=0:d={fade:.3f}")
-            fade_filters.append(
-                f"fade=t=out:st={max(0.0, duration - fade):.3f}:d={fade:.3f}"
-            )
         video_filter = ",".join(
-            fade_filters
+            _fade_filters(self.options, duration)
             + [
                 f"fps={self.options.fps}",
                 "format=yuv420p",
@@ -560,9 +609,9 @@ class FFmpegAssembler:
 
     def _create_title_card_image(self, entry: AssemblyEntry, path: Path) -> None:
         width, height = self.options.width, self.options.height
-        background = parse_color("#F8FAFC")
+        background = parse_color(BACKGROUND_COLOR)
         accent = parse_color("#2563EB")
-        text_color = contrasting_text_color("#F8FAFC")
+        text_color = contrasting_text_color(BACKGROUND_COLOR)
         grid = tuple(int(channel * 0.93 + 255 * 0.07) for channel in background)
         image = Image.new("RGB", (width, height), background)
         draw = ImageDraw.Draw(image)
@@ -572,7 +621,14 @@ class FFmpegAssembler:
             [(margin, height // 3 - 20), (margin + 10, height // 3 + 120)],
             fill=accent,
         )
-        title_font = load_font(max(30, width // 22), "bold")
+        title_arabic = contains_arabic(entry.title)
+        title_mixed = title_arabic and contains_latin(entry.title)
+        title_font = load_font(
+            max(30, width // 22),
+            "bold",
+            arabic=title_arabic,
+            mixed=title_mixed,
+        )
         subtitle_font = load_font(max(18, width // 48), "regular")
         draw_wrapped(
             draw,
@@ -583,8 +639,17 @@ class FFmpegAssembler:
             text_color,
             line_spacing=12,
             max_lines=3,
+            rtl=title_arabic,
         )
         if entry.section_title:
+            subtitle_arabic = contains_arabic(entry.section_title)
+            subtitle_font = load_font(
+                max(18, width // 48),
+                "regular",
+                arabic=subtitle_arabic,
+                mixed=subtitle_arabic
+                and contains_latin(entry.section_title),
+            )
             draw_wrapped(
                 draw,
                 entry.section_title,
@@ -594,44 +659,91 @@ class FFmpegAssembler:
                 accent,
                 line_spacing=8,
                 max_lines=2,
+                rtl=subtitle_arabic,
             )
         path.parent.mkdir(parents=True, exist_ok=True)
         image.save(path, format="PNG")
 
     def _create_scene_overlay(
-        self, entry: AssemblyEntry, path: Path, scene_total: int
+        self,
+        entry: AssemblyEntry,
+        path: Path,
+        scene_total: int | None = None,
     ) -> None:
+        """Render the legacy, opt-in scene-title chip.
+
+        The old dark bottom footer, chapter/section title, and "Scene X of Y"
+        progress label are intentionally gone. ``scene_total`` is accepted only
+        for call-site compatibility and is never drawn.
+        """
+
         width, height = self.options.width, self.options.height
         overlay = Image.new("RGBA", (width, height), (0, 0, 0, 0))
         draw = ImageDraw.Draw(overlay)
-        bar_height = max(54, height // 10)
-        top = height - bar_height
-        draw.rectangle([(0, top), (width, height)], fill=(15, 23, 42, 185))
-        font = load_font(max(14, width // 64), "regular")
-        small = load_font(max(12, width // 80), "regular")
-        margin = max(20, width // 48)
-        text_y = top + max(8, bar_height // 5)
-        if self.options.show_scene_titles:
-            label = entry.title
-            if entry.section_title:
-                label = f"{entry.section_title} · {label}"
-            max_width = width - 2 * margin - max(150, width // 6)
-            lines = wrap_text(draw, label, font, max_width)
+        # The legacy overlay is opt-in; never draw content unless the caller
+        # explicitly enabled it, even if this helper is invoked directly.
+        title = entry.title.strip() if self.options.show_scene_titles else ""
+        if title:
+            title_arabic = contains_arabic(title)
+            font = load_font(
+                max(16, width // 56),
+                "regular",
+                arabic=title_arabic,
+                mixed=title_arabic and contains_latin(title),
+            )
+            margin = max(24, width // 40)
+            max_text_width = min(
+                width - 2 * margin,
+                max(160, int(width * 0.55)),
+            )
+            lines = wrap_text(
+                draw,
+                title,
+                font,
+                max_text_width,
+                direction="rtl" if title_arabic else None,
+            )
             if len(lines) > 1:
                 lines = lines[:1]
                 lines[0] = lines[0].rstrip() + "…"
-            draw.text((margin, text_y), lines[0] if lines else "", font=font, fill=(248, 250, 252))
-        if self.options.show_progress:
-            progress_text = (
-                f"Scene {(entry.scene_index or 0) + 1} of {scene_total}"
+            visible = (
+                shape_arabic(lines[0])
+                if lines and title_arabic
+                else (lines[0] if lines else "")
             )
-            text_width = draw.textlength(progress_text, font=small)
-            draw.text(
-                (width - margin - text_width, text_y + 4),
-                progress_text,
-                font=small,
-                fill=(203, 213, 225),
-            )
+            if visible:
+                text_width = int(
+                    draw.textlength(
+                        visible,
+                        font=font,
+                        direction="rtl" if title_arabic else None,
+                    )
+                )
+                ascent, descent = font.getmetrics()
+                pad_x = max(12, width // 96)
+                pad_y = max(8, height // 90)
+                left = margin
+                top = margin
+                right = left + text_width + 2 * pad_x
+                bottom = top + ascent + descent + 2 * pad_y
+                draw.rounded_rectangle(
+                    [(left, top), (right, bottom)],
+                    radius=max(8, width // 128),
+                    fill=(255, 255, 255, 230),
+                    outline=(203, 213, 225, 255),
+                    width=max(1, width // 640),
+                )
+                text_x = left + pad_x
+                if title_arabic:
+                    text_x = right - pad_x - text_width
+                draw.text(
+                    (text_x, top + pad_y),
+                    visible,
+                    font=font,
+                    fill=(15, 23, 42, 255),
+                    direction="rtl" if title_arabic else None,
+                    language="ar" if title_arabic else None,
+                )
         path.parent.mkdir(parents=True, exist_ok=True)
         overlay.save(path, format="PNG")
 

@@ -299,6 +299,10 @@ class SceneGenerationService:
 
     def _provider_identity(self) -> dict:
         identity = getattr(self.provider, "cache_identity", None)
+        if isinstance(identity, dict):
+            # The deterministic provider exposes cache identity as a property;
+            # ignoring the dict skipped narrator, renderer, and speech versions.
+            return identity
         if callable(identity):
             try:
                 value = identity()
@@ -317,7 +321,7 @@ class SceneGenerationService:
         self, scene: SceneSpec, selected_seconds: float
     ) -> str:
         payload = {
-            "cache_schema": "1.0",
+            "cache_schema": "1.1",
             "scene": {
                 "schema_version": scene.schema_version,
                 "scene_id": scene.scene_id,
@@ -326,6 +330,13 @@ class SceneGenerationService:
                 "learning_objective": scene.learning_objective,
                 "section_title": scene.section_title,
                 "narration": scene.narration,
+                "speech_narration": scene.spoken_narration,
+                "speech_narration_sha256": scene.speech_narration_sha256,
+                "narration_segments": [
+                    segment.model_dump(mode="json")
+                    for segment in scene.narration_segments
+                ],
+                "language": scene.language,
                 "narration_sha256": scene.narration_sha256,
                 "target_duration_seconds": scene.target_duration_seconds,
                 "visual": scene.visual.model_dump(mode="json"),

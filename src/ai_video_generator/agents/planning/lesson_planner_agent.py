@@ -13,6 +13,8 @@ the PDF workflow service.
 
 from __future__ import annotations
 
+import re
+
 from ...models.base import ContractError, require_number
 from ..scene_planning.errors import (
     AgentOutputError,
@@ -107,6 +109,58 @@ class LessonPlannerAgent:
                 str(exc),
                 raw_output=response.content,
             ) from exc
+
+        if isinstance(payload, dict):
+            objectives = payload.get("learning_objectives")
+            if isinstance(objectives, list):
+                payload["learning_objectives"] = [
+                    item
+                    for item in objectives
+                    if isinstance(item, str) and item.strip()
+                ]
+            objectives = payload.get("learning_objectives") or []
+            canonical = {
+                re.sub(r"[^a-z0-9]+", " ", str(item).casefold()).strip(): item
+                for item in objectives
+                if isinstance(item, str) and item.strip()
+            }
+
+            def canonical_objective(value: str) -> str:
+                key = re.sub(r"[^a-z0-9]+", " ", value.casefold()).strip()
+                return canonical.get(key, value)
+
+            scenes = payload.get("scenes")
+            if isinstance(scenes, list):
+                for scene in scenes:
+                    if not isinstance(scene, dict):
+                        continue
+                    if isinstance(scene.get("objective"), str):
+                        scene["objective"] = canonical_objective(
+                            scene["objective"]
+                        )
+                    for key in ("topics", "covered_objectives"):
+                        values = scene.get(key)
+                        if isinstance(values, list):
+                            cleaned = [
+                                item
+                                for item in values
+                                if isinstance(item, str) and item.strip()
+                            ]
+                            if key == "covered_objectives":
+                                cleaned = [
+                                    canonical_objective(item) for item in cleaned
+                                ]
+                            scene[key] = cleaned
+                    if not scene.get("covered_objectives"):
+                        objective = scene.get("objective")
+                        if isinstance(objective, str):
+                            key = re.sub(
+                                r"[^a-z0-9]+", " ", objective.casefold()
+                            ).strip()
+                            if key in canonical:
+                                scene["covered_objectives"] = [
+                                    canonical[key]
+                                ]
 
         try:
             draft = parse_planner_output(payload, request)

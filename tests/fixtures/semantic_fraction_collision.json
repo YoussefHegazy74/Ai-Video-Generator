@@ -1,0 +1,52 @@
+{
+  "schema_version": "2.0",
+  "scene_id": "scene-001",
+  "objective": "Explain fractions and the numerator and denominator.",
+  "key_point": "A fraction represents part of a whole.",
+  "steps": [
+    {
+      "step_id": "s1",
+      "segment_id": "seg-1",
+      "text": "A fraction represents a part of a whole."
+    },
+    {
+      "step_id": "s2",
+      "segment_id": "seg-1",
+      "text": "The numerator is the top number.",
+      "diagram_id": "fraction-bar"
+    },
+    {
+      "step_id": "s3",
+      "segment_id": "seg-2",
+      "text": "A number line can show the same fraction.",
+      "diagram_id": "number-line"
+    }
+  ],
+  "diagrams": [
+    {
+      "diagram_id": "fraction-bar",
+      "diagram_type": "fraction_bar",
+      "purpose": "Show equal parts of one whole.",
+      "segment_id": "seg-1",
+      "labels": [
+        "1/2"
+      ],
+      "data": {
+        "partitions": 2,
+        "selected_partitions": 1
+      }
+    },
+    {
+      "diagram_id": "number-line",
+      "diagram_type": "number_line",
+      "purpose": "Show the same fraction on a number line.",
+      "segment_id": "seg-2",
+      "labels": [],
+      "data": {
+        "min": 0,
+        "max": 1,
+        "ticks": 5
+      }
+    }
+  ]
+}

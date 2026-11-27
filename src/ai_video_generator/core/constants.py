@@ -109,13 +109,17 @@ class ArtifactKind(str, Enum):
 class TransitionStyle(str, Enum):
     """Assembly transitions that are actually implemented.
 
-    ``FADE_BLACK`` is non-overlapping: each clip is faded to/from black at its
-    own edges and then concatenated. Narration is therefore not overlapped or
-    trimmed. Crossfades are intentionally unsupported.
+    Every fade style is non-overlapping: each clip is faded to/from its target
+    colour at its own edges and then concatenated. Narration is therefore never
+    overlapped or trimmed. ``FADE_WHITE`` fades through the whiteboard
+    background (#F8FAFC), which reads more softly than a dip to black on a
+    light board. Crossfades are intentionally unsupported because they consume
+    clip edges and can truncate narration.
     """
 
     CUT = "cut"
     FADE_BLACK = "fade_black"
+    FADE_WHITE = "fade_white"
 
 
 class TextRenderMode(str, Enum):

@@ -254,3 +254,33 @@ def test_lesson_pipeline_propagates_runtime_failures(
 
     with pytest.raises(RuntimeError, match="media stage failed"):
         pipeline.run(_lesson_plan(planning_input))
+
+
+def test_planning_pipeline_uses_measured_narration_duration(
+    planning_input, script_payload, whiteboard_payload, fake_llm_factory
+):
+    payloads = _payloads_for("scene-001", script_payload, whiteboard_payload)
+    llm = fake_llm_factory(*[copy.deepcopy(payload) for payload in payloads])
+    calls: list[str] = []
+
+    def probe(text: str) -> float:
+        calls.append(text)
+        return 12.0
+
+    planning = LessonPlanningPipeline(
+        ScriptAgent(llm),
+        WhiteboardDirectorAgent(llm),
+        VisualDesignAgent(llm),
+        ScenePackager(),
+        LIMITS,
+        narration_duration_probe=probe,
+    )
+
+    packages = planning.plan_lesson(_lesson_plan(planning_input))
+
+    assert calls
+    total = sum(
+        segment.estimated_duration_seconds
+        for segment in packages[0].script.segments
+    )
+    assert total == pytest.approx(12.0, abs=0.02)

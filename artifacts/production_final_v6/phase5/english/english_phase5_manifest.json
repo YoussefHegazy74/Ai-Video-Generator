@@ -1,0 +1,2772 @@
+{
+  "schema_version": "6.3-english-phase5",
+  "language": "en",
+  "provider": "kokoro",
+  "voice": "Kokoro af_heart",
+  "scene_set": "artifacts/final_videos/machine-learning-english-professional-v3/scene_set.json",
+  "scene_set_sha256": "ed20d1e11a318de6063ea37733fbd3147d24adb9d6dcef00e0291d3725034065",
+  "narration_policy": "approved English source recut only; no TTS; contiguous source runs; natural source pauses; one final normalization pass",
+  "master": {
+    "path": "artifacts/production_final_v6/phase5/english/english_phase5_master.wav",
+    "sha256": "af52614bae2be0dc2e8f85d94663af99cd0dc7e8b94046588a80d63ebdf9c84f",
+    "duration_seconds": 495.675,
+    "sample_rate": 24000,
+    "target_rms_dbfs": -20.0,
+    "normalization_gain_db": 5.248
+  },
+  "sections": [
+    {
+      "section": "frame",
+      "beats": [
+        "opening"
+      ]
+    },
+    {
+      "section": "data",
+      "beats": [
+        "dataset",
+        "data_collection",
+        "data_preprocessing"
+      ]
+    },
+    {
+      "section": "model",
+      "beats": [
+        "linear_regression",
+        "classification",
+        "clustering",
+        "neural_network"
+      ]
+    },
+    {
+      "section": "train",
+      "beats": [
+        "training",
+        "gradient_descent",
+        "overfitting"
+      ]
+    },
+    {
+      "section": "evaluate",
+      "beats": [
+        "leakage",
+        "precision_recall",
+        "calibration"
+      ]
+    },
+    {
+      "section": "deploy",
+      "beats": [
+        "deployment"
+      ]
+    },
+    {
+      "section": "closing",
+      "beats": [
+        "closing"
+      ]
+    }
+  ],
+  "beats": [
+    {
+      "beat_id": "opening",
+      "section": "frame",
+      "role": "opening",
+      "label": "Opening",
+      "title": "From examples to generalization",
+      "focus": "The model does not memorize one house",
+      "takeaway": "A model learns a reusable relationship from examples; the real test is whether it works on a new house.",
+      "composition": "house",
+      "case": "house",
+      "sentences": [
+        {
+          "sentence": "Instead of writing every decision rule by hand, we show a program many examples and let it learn a pattern from them.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-1",
+          "source_sentence_index": 3,
+          "source_scene_start": 19.83,
+          "source_scene_end": 26.855,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 0.0,
+          "end_seconds_in_beat": 7.025,
+          "duration_seconds": 7.025,
+          "master_start_seconds": 0.0,
+          "master_end_seconds": 7.025
+        },
+        {
+          "sentence": "The result is a model: a reusable mapping from input to prediction.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-1",
+          "source_sentence_index": 7,
+          "source_scene_start": 48.58,
+          "source_scene_end": 53.405,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 7.825,
+          "end_seconds_in_beat": 12.65,
+          "duration_seconds": 4.825,
+          "master_start_seconds": 7.825,
+          "master_end_seconds": 12.65
+        },
+        {
+          "sentence": "The model does not memorize one house; it learns a relationship that can be applied to another house.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-2",
+          "source_sentence_index": 7,
+          "source_scene_start": 92.73,
+          "source_scene_end": 98.74,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 13.45,
+          "end_seconds_in_beat": 19.46,
+          "duration_seconds": 6.01,
+          "master_start_seconds": 13.45,
+          "master_end_seconds": 19.46
+        }
+      ],
+      "runs": [
+        {
+          "first_source_sentence": [
+            "scene-001",
+            "seg-1",
+            3
+          ],
+          "last_source_sentence": [
+            "scene-001",
+            "seg-1",
+            3
+          ],
+          "start": 19.83,
+          "end": 27.105,
+          "duration_seconds": 7.275,
+          "start_method": "aligned_trim_digital_zero",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -240.0,
+          "end_dbfs": -89.19
+        },
+        {
+          "first_source_sentence": [
+            "scene-001",
+            "seg-1",
+            7
+          ],
+          "last_source_sentence": [
+            "scene-001",
+            "seg-1",
+            7
+          ],
+          "start": 48.33,
+          "end": 53.655,
+          "duration_seconds": 5.325,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -91.77,
+          "end_dbfs": -90.74
+        },
+        {
+          "first_source_sentence": [
+            "scene-001",
+            "seg-2",
+            7
+          ],
+          "last_source_sentence": [
+            "scene-001",
+            "seg-2",
+            7
+          ],
+          "start": 92.48,
+          "end": 99.04,
+          "duration_seconds": 6.56,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -88.85,
+          "end_dbfs": -92.56
+        }
+      ],
+      "audio": {
+        "path": "artifacts/production_final_v6/phase5/english/00_opening.wav",
+        "sha256": "7da327b7ca65e3ea48c21f27fd787eaf3de3d5154c5348a0169fe03114aaeede",
+        "duration_seconds": 19.76,
+        "sample_rate": 24000
+      },
+      "sentence_speech_seconds": 17.86,
+      "speech_seconds": 19.76,
+      "event_seconds": 19.76,
+      "start_seconds": 0.0,
+      "end_seconds": 19.76
+    },
+    {
+      "beat_id": "dataset",
+      "section": "data",
+      "role": "definition",
+      "label": "Dataset",
+      "title": "Dataset: samples, features, and labels",
+      "focus": "A dataset is a collection of examples",
+      "takeaway": "Rows are samples, columns are features, and the label is the answer the model predicts.",
+      "composition": "dataset",
+      "case": "house",
+      "sentences": [
+        {
+          "sentence": "A dataset is a collection of examples.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-3",
+          "source_sentence_index": 0,
+          "source_scene_start": 106.295,
+          "source_scene_end": 108.66,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 0.0,
+          "end_seconds_in_beat": 2.365,
+          "duration_seconds": 2.365,
+          "master_start_seconds": 19.76,
+          "master_end_seconds": 22.125
+        },
+        {
+          "sentence": "Each example is a sample, and each sample is described by features.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-3",
+          "source_sentence_index": 1,
+          "source_scene_start": 109.03,
+          "source_scene_end": 113.665,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 2.735,
+          "end_seconds_in_beat": 7.37,
+          "duration_seconds": 4.635,
+          "master_start_seconds": 22.495,
+          "master_end_seconds": 27.13
+        },
+        {
+          "sentence": "A feature is a measurable property, such as a house's size, age, or distance to the city center.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-3",
+          "source_sentence_index": 2,
+          "source_scene_start": 114.145,
+          "source_scene_end": 120.78,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 7.85,
+          "end_seconds_in_beat": 14.485,
+          "duration_seconds": 6.635,
+          "master_start_seconds": 27.61,
+          "master_end_seconds": 34.245
+        },
+        {
+          "sentence": "A label is the answer we want to predict, such as the price or whether an email is spam.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-3",
+          "source_sentence_index": 3,
+          "source_scene_start": 121.26,
+          "source_scene_end": 127.21,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 14.965,
+          "end_seconds_in_beat": 20.915,
+          "duration_seconds": 5.95,
+          "master_start_seconds": 34.725,
+          "master_end_seconds": 40.675
+        },
+        {
+          "sentence": "In supervised learning every training sample has a label, so the model can compare its prediction with the truth.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-3",
+          "source_sentence_index": 4,
+          "source_scene_start": 127.515,
+          "source_scene_end": 134.28,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 21.22,
+          "end_seconds_in_beat": 27.985,
+          "duration_seconds": 6.765,
+          "master_start_seconds": 40.98,
+          "master_end_seconds": 47.745
+        }
+      ],
+      "runs": [
+        {
+          "first_source_sentence": [
+            "scene-001",
+            "seg-3",
+            0
+          ],
+          "last_source_sentence": [
+            "scene-001",
+            "seg-3",
+            4
+          ],
+          "start": 106.295,
+          "end": 134.53,
+          "duration_seconds": 28.235,
+          "start_method": "aligned_trim_digital_zero",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -240.0,
+          "end_dbfs": -88.73
+        }
+      ],
+      "audio": {
+        "path": "artifacts/production_final_v6/phase5/english/01_dataset.wav",
+        "sha256": "78ad467d5d4e32230cf9159b31c001de785cb691df8eb4e867e3b9c5b31ebc64",
+        "duration_seconds": 28.235,
+        "sample_rate": 24000
+      },
+      "sentence_speech_seconds": 26.35,
+      "speech_seconds": 28.235,
+      "event_seconds": 28.235,
+      "start_seconds": 19.76,
+      "end_seconds": 47.995
+    },
+    {
+      "beat_id": "data_collection",
+      "section": "data",
+      "role": "workflow",
+      "label": "Data collection",
+      "title": "From the decision to a clean dataset",
+      "focus": "Split into training, validation, and test sets",
+      "takeaway": "Start from the decision, collect representative data, inspect it, and split before preprocessing.",
+      "composition": "data_collection",
+      "case": "house",
+      "sentences": [
+        {
+          "sentence": "A complete workflow starts with problem definition.",
+          "source_scene": "scene-005",
+          "source_segment": "seg-1",
+          "source_sentence_index": 0,
+          "source_scene_start": 0.025,
+          "source_scene_end": 3.08,
+          "alignment_confidence": "medium",
+          "alignment_complete": false,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 0.025,
+          "end_seconds_in_beat": 3.08,
+          "duration_seconds": 3.055,
+          "master_start_seconds": 48.02,
+          "master_end_seconds": 51.075
+        },
+        {
+          "sentence": "Decide what the model will predict, who will use the prediction, and what errors are acceptable.",
+          "source_scene": "scene-005",
+          "source_segment": "seg-1",
+          "source_sentence_index": 1,
+          "source_scene_start": 3.49,
+          "source_scene_end": 8.87,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 3.49,
+          "end_seconds_in_beat": 8.87,
+          "duration_seconds": 5.38,
+          "master_start_seconds": 51.485,
+          "master_end_seconds": 56.865
+        },
+        {
+          "sentence": "Collect data that match the real use case.",
+          "source_scene": "scene-005",
+          "source_segment": "seg-1",
+          "source_sentence_index": 2,
+          "source_scene_start": 9.275,
+          "source_scene_end": 11.875,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 9.275,
+          "end_seconds_in_beat": 11.875,
+          "duration_seconds": 2.6,
+          "master_start_seconds": 57.27,
+          "master_end_seconds": 59.87
+        },
+        {
+          "sentence": "Inspect the data, correct obvious label errors, and record ambiguous cases.",
+          "source_scene": "scene-005",
+          "source_segment": "seg-1",
+          "source_sentence_index": 3,
+          "source_scene_start": 12.22,
+          "source_scene_end": 17.605,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 12.22,
+          "end_seconds_in_beat": 17.605,
+          "duration_seconds": 5.385,
+          "master_start_seconds": 60.215,
+          "master_end_seconds": 65.6
+        },
+        {
+          "sentence": "Split into training, validation, and test sets before fitting preprocessing.",
+          "source_scene": "scene-005",
+          "source_segment": "seg-1",
+          "source_sentence_index": 4,
+          "source_scene_start": 18.02,
+          "source_scene_end": 22.985,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 18.02,
+          "end_seconds_in_beat": 22.985,
+          "duration_seconds": 4.965,
+          "master_start_seconds": 66.015,
+          "master_end_seconds": 70.98
+        },
+        {
+          "sentence": "The validation set guides choices such as architecture, learning rate, and early stopping.",
+          "source_scene": "scene-004",
+          "source_segment": "seg-1",
+          "source_sentence_index": 2,
+          "source_scene_start": 7.335,
+          "source_scene_end": 13.29,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 23.535,
+          "end_seconds_in_beat": 29.49,
+          "duration_seconds": 5.955,
+          "master_start_seconds": 71.53,
+          "master_end_seconds": 77.485
+        }
+      ],
+      "runs": [
+        {
+          "first_source_sentence": [
+            "scene-005",
+            "seg-1",
+            0
+          ],
+          "last_source_sentence": [
+            "scene-005",
+            "seg-1",
+            4
+          ],
+          "start": 0.0,
+          "end": 22.985,
+          "duration_seconds": 22.985,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_trim_digital_zero",
+          "edge_silent": true,
+          "start_dbfs": -75.14,
+          "end_dbfs": -240.0
+        },
+        {
+          "first_source_sentence": [
+            "scene-004",
+            "seg-1",
+            2
+          ],
+          "last_source_sentence": [
+            "scene-004",
+            "seg-1",
+            2
+          ],
+          "start": 7.085,
+          "end": 13.54,
+          "duration_seconds": 6.455,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -72.04,
+          "end_dbfs": -86.91
+        }
+      ],
+      "audio": {
+        "path": "artifacts/production_final_v6/phase5/english/02_data_collection.wav",
+        "sha256": "26ef72badd0c44ae6644915bf0e9243959754ffff520cee9c5cced89017ee51a",
+        "duration_seconds": 29.74,
+        "sample_rate": 24000
+      },
+      "sentence_speech_seconds": 27.34,
+      "speech_seconds": 29.74,
+      "event_seconds": 29.74,
+      "start_seconds": 47.995,
+      "end_seconds": 77.735
+    },
+    {
+      "beat_id": "data_preprocessing",
+      "section": "data",
+      "role": "rationale",
+      "label": "Data quality and bias",
+      "title": "Data quality and bias",
+      "focus": "Data quality and bias deserve",
+      "takeaway": "Labels can be wrong, features can be missing, and the same model can fail on a different season or population.",
+      "composition": "dataset",
+      "case": "house",
+      "sentences": [
+        {
+          "sentence": "Data quality and bias deserve as much attention as model architecture.",
+          "source_scene": "scene-004",
+          "source_segment": "seg-4",
+          "source_sentence_index": 0,
+          "source_scene_start": 171.905,
+          "source_scene_end": 176.53,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 0.25,
+          "end_seconds_in_beat": 4.875,
+          "duration_seconds": 4.625,
+          "master_start_seconds": 77.985,
+          "master_end_seconds": 82.61
+        },
+        {
+          "sentence": "Labels can be wrong or ambiguous.",
+          "source_scene": "scene-004",
+          "source_segment": "seg-4",
+          "source_sentence_index": 1,
+          "source_scene_start": 176.925,
+          "source_scene_end": 179.715,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 5.27,
+          "end_seconds_in_beat": 8.06,
+          "duration_seconds": 2.79,
+          "master_start_seconds": 83.005,
+          "master_end_seconds": 85.795
+        },
+        {
+          "sentence": "Features can be missing or measured differently across sites.",
+          "source_scene": "scene-004",
+          "source_segment": "seg-4",
+          "source_sentence_index": 2,
+          "source_scene_start": 180.08,
+          "source_scene_end": 183.55,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 8.425,
+          "end_seconds_in_beat": 11.895,
+          "duration_seconds": 3.47,
+          "master_start_seconds": 86.16,
+          "master_end_seconds": 89.63
+        },
+        {
+          "sentence": "A model trained on summer photographs may fail in winter.",
+          "source_scene": "scene-004",
+          "source_segment": "seg-4",
+          "source_sentence_index": 3,
+          "source_scene_start": 183.965,
+          "source_scene_end": 187.455,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 12.31,
+          "end_seconds_in_beat": 15.8,
+          "duration_seconds": 3.49,
+          "master_start_seconds": 90.045,
+          "master_end_seconds": 93.535
+        },
+        {
+          "sentence": "Clear scope, good data, and honest evaluation matter more than a complicated model.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-4",
+          "source_sentence_index": 10,
+          "source_scene_start": 213.175,
+          "source_scene_end": 218.655,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 16.35,
+          "end_seconds_in_beat": 21.83,
+          "duration_seconds": 5.48,
+          "master_start_seconds": 94.085,
+          "master_end_seconds": 99.565
+        }
+      ],
+      "runs": [
+        {
+          "first_source_sentence": [
+            "scene-004",
+            "seg-4",
+            0
+          ],
+          "last_source_sentence": [
+            "scene-004",
+            "seg-4",
+            3
+          ],
+          "start": 171.655,
+          "end": 187.705,
+          "duration_seconds": 16.05,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -70.37,
+          "end_dbfs": -80.24
+        },
+        {
+          "first_source_sentence": [
+            "scene-001",
+            "seg-4",
+            10
+          ],
+          "last_source_sentence": [
+            "scene-001",
+            "seg-4",
+            10
+          ],
+          "start": 213.175,
+          "end": 218.955,
+          "duration_seconds": 5.78,
+          "start_method": "aligned_trim_digital_zero",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -240.0,
+          "end_dbfs": -79.53
+        }
+      ],
+      "audio": {
+        "path": "artifacts/production_final_v6/phase5/english/03_data_preprocessing.wav",
+        "sha256": "7d1255e5d83025e7ee725595053c74f4cd1856ee1a125629d69c50c2a0831576",
+        "duration_seconds": 22.13,
+        "sample_rate": 24000
+      },
+      "sentence_speech_seconds": 19.855,
+      "speech_seconds": 22.13,
+      "event_seconds": 22.13,
+      "start_seconds": 77.735,
+      "end_seconds": 99.865
+    },
+    {
+      "beat_id": "linear_regression",
+      "section": "model",
+      "role": "definition",
+      "label": "Linear regression",
+      "title": "Linear regression: learn the trend",
+      "focus": "The label is the sale price",
+      "takeaway": "Fit a simple line on training rows, predict test rows, and measure the error in the same currency as the price.",
+      "composition": "regression",
+      "case": "house",
+      "sentences": [
+        {
+          "sentence": "Regression predicts a continuous number, such as a house price, a temperature, or a delivery time.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-1",
+          "source_sentence_index": 1,
+          "source_scene_start": 3.345,
+          "source_scene_end": 9.54,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 0.3,
+          "end_seconds_in_beat": 6.495,
+          "duration_seconds": 6.195,
+          "master_start_seconds": 100.165,
+          "master_end_seconds": 106.36
+        },
+        {
+          "sentence": "Here is a concrete first pass at the house-price problem.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-5",
+          "source_sentence_index": 0,
+          "source_scene_start": 219.125,
+          "source_scene_end": 222.235,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 7.295,
+          "end_seconds_in_beat": 10.405,
+          "duration_seconds": 3.11,
+          "master_start_seconds": 107.16,
+          "master_end_seconds": 110.27
+        },
+        {
+          "sentence": "The table has one row per house.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-5",
+          "source_sentence_index": 1,
+          "source_scene_start": 222.585,
+          "source_scene_end": 225.01,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 11.205,
+          "end_seconds_in_beat": 13.63,
+          "duration_seconds": 2.425,
+          "master_start_seconds": 111.07,
+          "master_end_seconds": 113.495
+        },
+        {
+          "sentence": "The label is the sale price.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-5",
+          "source_sentence_index": 3,
+          "source_scene_start": 232.685,
+          "source_scene_end": 234.62,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 14.43,
+          "end_seconds_in_beat": 16.365,
+          "duration_seconds": 1.935,
+          "master_start_seconds": 114.295,
+          "master_end_seconds": 116.23
+        },
+        {
+          "sentence": "We split the rows into a training set and a test set before we compute any scaling statistic.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-5",
+          "source_sentence_index": 4,
+          "source_scene_start": 234.915,
+          "source_scene_end": 240.55,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 16.66,
+          "end_seconds_in_beat": 22.295,
+          "duration_seconds": 5.635,
+          "master_start_seconds": 116.525,
+          "master_end_seconds": 122.16
+        },
+        {
+          "sentence": "We fit a simple linear regression on the training rows, then predict the test rows.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-5",
+          "source_sentence_index": 5,
+          "source_scene_start": 240.97,
+          "source_scene_end": 246.135,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 22.715,
+          "end_seconds_in_beat": 27.88,
+          "duration_seconds": 5.165,
+          "master_start_seconds": 122.58,
+          "master_end_seconds": 127.745
+        },
+        {
+          "sentence": "The mean absolute error tells us the average size of the mistake in the same currency as the price.",
+          "source_scene": "scene-001",
+          "source_segment": "seg-5",
+          "source_sentence_index": 6,
+          "source_scene_start": 246.595,
+          "source_scene_end": 252.975,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 28.34,
+          "end_seconds_in_beat": 34.72,
+          "duration_seconds": 6.38,
+          "master_start_seconds": 128.205,
+          "master_end_seconds": 134.585
+        }
+      ],
+      "runs": [
+        {
+          "first_source_sentence": [
+            "scene-002",
+            "seg-1",
+            1
+          ],
+          "last_source_sentence": [
+            "scene-002",
+            "seg-1",
+            1
+          ],
+          "start": 3.045,
+          "end": 9.79,
+          "duration_seconds": 6.745,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -68.87,
+          "end_dbfs": -87.57
+        },
+        {
+          "first_source_sentence": [
+            "scene-001",
+            "seg-5",
+            0
+          ],
+          "last_source_sentence": [
+            "scene-001",
+            "seg-5",
+            0
+          ],
+          "start": 218.875,
+          "end": 222.485,
+          "duration_seconds": 3.61,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -76.31,
+          "end_dbfs": -74.66
+        },
+        {
+          "first_source_sentence": [
+            "scene-001",
+            "seg-5",
+            1
+          ],
+          "last_source_sentence": [
+            "scene-001",
+            "seg-5",
+            1
+          ],
+          "start": 222.335,
+          "end": 225.26,
+          "duration_seconds": 2.925,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -68.61,
+          "end_dbfs": -88.93
+        },
+        {
+          "first_source_sentence": [
+            "scene-001",
+            "seg-5",
+            3
+          ],
+          "last_source_sentence": [
+            "scene-001",
+            "seg-5",
+            6
+          ],
+          "start": 232.435,
+          "end": 253.225,
+          "duration_seconds": 20.79,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -75.18,
+          "end_dbfs": -85.08
+        }
+      ],
+      "audio": {
+        "path": "artifacts/production_final_v6/phase5/english/04_linear_regression.wav",
+        "sha256": "eef860088fb099d2aaa18af9731ad1cd52d330184e61b8ebd627cf576483a67c",
+        "duration_seconds": 34.97,
+        "sample_rate": 24000
+      },
+      "sentence_speech_seconds": 30.845,
+      "speech_seconds": 34.97,
+      "event_seconds": 34.97,
+      "start_seconds": 99.865,
+      "end_seconds": 134.835
+    },
+    {
+      "beat_id": "classification",
+      "section": "model",
+      "role": "definition",
+      "label": "Classification",
+      "title": "Classification: learn a boundary",
+      "focus": "Classification predicts a category",
+      "takeaway": "When the answer is a category, the model learns a boundary instead of a continuous line.",
+      "composition": "classification",
+      "case": "house_spam",
+      "sentences": [
+        {
+          "sentence": "Classification predicts a category, such as spam or not spam, cat or dog, or a disease risk level.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-1",
+          "source_sentence_index": 2,
+          "source_scene_start": 10.03,
+          "source_scene_end": 17.53,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 0.25,
+          "end_seconds_in_beat": 7.75,
+          "duration_seconds": 7.5,
+          "master_start_seconds": 135.085,
+          "master_end_seconds": 142.585
+        },
+        {
+          "sentence": "The same dataset can support different tasks depending on the label.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-1",
+          "source_sentence_index": 3,
+          "source_scene_start": 18.015,
+          "source_scene_end": 21.93,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 8.235,
+          "end_seconds_in_beat": 12.15,
+          "duration_seconds": 3.915,
+          "master_start_seconds": 143.07,
+          "master_end_seconds": 146.985
+        },
+        {
+          "sentence": "A price is a regression target; a price band such as low, medium, or high turns the same problem into classification.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-1",
+          "source_sentence_index": 4,
+          "source_scene_start": 22.205,
+          "source_scene_end": 30.8,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 12.425,
+          "end_seconds_in_beat": 21.02,
+          "duration_seconds": 8.595,
+          "master_start_seconds": 147.26,
+          "master_end_seconds": 155.855
+        },
+        {
+          "sentence": "A classification model might learn a boundary that separates spam from ordinary email.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-1",
+          "source_sentence_index": 8,
+          "source_scene_start": 47.43,
+          "source_scene_end": 52.895,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 21.82,
+          "end_seconds_in_beat": 27.285,
+          "duration_seconds": 5.465,
+          "master_start_seconds": 156.655,
+          "master_end_seconds": 162.12
+        }
+      ],
+      "runs": [
+        {
+          "first_source_sentence": [
+            "scene-002",
+            "seg-1",
+            2
+          ],
+          "last_source_sentence": [
+            "scene-002",
+            "seg-1",
+            4
+          ],
+          "start": 9.78,
+          "end": 31.05,
+          "duration_seconds": 21.27,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -87.66,
+          "end_dbfs": -82.73
+        },
+        {
+          "first_source_sentence": [
+            "scene-002",
+            "seg-1",
+            8
+          ],
+          "last_source_sentence": [
+            "scene-002",
+            "seg-1",
+            8
+          ],
+          "start": 47.18,
+          "end": 53.145,
+          "duration_seconds": 5.965,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -71.96,
+          "end_dbfs": -85.84
+        }
+      ],
+      "audio": {
+        "path": "artifacts/production_final_v6/phase5/english/05_classification.wav",
+        "sha256": "8486bbfbbbdddfae0e2b88a2b7f2cdc05fd028fa3af8a98ac090fd46faf1db65",
+        "duration_seconds": 27.535,
+        "sample_rate": 24000
+      },
+      "sentence_speech_seconds": 25.475,
+      "speech_seconds": 27.535,
+      "event_seconds": 27.535,
+      "start_seconds": 134.835,
+      "end_seconds": 162.37
+    },
+    {
+      "beat_id": "clustering",
+      "section": "model",
+      "role": "contrast",
+      "label": "Clustering",
+      "title": "Clustering: groups without labels",
+      "focus": "Clustering groups samples that are similar",
+      "takeaway": "Without labels, clustering looks for structure; the analyst decides whether the groups mean anything.",
+      "composition": "clustering",
+      "case": "customers",
+      "sentences": [
+        {
+          "sentence": "Unsupervised learning works without labels.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-3",
+          "source_sentence_index": 0,
+          "source_scene_start": 113.345,
+          "source_scene_end": 116.22,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 0.25,
+          "end_seconds_in_beat": 3.125,
+          "duration_seconds": 2.875,
+          "master_start_seconds": 162.62,
+          "master_end_seconds": 165.495
+        },
+        {
+          "sentence": "Clustering groups samples that are similar to one another.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-3",
+          "source_sentence_index": 1,
+          "source_scene_start": 116.645,
+          "source_scene_end": 119.96,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 3.55,
+          "end_seconds_in_beat": 6.865,
+          "duration_seconds": 3.315,
+          "master_start_seconds": 165.92,
+          "master_end_seconds": 169.235
+        },
+        {
+          "sentence": "A company might group customers by purchase frequency and average spending, then design different services for each group.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-3",
+          "source_sentence_index": 2,
+          "source_scene_start": 120.43,
+          "source_scene_end": 127.89,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 7.335,
+          "end_seconds_in_beat": 14.795,
+          "duration_seconds": 7.46,
+          "master_start_seconds": 169.705,
+          "master_end_seconds": 177.165
+        },
+        {
+          "sentence": "The algorithm does not know the group names in advance.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-3",
+          "source_sentence_index": 3,
+          "source_scene_start": 128.215,
+          "source_scene_end": 131.535,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 15.12,
+          "end_seconds_in_beat": 18.44,
+          "duration_seconds": 3.32,
+          "master_start_seconds": 177.49,
+          "master_end_seconds": 180.81
+        },
+        {
+          "sentence": "The analyst interprets the clusters and decides whether they are meaningful.",
+          "source_scene": "scene-002",
+          "source_segment": "seg-3",
+          "source_sentence_index": 4,
+          "source_scene_start": 131.935,
+          "source_scene_end": 136.695,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 18.84,
+          "end_seconds_in_beat": 23.6,
+          "duration_seconds": 4.76,
+          "master_start_seconds": 181.21,
+          "master_end_seconds": 185.97
+        }
+      ],
+      "runs": [
+        {
+          "first_source_sentence": [
+            "scene-002",
+            "seg-3",
+            0
+          ],
+          "last_source_sentence": [
+            "scene-002",
+            "seg-3",
+            4
+          ],
+          "start": 113.095,
+          "end": 136.945,
+          "duration_seconds": 23.85,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -81.48,
+          "end_dbfs": -94.67
+        }
+      ],
+      "audio": {
+        "path": "artifacts/production_final_v6/phase5/english/06_clustering.wav",
+        "sha256": "78f4d1c0aa40e4b23aaed9294800c4efc5e49b59a857a54c7c3845c40a99f821",
+        "duration_seconds": 23.85,
+        "sample_rate": 24000
+      },
+      "sentence_speech_seconds": 21.73,
+      "speech_seconds": 23.85,
+      "event_seconds": 23.85,
+      "start_seconds": 162.37,
+      "end_seconds": 186.22
+    },
+    {
+      "beat_id": "neural_network",
+      "section": "model",
+      "role": "model",
+      "label": "Neural network",
+      "title": "Neural network: layers of simple units",
+      "focus": "A neural network is a flexible model",
+      "takeaway": "Layers learn representations; weights and biases are the parameters adjusted during training.",
+      "composition": "network",
+      "case": "model",
+      "sentences": [
+        {
+          "sentence": "A neural network is a flexible model built from layers of simple units.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-1",
+          "source_sentence_index": 2,
+          "source_scene_start": 10.335,
+          "source_scene_end": 14.785,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 0.25,
+          "end_seconds_in_beat": 4.7,
+          "duration_seconds": 4.45,
+          "master_start_seconds": 186.47,
+          "master_end_seconds": 190.92
+        },
+        {
+          "sentence": "The weights and biases are the parameters learned during training.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-1",
+          "source_sentence_index": 4,
+          "source_scene_start": 21.74,
+          "source_scene_end": 25.42,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.9,
+          "start_seconds_in_beat": 5.25,
+          "end_seconds_in_beat": 8.93,
+          "duration_seconds": 3.68,
+          "master_start_seconds": 191.47,
+          "master_end_seconds": 195.15
+        },
+        {
+          "sentence": "A forward pass carries the input through the layers and produces an output.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-1",
+          "source_sentence_index": 6,
+          "source_scene_start": 31.765,
+          "source_scene_end": 36.39,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 9.73,
+          "end_seconds_in_beat": 14.355,
+          "duration_seconds": 4.625,
+          "master_start_seconds": 195.95,
+          "master_end_seconds": 200.575
+        },
+        {
+          "sentence": "Backpropagation then carries the error backward and computes how each weight contributed to it.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-1",
+          "source_sentence_index": 7,
+          "source_scene_start": 36.825,
+          "source_scene_end": 42.56,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.929,
+          "start_seconds_in_beat": 14.79,
+          "end_seconds_in_beat": 20.525,
+          "duration_seconds": 5.735,
+          "master_start_seconds": 201.01,
+          "master_end_seconds": 206.745
+        },
+        {
+          "sentence": "The optimiser updates the weights.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-1",
+          "source_sentence_index": 8,
+          "source_scene_start": 42.885,
+          "source_scene_end": 45.015,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 20.85,
+          "end_seconds_in_beat": 22.98,
+          "duration_seconds": 2.13,
+          "master_start_seconds": 207.07,
+          "master_end_seconds": 209.2
+        },
+        {
+          "sentence": "This cycle repeats many times.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-1",
+          "source_sentence_index": 9,
+          "source_scene_start": 45.395,
+          "source_scene_end": 47.74,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 23.36,
+          "end_seconds_in_beat": 25.705,
+          "duration_seconds": 2.345,
+          "master_start_seconds": 209.58,
+          "master_end_seconds": 211.925
+        }
+      ],
+      "runs": [
+        {
+          "first_source_sentence": [
+            "scene-003",
+            "seg-1",
+            2
+          ],
+          "last_source_sentence": [
+            "scene-003",
+            "seg-1",
+            2
+          ],
+          "start": 10.085,
+          "end": 15.035,
+          "duration_seconds": 4.95,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -78.43,
+          "end_dbfs": -83.39
+        },
+        {
+          "first_source_sentence": [
+            "scene-003",
+            "seg-1",
+            4
+          ],
+          "last_source_sentence": [
+            "scene-003",
+            "seg-1",
+            4
+          ],
+          "start": 21.74,
+          "end": 25.67,
+          "duration_seconds": 3.93,
+          "start_method": "aligned_trim_digital_zero",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -240.0,
+          "end_dbfs": -83.16
+        },
+        {
+          "first_source_sentence": [
+            "scene-003",
+            "seg-1",
+            6
+          ],
+          "last_source_sentence": [
+            "scene-003",
+            "seg-1",
+            9
+          ],
+          "start": 31.515,
+          "end": 48.04,
+          "duration_seconds": 16.525,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -84.9,
+          "end_dbfs": -77.29
+        }
+      ],
+      "audio": {
+        "path": "artifacts/production_final_v6/phase5/english/07_neural_network.wav",
+        "sha256": "1e9ba76a4990a625552b5f08c0e6e7dd797f40df7aa9a0e482637149d8061145",
+        "duration_seconds": 26.005,
+        "sample_rate": 24000
+      },
+      "sentence_speech_seconds": 22.965,
+      "speech_seconds": 26.005,
+      "event_seconds": 26.005,
+      "start_seconds": 186.22,
+      "end_seconds": 212.225
+    },
+    {
+      "beat_id": "training",
+      "section": "train",
+      "role": "mechanism",
+      "label": "Training loop",
+      "title": "The training loop: batch, loss, update",
+      "focus": "A small training loop makes the mechanics concrete",
+      "takeaway": "One batch, one forward pass, one loss, one gradient, one update, then repeat.",
+      "composition": "training_loop",
+      "case": "model",
+      "sentences": [
+        {
+          "sentence": "Training is the process of adjusting a model's parameters so its predictions move closer to the labels.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-1",
+          "source_sentence_index": 0,
+          "source_scene_start": 0.02,
+          "source_scene_end": 6.155,
+          "alignment_confidence": "medium",
+          "alignment_complete": false,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 0.02,
+          "end_seconds_in_beat": 6.155,
+          "duration_seconds": 6.135,
+          "master_start_seconds": 212.245,
+          "master_end_seconds": 218.38
+        },
+        {
+          "sentence": "A small training loop makes the mechanics concrete.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-5",
+          "source_sentence_index": 0,
+          "source_scene_start": 232.1,
+          "source_scene_end": 235.11,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 6.955,
+          "end_seconds_in_beat": 9.965,
+          "duration_seconds": 3.01,
+          "master_start_seconds": 219.18,
+          "master_end_seconds": 222.19
+        },
+        {
+          "sentence": "A loss function measures the difference between a prediction and the target.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-2",
+          "source_sentence_index": 0,
+          "source_scene_start": 57.96,
+          "source_scene_end": 62.15,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.917,
+          "start_seconds_in_beat": 10.515,
+          "end_seconds_in_beat": 14.705,
+          "duration_seconds": 4.19,
+          "master_start_seconds": 222.74,
+          "master_end_seconds": 226.93
+        },
+        {
+          "sentence": "Start with random weights.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-5",
+          "source_sentence_index": 1,
+          "source_scene_start": 235.375,
+          "source_scene_end": 237.05,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 15.005,
+          "end_seconds_in_beat": 16.68,
+          "duration_seconds": 1.675,
+          "master_start_seconds": 227.23,
+          "master_end_seconds": 228.905
+        },
+        {
+          "sentence": "Take one mini-batch, compute the forward pass, and compare the output with the labels using the loss.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-5",
+          "source_sentence_index": 2,
+          "source_scene_start": 237.36,
+          "source_scene_end": 243.05,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 16.99,
+          "end_seconds_in_beat": 22.68,
+          "duration_seconds": 5.69,
+          "master_start_seconds": 229.215,
+          "master_end_seconds": 234.905
+        },
+        {
+          "sentence": "Backpropagation gives the gradient for every weight.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-5",
+          "source_sentence_index": 3,
+          "source_scene_start": 243.445,
+          "source_scene_end": 246.44,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 23.075,
+          "end_seconds_in_beat": 26.07,
+          "duration_seconds": 2.995,
+          "master_start_seconds": 235.3,
+          "master_end_seconds": 238.295
+        },
+        {
+          "sentence": "The optimiser updates each weight by a small step opposite the gradient.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-5",
+          "source_sentence_index": 4,
+          "source_scene_start": 246.795,
+          "source_scene_end": 251.15,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 26.425,
+          "end_seconds_in_beat": 30.78,
+          "duration_seconds": 4.355,
+          "master_start_seconds": 238.65,
+          "master_end_seconds": 243.005
+        },
+        {
+          "sentence": "Repeat for the next batch.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-5",
+          "source_sentence_index": 5,
+          "source_scene_start": 251.475,
+          "source_scene_end": 253.095,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 31.105,
+          "end_seconds_in_beat": 32.725,
+          "duration_seconds": 1.62,
+          "master_start_seconds": 243.33,
+          "master_end_seconds": 244.95
+        }
+      ],
+      "runs": [
+        {
+          "first_source_sentence": [
+            "scene-003",
+            "seg-1",
+            0
+          ],
+          "last_source_sentence": [
+            "scene-003",
+            "seg-1",
+            0
+          ],
+          "start": 0.0,
+          "end": 6.405,
+          "duration_seconds": 6.405,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -74.65,
+          "end_dbfs": -90.69
+        },
+        {
+          "first_source_sentence": [
+            "scene-003",
+            "seg-5",
+            0
+          ],
+          "last_source_sentence": [
+            "scene-003",
+            "seg-5",
+            0
+          ],
+          "start": 231.85,
+          "end": 235.11,
+          "duration_seconds": 3.26,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_trim_digital_zero",
+          "edge_silent": true,
+          "start_dbfs": -86.45,
+          "end_dbfs": -240.0
+        },
+        {
+          "first_source_sentence": [
+            "scene-003",
+            "seg-2",
+            0
+          ],
+          "last_source_sentence": [
+            "scene-003",
+            "seg-2",
+            0
+          ],
+          "start": 57.71,
+          "end": 62.15,
+          "duration_seconds": 4.44,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_trim_digital_zero",
+          "edge_silent": true,
+          "start_dbfs": -87.87,
+          "end_dbfs": -240.0
+        },
+        {
+          "first_source_sentence": [
+            "scene-003",
+            "seg-5",
+            1
+          ],
+          "last_source_sentence": [
+            "scene-003",
+            "seg-5",
+            5
+          ],
+          "start": 235.375,
+          "end": 253.345,
+          "duration_seconds": 17.97,
+          "start_method": "aligned_trim_digital_zero",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -240.0,
+          "end_dbfs": -87.44
+        }
+      ],
+      "audio": {
+        "path": "artifacts/production_final_v6/phase5/english/08_training.wav",
+        "sha256": "326d589aae3f135aee900617c7dbb2de898856b1d8c314074cedeacfdb626f05",
+        "duration_seconds": 32.975,
+        "sample_rate": 24000
+      },
+      "sentence_speech_seconds": 29.67,
+      "speech_seconds": 32.975,
+      "event_seconds": 32.975,
+      "start_seconds": 212.225,
+      "end_seconds": 245.2
+    },
+    {
+      "beat_id": "gradient_descent",
+      "section": "train",
+      "role": "mechanism",
+      "label": "Gradient descent",
+      "title": "Gradient descent: follow the slope",
+      "focus": "The learning rate controls the step size",
+      "takeaway": "The gradient gives the direction; the learning rate decides how far to move, and both failure modes matter.",
+      "composition": "gradient_descent",
+      "case": "model",
+      "sentences": [
+        {
+          "sentence": "The loss turns many individual errors into one number that the optimiser can reduce.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-2",
+          "source_sentence_index": 2,
+          "source_scene_start": 68.83,
+          "source_scene_end": 74.29,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 0.25,
+          "end_seconds_in_beat": 5.71,
+          "duration_seconds": 5.46,
+          "master_start_seconds": 245.45,
+          "master_end_seconds": 250.91
+        },
+        {
+          "sentence": "Gradient descent computes the slope of the loss with respect to each parameter and moves the parameters in the downhill direction.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-2",
+          "source_sentence_index": 3,
+          "source_scene_start": 74.78,
+          "source_scene_end": 82.575,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 6.2,
+          "end_seconds_in_beat": 13.995,
+          "duration_seconds": 7.795,
+          "master_start_seconds": 251.4,
+          "master_end_seconds": 259.195
+        },
+        {
+          "sentence": "The learning rate controls the step size.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-2",
+          "source_sentence_index": 4,
+          "source_scene_start": 83.085,
+          "source_scene_end": 85.615,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 14.505,
+          "end_seconds_in_beat": 17.035,
+          "duration_seconds": 2.53,
+          "master_start_seconds": 259.705,
+          "master_end_seconds": 262.235
+        },
+        {
+          "sentence": "If it is too large, training can jump past a good region, oscillate, or diverge.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-2",
+          "source_sentence_index": 5,
+          "source_scene_start": 85.89,
+          "source_scene_end": 91.275,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 17.31,
+          "end_seconds_in_beat": 22.695,
+          "duration_seconds": 5.385,
+          "master_start_seconds": 262.51,
+          "master_end_seconds": 267.895
+        },
+        {
+          "sentence": "If it is too small, training is stable but slow and may appear stuck.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-2",
+          "source_sentence_index": 6,
+          "source_scene_start": 91.64,
+          "source_scene_end": 96.15,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 23.06,
+          "end_seconds_in_beat": 27.57,
+          "duration_seconds": 4.51,
+          "master_start_seconds": 268.26,
+          "master_end_seconds": 272.77
+        }
+      ],
+      "runs": [
+        {
+          "first_source_sentence": [
+            "scene-003",
+            "seg-2",
+            2
+          ],
+          "last_source_sentence": [
+            "scene-003",
+            "seg-2",
+            6
+          ],
+          "start": 68.58,
+          "end": 96.4,
+          "duration_seconds": 27.82,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -76.86,
+          "end_dbfs": -91.87
+        }
+      ],
+      "audio": {
+        "path": "artifacts/production_final_v6/phase5/english/09_gradient_descent.wav",
+        "sha256": "d11c783265e649eeaa7c4acac3418f53070ccf92d0c5543b573921a0c2b9325e",
+        "duration_seconds": 27.82,
+        "sample_rate": 24000
+      },
+      "sentence_speech_seconds": 25.68,
+      "speech_seconds": 27.82,
+      "event_seconds": 27.82,
+      "start_seconds": 245.2,
+      "end_seconds": 273.02
+    },
+    {
+      "beat_id": "overfitting",
+      "section": "train",
+      "role": "resolution",
+      "label": "Overfitting and generalization",
+      "title": "Overfitting and generalization",
+      "focus": "Generalization is the ability",
+      "takeaway": "Validation loss is the honest signal; the goal is performance on data the model has not seen.",
+      "composition": "loss_curve",
+      "case": "model",
+      "sentences": [
+        {
+          "sentence": "Overfitting means learning details that are specific to the training examples but not to the underlying concept.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-4",
+          "source_sentence_index": 0,
+          "source_scene_start": 172.51,
+          "source_scene_end": 179.375,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 0.0,
+          "end_seconds_in_beat": 6.865,
+          "duration_seconds": 6.865,
+          "master_start_seconds": 273.02,
+          "master_end_seconds": 279.885
+        },
+        {
+          "sentence": "Underfitting means the model is too simple or training is insufficient, so it misses the pattern in both training and validation data.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-4",
+          "source_sentence_index": 1,
+          "source_scene_start": 179.865,
+          "source_scene_end": 189.045,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.955,
+          "start_seconds_in_beat": 7.355,
+          "end_seconds_in_beat": 16.535,
+          "duration_seconds": 9.18,
+          "master_start_seconds": 280.375,
+          "master_end_seconds": 289.555
+        },
+        {
+          "sentence": "A model with many parameters can memorize a small dataset, while a model with too few parameters can fail to represent the relationship.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-4",
+          "source_sentence_index": 2,
+          "source_scene_start": 189.35,
+          "source_scene_end": 198.12,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 16.84,
+          "end_seconds_in_beat": 25.61,
+          "duration_seconds": 8.77,
+          "master_start_seconds": 289.86,
+          "master_end_seconds": 298.63
+        },
+        {
+          "sentence": "The right capacity depends on the amount and quality of data.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-4",
+          "source_sentence_index": 3,
+          "source_scene_start": 198.655,
+          "source_scene_end": 202.615,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 26.41,
+          "end_seconds_in_beat": 30.37,
+          "duration_seconds": 3.96,
+          "master_start_seconds": 299.43,
+          "master_end_seconds": 303.39
+        },
+        {
+          "sentence": "Generalization is the ability to perform well on data the model has not seen.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-4",
+          "source_sentence_index": 4,
+          "source_scene_start": 203.17,
+          "source_scene_end": 208.29,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 30.925,
+          "end_seconds_in_beat": 36.045,
+          "duration_seconds": 5.12,
+          "master_start_seconds": 303.945,
+          "master_end_seconds": 309.065
+        },
+        {
+          "sentence": "It is the central goal, not a secondary metric.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-4",
+          "source_sentence_index": 5,
+          "source_scene_start": 208.72,
+          "source_scene_end": 211.85,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 36.475,
+          "end_seconds_in_beat": 39.605,
+          "duration_seconds": 3.13,
+          "master_start_seconds": 309.495,
+          "master_end_seconds": 312.625
+        }
+      ],
+      "runs": [
+        {
+          "first_source_sentence": [
+            "scene-003",
+            "seg-4",
+            0
+          ],
+          "last_source_sentence": [
+            "scene-003",
+            "seg-4",
+            2
+          ],
+          "start": 172.51,
+          "end": 198.37,
+          "duration_seconds": 25.86,
+          "start_method": "aligned_trim_digital_zero",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -240.0,
+          "end_dbfs": -101.68
+        },
+        {
+          "first_source_sentence": [
+            "scene-003",
+            "seg-4",
+            3
+          ],
+          "last_source_sentence": [
+            "scene-003",
+            "seg-4",
+            5
+          ],
+          "start": 198.405,
+          "end": 211.85,
+          "duration_seconds": 13.445,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_trim_digital_zero",
+          "edge_silent": true,
+          "start_dbfs": -100.69,
+          "end_dbfs": -240.0
+        }
+      ],
+      "audio": {
+        "path": "artifacts/production_final_v6/phase5/english/10_overfitting.wav",
+        "sha256": "51ddbaa9a518746cabecd3153ae96cc019b0a2ef309eccc7e1f74625df6dd51c",
+        "duration_seconds": 39.605,
+        "sample_rate": 24000
+      },
+      "sentence_speech_seconds": 37.025,
+      "speech_seconds": 39.605,
+      "event_seconds": 39.605,
+      "start_seconds": 273.02,
+      "end_seconds": 312.625
+    },
+    {
+      "beat_id": "leakage",
+      "section": "evaluate",
+      "role": "integrity",
+      "label": "Data leakage",
+      "title": "Data leakage: keep the test set unseen",
+      "focus": "Data leakage occurs",
+      "takeaway": "Split first, fit preprocessing on training data only, and never let test or future information enter training.",
+      "composition": "leakage",
+      "case": "split",
+      "sentences": [
+        {
+          "sentence": "Evaluation must therefore use data that were not used to fit the parameters.",
+          "source_scene": "scene-003",
+          "source_segment": "seg-4",
+          "source_sentence_index": 8,
+          "source_scene_start": 226.995,
+          "source_scene_end": 231.695,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 0.3,
+          "end_seconds_in_beat": 5.0,
+          "duration_seconds": 4.7,
+          "master_start_seconds": 312.925,
+          "master_end_seconds": 317.625
+        },
+        {
+          "sentence": "The test set is used once, at the end, to estimate final performance.",
+          "source_scene": "scene-004",
+          "source_segment": "seg-1",
+          "source_sentence_index": 3,
+          "source_scene_start": 13.795,
+          "source_scene_end": 18.8,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 5.8,
+          "end_seconds_in_beat": 10.805,
+          "duration_seconds": 5.005,
+          "master_start_seconds": 318.425,
+          "master_end_seconds": 323.43
+        },
+        {
+          "sentence": "Reusing the test set for tuning turns it into another validation set and makes the final estimate optimistic.",
+          "source_scene": "scene-004",
+          "source_segment": "seg-1",
+          "source_sentence_index": 4,
+          "source_scene_start": 19.105,
+          "source_scene_end": 26.5,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 11.11,
+          "end_seconds_in_beat": 18.505,
+          "duration_seconds": 7.395,
+          "master_start_seconds": 323.735,
+          "master_end_seconds": 331.13
+        },
+        {
+          "sentence": "Data leakage occurs when information from the test set or the future enters training.",
+          "source_scene": "scene-004",
+          "source_segment": "seg-1",
+          "source_sentence_index": 6,
+          "source_scene_start": 29.53,
+          "source_scene_end": 35.195,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 19.305,
+          "end_seconds_in_beat": 24.97,
+          "duration_seconds": 5.665,
+          "master_start_seconds": 331.93,
+          "master_end_seconds": 337.595
+        },
+        {
+          "sentence": "Scaling features before splitting, using a patient's later records to predict an earlier outcome, or including an identifier correlated with the label can create leakage.",
+          "source_scene": "scene-004",
+          "source_segment": "seg-1",
+          "source_sentence_index": 7,
+          "source_scene_start": 35.475,
+          "source_scene_end": 46.295,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.96,
+          "start_seconds_in_beat": 25.25,
+          "end_seconds_in_beat": 36.07,
+          "duration_seconds": 10.82,
+          "master_start_seconds": 337.875,
+          "master_end_seconds": 348.695
+        },
+        {
+          "sentence": "A clean pipeline splits first, fits preprocessing on training data only, and applies the frozen transformation to validation and test data.",
+          "source_scene": "scene-004",
+          "source_segment": "seg-1",
+          "source_sentence_index": 8,
+          "source_scene_start": 46.925,
+          "source_scene_end": 56.725,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 36.7,
+          "end_seconds_in_beat": 46.5,
+          "duration_seconds": 9.8,
+          "master_start_seconds": 349.325,
+          "master_end_seconds": 359.125
+        },
+        {
+          "sentence": "Leakage can produce near-perfect scores that collapse in production.",
+          "source_scene": "scene-004",
+          "source_segment": "seg-1",
+          "source_sentence_index": 9,
+          "source_scene_start": 57.015,
+          "source_scene_end": 61.26,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 46.79,
+          "end_seconds_in_beat": 51.035,
+          "duration_seconds": 4.245,
+          "master_start_seconds": 359.415,
+          "master_end_seconds": 363.66
+        }
+      ],
+      "runs": [
+        {
+          "first_source_sentence": [
+            "scene-003",
+            "seg-4",
+            8
+          ],
+          "last_source_sentence": [
+            "scene-003",
+            "seg-4",
+            8
+          ],
+          "start": 226.695,
+          "end": 231.945,
+          "duration_seconds": 5.25,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -92.79,
+          "end_dbfs": -89.89
+        },
+        {
+          "first_source_sentence": [
+            "scene-004",
+            "seg-1",
+            3
+          ],
+          "last_source_sentence": [
+            "scene-004",
+            "seg-1",
+            4
+          ],
+          "start": 13.545,
+          "end": 26.75,
+          "duration_seconds": 13.205,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -87.81,
+          "end_dbfs": -86.1
+        },
+        {
+          "first_source_sentence": [
+            "scene-004",
+            "seg-1",
+            6
+          ],
+          "last_source_sentence": [
+            "scene-004",
+            "seg-1",
+            9
+          ],
+          "start": 29.28,
+          "end": 61.51,
+          "duration_seconds": 32.23,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -80.47,
+          "end_dbfs": -90.76
+        }
+      ],
+      "audio": {
+        "path": "artifacts/production_final_v6/phase5/english/11_leakage.wav",
+        "sha256": "6e9d6c3b8a7547fb69351061f61204f1d4abb223ed6fffd8885883e47a9c1632",
+        "duration_seconds": 51.285,
+        "sample_rate": 24000
+      },
+      "sentence_speech_seconds": 47.63,
+      "speech_seconds": 51.285,
+      "event_seconds": 51.285,
+      "start_seconds": 312.625,
+      "end_seconds": 363.91
+    },
+    {
+      "beat_id": "precision_recall",
+      "section": "evaluate",
+      "role": "metrics",
+      "label": "Precision and recall",
+      "title": "Precision, recall, and accuracy",
+      "focus": "Precision is fifteen divided by twenty",
+      "takeaway": "Each metric answers a different question about errors, and the metric choice follows the cost of each mistake.",
+      "composition": "precision_recall",
+      "case": "spam",
+      "sentences": [
+        {
+          "sentence": "A confusion matrix separates true positives, true negatives, false positives, and false negatives.",
+          "source_scene": "scene-004",
+          "source_segment": "seg-2",
+          "source_sentence_index": 3,
+          "source_scene_start": 82.1,
+          "source_scene_end": 89.095,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 0.25,
+          "end_seconds_in_beat": 7.245,
+          "duration_seconds": 6.995,
+          "master_start_seconds": 364.16,
+          "master_end_seconds": 371.155
+        },
+        {
+          "sentence": "Consider a spam filter with one hundred emails.",
+          "source_scene": "scene-004",
+          "source_segment": "seg-5",
+          "source_sentence_index": 0,
+          "source_scene_start": 229.015,
+          "source_scene_end": 232.01,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 8.045,
+          "end_seconds_in_beat": 11.04,
+          "duration_seconds": 2.995,
+          "master_start_seconds": 371.955,
+          "master_end_seconds": 374.95
+        },
+        {
+          "sentence": "The model predicts spam for twenty emails.",
+          "source_scene": "scene-004",
+          "source_segment": "seg-5",
+          "source_sentence_index": 1,
+          "source_scene_start": 232.365,
+          "source_scene_end": 235.04,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.857,
+          "start_seconds_in_beat": 11.395,
+          "end_seconds_in_beat": 14.07,
+          "duration_seconds": 2.675,
+          "master_start_seconds": 375.305,
+          "master_end_seconds": 377.98
+        },
+        {
+          "sentence": "Fifteen of those are truly spam, and five are ordinary messages.",
+          "source_scene": "scene-004",
+          "source_segment": "seg-5",
+          "source_sentence_index": 2,
+          "source_scene_start": 235.415,
+          "source_scene_end": 240.29,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 14.445,
+          "end_seconds_in_beat": 19.32,
+          "duration_seconds": 4.875,
+          "master_start_seconds": 378.355,
+          "master_end_seconds": 383.23
+        },
+        {
+          "sentence": "It also misses ten spam emails that it labels ordinary.",
+          "source_scene": "scene-004",
+          "source_segment": "seg-5",
+          "source_sentence_index": 3,
+          "source_scene_start": 240.69,
+          "source_scene_end": 244.575,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 19.72,
+          "end_seconds_in_beat": 23.605,
+          "duration_seconds": 3.885,
+          "master_start_seconds": 383.63,
+          "master_end_seconds": 387.515
+        },
+        {
+          "sentence": "Precision measures how many predicted positives are correct.",
+          "source_scene": "scene-004",
+          "source_segment": "seg-2",
+          "source_sentence_index": 4,
+          "source_scene_start": 89.605,
+          "source_scene_end": 93.155,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 24.405,
+          "end_seconds_in_beat": 27.955,
+          "duration_seconds": 3.55,
+          "master_start_seconds": 388.315,
+          "master_end_seconds": 391.865
+        },
+        {
+          "sentence": "Recall measures how many real positives were found.",
+          "source_scene": "scene-004",
+          "source_segment": "seg-2",
+          "source_sentence_index": 5,
+          "source_scene_start": 93.445,
+          "source_scene_end": 96.74,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 28.245,
+          "end_seconds_in_beat": 31.54,
+          "duration_seconds": 3.295,
+          "master_start_seconds": 392.155,
+          "master_end_seconds": 395.45
+        },
+        {
+          "sentence": "Precision is fifteen divided by twenty, which is 0.75.",
+          "source_scene": "scene-004",
+          "source_segment": "seg-5",
+          "source_sentence_index": 5,
+          "source_scene_start": 248.29,
+          "source_scene_end": 253.185,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 32.09,
+          "end_seconds_in_beat": 36.985,
+          "duration_seconds": 4.895,
+          "master_start_seconds": 396.0,
+          "master_end_seconds": 400.895
+        },
+        {
+          "sentence": "Recall is fifteen divided by twenty-five real spam emails, which is 0.60.",
+          "source_scene": "scene-004",
+          "source_segment": "seg-5",
+          "source_sentence_index": 6,
+          "source_scene_start": 253.715,
+          "source_scene_end": 260.325,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.917,
+          "start_seconds_in_beat": 37.515,
+          "end_seconds_in_beat": 44.125,
+          "duration_seconds": 6.61,
+          "master_start_seconds": 401.425,
+          "master_end_seconds": 408.035
+        },
+        {
+          "sentence": "Accuracy may still look high because most emails are ordinary, but the missed spam and the blocked messages are the errors users actually feel.",
+          "source_scene": "scene-004",
+          "source_segment": "seg-5",
+          "source_sentence_index": 7,
+          "source_scene_start": 260.885,
+          "source_scene_end": 269.925,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.958,
+          "start_seconds_in_beat": 44.685,
+          "end_seconds_in_beat": 53.725,
+          "duration_seconds": 9.04,
+          "master_start_seconds": 408.595,
+          "master_end_seconds": 417.635
+        }
+      ],
+      "runs": [
+        {
+          "first_source_sentence": [
+            "scene-004",
+            "seg-2",
+            3
+          ],
+          "last_source_sentence": [
+            "scene-004",
+            "seg-2",
+            3
+          ],
+          "start": 81.85,
+          "end": 89.345,
+          "duration_seconds": 7.495,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -95.92,
+          "end_dbfs": -95.79
+        },
+        {
+          "first_source_sentence": [
+            "scene-004",
+            "seg-5",
+            0
+          ],
+          "last_source_sentence": [
+            "scene-004",
+            "seg-5",
+            3
+          ],
+          "start": 228.765,
+          "end": 244.825,
+          "duration_seconds": 16.06,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -67.17,
+          "end_dbfs": -88.3
+        },
+        {
+          "first_source_sentence": [
+            "scene-004",
+            "seg-2",
+            4
+          ],
+          "last_source_sentence": [
+            "scene-004",
+            "seg-2",
+            5
+          ],
+          "start": 89.355,
+          "end": 96.99,
+          "duration_seconds": 7.635,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -98.31,
+          "end_dbfs": -71.98
+        },
+        {
+          "first_source_sentence": [
+            "scene-004",
+            "seg-5",
+            5
+          ],
+          "last_source_sentence": [
+            "scene-004",
+            "seg-5",
+            7
+          ],
+          "start": 248.29,
+          "end": 269.925,
+          "duration_seconds": 21.635,
+          "start_method": "aligned_trim_digital_zero",
+          "end_method": "aligned_trim_digital_zero",
+          "edge_silent": true,
+          "start_dbfs": -240.0,
+          "end_dbfs": -240.0
+        }
+      ],
+      "audio": {
+        "path": "artifacts/production_final_v6/phase5/english/12_precision_recall.wav",
+        "sha256": "fbe64d1647be7a96566c0dce31efc81b476869f47a54a2aaca201ed01cbd21e1",
+        "duration_seconds": 53.725,
+        "sample_rate": 24000
+      },
+      "sentence_speech_seconds": 48.815,
+      "speech_seconds": 53.725,
+      "event_seconds": 53.725,
+      "start_seconds": 363.91,
+      "end_seconds": 417.635
+    },
+    {
+      "beat_id": "calibration",
+      "section": "evaluate",
+      "role": "resolution",
+      "label": "Calibration",
+      "title": "Calibration: probabilities versus reality",
+      "focus": "Calibration asks whether predicted probabilities",
+      "takeaway": "Ranking is not calibration; a model that says 0.9 should be right about 90 percent of the time.",
+      "composition": "calibration",
+      "case": "spam",
+      "sentences": [
+        {
+          "sentence": "Calibration asks whether predicted probabilities match observed frequencies: a model that says 0.9 should be correct about 90 percent of the time among examples where it says 0.9.",
+          "source_scene": "scene-004",
+          "source_segment": "seg-4",
+          "source_sentence_index": 7,
+          "source_scene_start": 206.27,
+          "source_scene_end": 219.59,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 0.25,
+          "end_seconds_in_beat": 13.57,
+          "duration_seconds": 13.32,
+          "master_start_seconds": 417.885,
+          "master_end_seconds": 431.205
+        },
+        {
+          "sentence": "A model can rank examples well and still be poorly calibrated.",
+          "source_scene": "scene-004",
+          "source_segment": "seg-4",
+          "source_sentence_index": 8,
+          "source_scene_start": 220.15,
+          "source_scene_end": 224.29,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 14.13,
+          "end_seconds_in_beat": 18.27,
+          "duration_seconds": 4.14,
+          "master_start_seconds": 431.765,
+          "master_end_seconds": 435.905
+        },
+        {
+          "sentence": "When the probability itself drives a decision, calibration matters.",
+          "source_scene": "scene-004",
+          "source_segment": "seg-4",
+          "source_sentence_index": 9,
+          "source_scene_start": 224.585,
+          "source_scene_end": 228.68,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 18.565,
+          "end_seconds_in_beat": 22.66,
+          "duration_seconds": 4.095,
+          "master_start_seconds": 436.2,
+          "master_end_seconds": 440.295
+        }
+      ],
+      "runs": [
+        {
+          "first_source_sentence": [
+            "scene-004",
+            "seg-4",
+            7
+          ],
+          "last_source_sentence": [
+            "scene-004",
+            "seg-4",
+            9
+          ],
+          "start": 206.02,
+          "end": 228.98,
+          "duration_seconds": 22.96,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -89.06,
+          "end_dbfs": -74.11
+        }
+      ],
+      "audio": {
+        "path": "artifacts/production_final_v6/phase5/english/13_calibration.wav",
+        "sha256": "efb236fcfd7b1a76ada5ce2e6fd3993bb44d3185eedfdf50ae26480167da0a50",
+        "duration_seconds": 22.96,
+        "sample_rate": 24000
+      },
+      "sentence_speech_seconds": 21.555,
+      "speech_seconds": 22.96,
+      "event_seconds": 22.96,
+      "start_seconds": 417.635,
+      "end_seconds": 440.595
+    },
+    {
+      "beat_id": "deployment",
+      "section": "deploy",
+      "role": "production",
+      "label": "Deployment and monitoring",
+      "title": "Deployment: a service under monitoring",
+      "focus": "Deployment adds latency",
+      "takeaway": "Deployment is a lifecycle: serve, log, monitor drift, detect decay, and retrain with validation and rollback.",
+      "composition": "deployment",
+      "case": "service",
+      "sentences": [
+        {
+          "sentence": "Deployment is where the lesson becomes operational.",
+          "source_scene": "scene-005",
+          "source_segment": "seg-6",
+          "source_sentence_index": 0,
+          "source_scene_start": 278.305,
+          "source_scene_end": 281.405,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 0.3,
+          "end_seconds_in_beat": 3.4,
+          "duration_seconds": 3.1,
+          "master_start_seconds": 440.895,
+          "master_end_seconds": 443.995
+        },
+        {
+          "sentence": "Deployment adds latency, traffic, privacy, and monitoring concerns.",
+          "source_scene": "scene-005",
+          "source_segment": "seg-4",
+          "source_sentence_index": 0,
+          "source_scene_start": 160.555,
+          "source_scene_end": 166.04,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 4.2,
+          "end_seconds_in_beat": 9.685,
+          "duration_seconds": 5.485,
+          "master_start_seconds": 444.795,
+          "master_end_seconds": 450.28
+        },
+        {
+          "sentence": "Log predictions and confidence scores, protect user data, and watch the input distribution.",
+          "source_scene": "scene-005",
+          "source_segment": "seg-4",
+          "source_sentence_index": 1,
+          "source_scene_start": 166.335,
+          "source_scene_end": 172.48,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 9.98,
+          "end_seconds_in_beat": 16.125,
+          "duration_seconds": 6.145,
+          "master_start_seconds": 450.575,
+          "master_end_seconds": 456.72
+        },
+        {
+          "sentence": "In production, the transaction mix changes during a holiday, a new payment method appears, and the model's inputs drift.",
+          "source_scene": "scene-005",
+          "source_segment": "seg-6",
+          "source_sentence_index": 2,
+          "source_scene_start": 285.29,
+          "source_scene_end": 293.025,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 0.947,
+          "start_seconds_in_beat": 16.925,
+          "end_seconds_in_beat": 24.66,
+          "duration_seconds": 7.735,
+          "master_start_seconds": 457.52,
+          "master_end_seconds": 465.255
+        },
+        {
+          "sentence": "A model that was accurate at launch can decay without any code change.",
+          "source_scene": "scene-005",
+          "source_segment": "seg-4",
+          "source_sentence_index": 3,
+          "source_scene_start": 179.165,
+          "source_scene_end": 183.43,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 25.21,
+          "end_seconds_in_beat": 29.475,
+          "duration_seconds": 4.265,
+          "master_start_seconds": 465.805,
+          "master_end_seconds": 470.07
+        },
+        {
+          "sentence": "A retraining trigger should be defined in advance, and the new model should pass the same validation and shadow testing as the original.",
+          "source_scene": "scene-005",
+          "source_segment": "seg-6",
+          "source_sentence_index": 5,
+          "source_scene_start": 307.91,
+          "source_scene_end": 316.075,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 30.275,
+          "end_seconds_in_beat": 38.44,
+          "duration_seconds": 8.165,
+          "master_start_seconds": 470.87,
+          "master_end_seconds": 479.035
+        },
+        {
+          "sentence": "Rollback must be possible.",
+          "source_scene": "scene-005",
+          "source_segment": "seg-6",
+          "source_sentence_index": 6,
+          "source_scene_start": 316.355,
+          "source_scene_end": 318.18,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 38.72,
+          "end_seconds_in_beat": 40.545,
+          "duration_seconds": 1.825,
+          "master_start_seconds": 479.315,
+          "master_end_seconds": 481.14
+        }
+      ],
+      "runs": [
+        {
+          "first_source_sentence": [
+            "scene-005",
+            "seg-6",
+            0
+          ],
+          "last_source_sentence": [
+            "scene-005",
+            "seg-6",
+            0
+          ],
+          "start": 278.005,
+          "end": 281.655,
+          "duration_seconds": 3.65,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -80.56,
+          "end_dbfs": -79.33
+        },
+        {
+          "first_source_sentence": [
+            "scene-005",
+            "seg-4",
+            0
+          ],
+          "last_source_sentence": [
+            "scene-005",
+            "seg-4",
+            1
+          ],
+          "start": 160.305,
+          "end": 172.73,
+          "duration_seconds": 12.425,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -84.82,
+          "end_dbfs": -93.84
+        },
+        {
+          "first_source_sentence": [
+            "scene-005",
+            "seg-6",
+            2
+          ],
+          "last_source_sentence": [
+            "scene-005",
+            "seg-6",
+            2
+          ],
+          "start": 285.04,
+          "end": 293.025,
+          "duration_seconds": 7.985,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_trim_digital_zero",
+          "edge_silent": true,
+          "start_dbfs": -84.74,
+          "end_dbfs": -240.0
+        },
+        {
+          "first_source_sentence": [
+            "scene-005",
+            "seg-4",
+            3
+          ],
+          "last_source_sentence": [
+            "scene-005",
+            "seg-4",
+            3
+          ],
+          "start": 178.915,
+          "end": 183.68,
+          "duration_seconds": 4.765,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -81.96,
+          "end_dbfs": -81.03
+        },
+        {
+          "first_source_sentence": [
+            "scene-005",
+            "seg-6",
+            5
+          ],
+          "last_source_sentence": [
+            "scene-005",
+            "seg-6",
+            6
+          ],
+          "start": 307.66,
+          "end": 318.48,
+          "duration_seconds": 10.82,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -89.05,
+          "end_dbfs": -87.56
+        }
+      ],
+      "audio": {
+        "path": "artifacts/production_final_v6/phase5/english/14_deployment.wav",
+        "sha256": "cdbe9d99c13f0cc65667e1a0dbb43ab1850d0189e73fdc24b9db93b489f755ef",
+        "duration_seconds": 40.845,
+        "sample_rate": 24000
+      },
+      "sentence_speech_seconds": 36.72,
+      "speech_seconds": 40.845,
+      "event_seconds": 40.845,
+      "start_seconds": 440.595,
+      "end_seconds": 481.44
+    },
+    {
+      "beat_id": "closing",
+      "section": "closing",
+      "role": "closing",
+      "label": "Conclusion",
+      "title": "Conclusion: generalization in a changing world",
+      "focus": "The goal is not a model that never changes",
+      "takeaway": "The lesson closes on evidence, generalization, and a system that detects change and responds safely.",
+      "composition": "workflow",
+      "case": "service",
+      "sentences": [
+        {
+          "sentence": "A larger model is not automatically better, and a high test score is not automatically trustworthy.",
+          "source_scene": "scene-005",
+          "source_segment": "seg-4",
+          "source_sentence_index": 7,
+          "source_scene_start": 212.45,
+          "source_scene_end": 218.9,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 0.0,
+          "end_seconds_in_beat": 6.45,
+          "duration_seconds": 6.45,
+          "master_start_seconds": 481.44,
+          "master_end_seconds": 487.89
+        },
+        {
+          "sentence": "The goal is not a model that never changes; it is a system that detects change and responds safely.",
+          "source_scene": "scene-005",
+          "source_segment": "seg-6",
+          "source_sentence_index": 7,
+          "source_scene_start": 318.535,
+          "source_scene_end": 325.22,
+          "alignment_confidence": "high",
+          "alignment_complete": true,
+          "alignment_matched_fraction": 1.0,
+          "start_seconds_in_beat": 7.25,
+          "end_seconds_in_beat": 13.935,
+          "duration_seconds": 6.685,
+          "master_start_seconds": 488.69,
+          "master_end_seconds": 495.375
+        }
+      ],
+      "runs": [
+        {
+          "first_source_sentence": [
+            "scene-005",
+            "seg-4",
+            7
+          ],
+          "last_source_sentence": [
+            "scene-005",
+            "seg-4",
+            7
+          ],
+          "start": 212.45,
+          "end": 219.15,
+          "duration_seconds": 6.7,
+          "start_method": "aligned_trim_digital_zero",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -81.71,
+          "end_dbfs": -87.19
+        },
+        {
+          "first_source_sentence": [
+            "scene-005",
+            "seg-6",
+            7
+          ],
+          "last_source_sentence": [
+            "scene-005",
+            "seg-6",
+            7
+          ],
+          "start": 318.285,
+          "end": 325.52,
+          "duration_seconds": 7.235,
+          "start_method": "aligned_silence",
+          "end_method": "aligned_silence",
+          "edge_silent": true,
+          "start_dbfs": -80.93,
+          "end_dbfs": -82.9
+        }
+      ],
+      "audio": {
+        "path": "artifacts/production_final_v6/phase5/english/15_closing.wav",
+        "sha256": "2242b670434b8e8904bcc142ef453e5237d9d02f315ecd019cbe13008c2662e6",
+        "duration_seconds": 14.235,
+        "sample_rate": 24000
+      },
+      "sentence_speech_seconds": 13.135,
+      "speech_seconds": 14.235,
+      "event_seconds": 14.235,
+      "start_seconds": 481.44,
+      "end_seconds": 495.675
+    }
+  ],
+  "sentence_count": 89,
+  "beat_count": 16,
+  "new_audio_dependencies": [
+    {
+      "id": "EN-N1",
+      "purpose": "Exact spoken thesis (optional; existing hook carries it)",
+      "text": "This lesson follows one question: can a model learn from examples and still work on data it has never seen?"
+    },
+    {
+      "id": "EN-N2",
+      "purpose": "Clustering → neural bridge",
+      "text": "Clustering works without labels. When we have labels and a boundary too complex for a line, the neural network is one flexible model family to try."
+    },
+    {
+      "id": "EN-N3",
+      "purpose": "Threshold gloss",
+      "text": "The model flags an email when its score passes a cutoff, and changing that cutoff trades precision for recall."
+    },
+    {
+      "id": "EN-N4",
+      "purpose": "Precision → calibration bridge",
+      "text": "Precision and recall judge the decisions at that cutoff. But when the model says 0.9, is it right about ninety percent of the time?"
+    },
+    {
+      "id": "EN-N5",
+      "purpose": "Calibration → deployment bridge",
+      "text": "Even an evaluated model is still a model in a notebook. Deployment is where it meets latency, traffic, privacy, and change."
+    },
+    {
+      "id": "EN-N6",
+      "purpose": "Closing return",
+      "text": "Generalization is working on data it has never seen; deployment adds a harder test, because the world changes."
+    }
+  ],
+  "reviewed_rows": [
+    {
+      "beat": "data_collection",
+      "sentence_index": 0,
+      "source": "scene-005/seg-1[0]",
+      "confidence": "medium",
+      "matched_fraction": 1.0,
+      "review_note": "Exact source reference retained; the sentence sits inside a continuous source run and was checked against the source ASR timeline. Code-switched Latin terms are the main reason the ASR confidence is low."
+    },
+    {
+      "beat": "training",
+      "sentence_index": 0,
+      "source": "scene-003/seg-1[0]",
+      "confidence": "medium",
+      "matched_fraction": 1.0,
+      "review_note": "Exact source reference retained; the sentence sits inside a continuous source run and was checked against the source ASR timeline. Code-switched Latin terms are the main reason the ASR confidence is low."
+    }
+  ],
+  "cut_warnings": [],
+  "source_audio_sha256": {
+    "artifacts/visual_storytelling_upgrade/ml-english-30min-20261125-professional-v3-final/audio/scene-001.wav": "8476ed0aeef38c7b43c61770042ef4d91f719bb372a2f70c72634db267ab016d",
+    "artifacts/visual_storytelling_upgrade/ml-english-30min-20261125-professional-v3-final/audio/scene-002.wav": "f31f291eae57a8db1af49cc2c4083b8286197abe0b3f89b18b77c57c3f9928dc",
+    "artifacts/visual_storytelling_upgrade/ml-english-30min-20261125-professional-v3-final/audio/scene-003.wav": "dc5cab2850285ad746535394150bcbaa3a6629d5b4d2e2e5a290043c5fa42f20",
+    "artifacts/visual_storytelling_upgrade/ml-english-30min-20261125-professional-v3-final/audio/scene-004.wav": "14b86f7145d190e723b14fcc883da79d409e04bdb45d9f559cd05da97977f69f",
+    "artifacts/visual_storytelling_upgrade/ml-english-30min-20261125-professional-v3-final/audio/scene-005.wav": "48825a144077c2ec437ad57a36619ce5a0a64834dd158e6313efcf6072d72d1a"
+  }
+}

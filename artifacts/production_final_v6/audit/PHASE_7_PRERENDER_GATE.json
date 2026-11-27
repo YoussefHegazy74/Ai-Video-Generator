@@ -1,0 +1,207 @@
+{
+  "phase": 7,
+  "date": "2026-11-27",
+  "status": "BLOCKED",
+  "render_performed": false,
+  "reason": "Pre-render gate failed: required spoken definitions are absent and the Arabic lines require the approved paid Gemini voice, which this task forbids. Required visual changes also remain open.",
+  "gate": {
+    "required_changes_implemented": {
+      "status": "FAIL",
+      "open_items": [
+        "English linear-regression table re-author",
+        "Arabic linear-regression table alignment",
+        "whole-frame fade / carry ghost / skeleton",
+        "English level and runtime decision",
+        "English run-join hierarchy",
+        "Arabic overfitting → leakage 0.340 s jump"
+      ]
+    },
+    "sentence_cutting_defect": {
+      "status": "PASS",
+      "evidence": "Phase 6 audio recheck: prior duplicated tail gone; 17 acoustic Arabic run joins 0.52–0.86 s; 0 cut warnings; English master unchanged from the accepted 89-sentence cut."
+    },
+    "concept_progression": {
+      "status": "CONDITIONAL_PASS",
+      "evidence": "phase6/reviews/lesson-flow.md: macro spine is coherent; the cuts remain guided overviews, not definition-complete lessons."
+    },
+    "spoken_content_complete": {
+      "status": "FAIL",
+      "missing_ids": [
+        "EN-N2",
+        "EN-N3",
+        "EN-N6",
+        "AR-N3",
+        "AR-N4",
+        "AR-N5",
+        "AR-N5b",
+        "AR-N6",
+        "AR-N7"
+      ]
+    },
+    "approved_narration_sufficient": {
+      "status": "FAIL",
+      "detail": "The current masters contain none of the required missing sentences (phrase checks returned false). The scripts themselves do not include them, so the approved audio cannot satisfy a definition-complete final lesson."
+    },
+    "voices_preserved": {
+      "status": "PASS",
+      "detail": "English master still Kokoro af_heart; Arabic master still Gemini TTS ar-eg-training-8; hashes unchanged from the Phase 6 accepted snapshot."
+    },
+    "render_absent": {
+      "status": "PASS",
+      "detail": "No MP4 exists under phase4/5/6 or the planned english/arabic output directories."
+    }
+  },
+  "local_workflow": {
+    "en": "Kokoro af_heart is available locally (kokoro_onnx, models/kokoro/kokoro-v1.0.onnx, voices-v1.0.bin). English missing lines are technically producible without a paid API.",
+    "ar": "No local Arabic voice matching ar-eg-training-8 is present. A Piper or other local substitution would change the voice/speaker and is not authorized. Arabic synthesis requires the approved Gemini TTS voice."
+  },
+  "missing_speech": [
+    {
+      "id": "EN-N2",
+      "language": "en",
+      "priority": "P0 for definition-complete lesson",
+      "voice": "Kokoro af_heart",
+      "sentence": "Clustering works without labels. When we have labels and a boundary too complex for a line, the neural network is one flexible model family to try.",
+      "required_action": "Synthesize with local Kokoro af_heart, add to the English plan/audio builder, and re-run ASR/continuity QA."
+    },
+    {
+      "id": "EN-N3",
+      "language": "en",
+      "priority": "P0 for definition-complete lesson",
+      "voice": "Kokoro af_heart",
+      "sentence": "The model flags an email when its score passes a cutoff, and changing that cutoff trades precision for recall.",
+      "required_action": "Synthesize with local Kokoro af_heart, add to the English plan/audio builder, and re-run ASR/continuity QA."
+    },
+    {
+      "id": "EN-N6",
+      "language": "en",
+      "priority": "P1 / visual fallback exists",
+      "voice": "Kokoro af_heart",
+      "sentence": "Generalization is working on data it has never seen; deployment adds a harder test, because the world changes.",
+      "required_action": "Either synthesize and add this closing return, or explicitly accept the visual generalization recap as the close."
+    },
+    {
+      "id": "AR-N3",
+      "language": "ar-EG",
+      "priority": "P0 for definition-complete lesson",
+      "voice": "Gemini TTS ar-eg-training-8",
+      "sentence": "الـ Clustering بيشتغل من غير Labels. لكن لما يكون عندنا Labels وBoundary معقد، فيه أكتر من Model مرن؛ واحد منهم الـ Neural Network.",
+      "required_action": "Synthesize with the approved Gemini TTS ar-eg-training-8 voice; no local matching Arabic voice exists."
+    },
+    {
+      "id": "AR-N4",
+      "language": "ar-EG",
+      "priority": "P0 for definition-complete lesson",
+      "voice": "Gemini TTS ar-eg-training-8",
+      "sentence": "الـ Precision بتجاوب على سؤال: من كل الإيميلات اللي قلنا عليها Spam، كام واحد كان Spam فعلاً؟",
+      "required_action": "Synthesize with the approved Gemini TTS ar-eg-training-8 voice; no local matching Arabic voice exists."
+    },
+    {
+      "id": "AR-N5",
+      "language": "ar-EG",
+      "priority": "P0 for definition-complete lesson",
+      "voice": "Gemini TTS ar-eg-training-8",
+      "sentence": "الـ Recall بتجاوب على سؤال: من كل الإيميلات اللي كانت Spam فعلاً، كام واحد لقيناه؟",
+      "required_action": "Synthesize with the approved Gemini TTS ar-eg-training-8 voice; no local matching Arabic voice exists."
+    },
+    {
+      "id": "AR-N5b",
+      "language": "ar-EG",
+      "priority": "P0 for definition-complete lesson",
+      "voice": "Gemini TTS ar-eg-training-8",
+      "sentence": "الـ Model بيحكم إن الإيميل Spam لما الـ Score يعدي حد معين، وتغيير الحد ده بيغيّر الـ Precision والـ Recall.",
+      "required_action": "Synthesize with the approved Gemini TTS ar-eg-training-8 voice; no local matching Arabic voice exists."
+    },
+    {
+      "id": "AR-N6",
+      "language": "ar-EG",
+      "priority": "P0 for definition-complete lesson",
+      "voice": "Gemini TTS ar-eg-training-8",
+      "sentence": "الـ Precision والـ Recall بيحكموا على القرارات عند حد معين. والـ Ranking معناه ترتيب الأمثلة حسب الـ Score. لكن الـ Calibration بتسأل سؤال تاني: لما الـ Model يقول 0.9، هل هو صح في 90% من الحالات؟",
+      "required_action": "Synthesize with the approved Gemini TTS ar-eg-training-8 voice; no local matching Arabic voice exists."
+    },
+    {
+      "id": "AR-N7",
+      "language": "ar-EG",
+      "priority": "P0 for definition-complete lesson",
+      "voice": "Gemini TTS ar-eg-training-8",
+      "sentence": "حتى لو الـ Model اتقيّم، لسه Model في Notebook. النشر هو اللي بيحطه قدام مستخدمين حقيقيين، بتأخير وترافيك وخصوصية وتغيّر.",
+      "required_action": "Synthesize with the approved Gemini TTS ar-eg-training-8 voice; no local matching Arabic voice exists."
+    }
+  ],
+  "artifact_metadata": {
+    "en_master": {
+      "path": "artifacts/production_final_v6/phase5/english/english_phase5_master.wav",
+      "sha256": "af52614bae2be0dc2e8f85d94663af99cd0dc7e8b94046588a80d63ebdf9c84f",
+      "format": {
+        "channels": 1,
+        "sample_rate": 24000,
+        "sample_width_bytes": 2,
+        "frames": 11896200,
+        "duration_seconds": 495.675
+      },
+      "voice": "Kokoro af_heart"
+    },
+    "ar_master": {
+      "path": "artifacts/production_final_v6/phase4/arabic/arabic_phase4_master.wav",
+      "sha256": "68be31afefe0899c63d815616735cf560e0dfe8b4847cffc9001ff9d5f16263a",
+      "format": {
+        "channels": 1,
+        "sample_rate": 24000,
+        "sample_width_bytes": 2,
+        "frames": 10685640,
+        "duration_seconds": 445.235
+      },
+      "voice": "Gemini TTS ar-eg-training-8"
+    },
+    "bundle": {
+      "path": "artifacts/production_final_v6/phase6/bundle/bilingual_bundle.json",
+      "sha256": "9312271e3af18f9b8a14e09f09ca6052bc51e0f6ed2471e113aab9920e396be5"
+    },
+    "captions": {
+      "path": "artifacts/production_final_v6/phase6/captions/captions_manifest.json",
+      "sha256": "c08dff1b6b5dba2ca0ac9ed229b74129e8de07eff31232524a8b3ab8a63cf416",
+      "status": "PASS",
+      "english_cues": 121,
+      "arabic_cues": 130
+    },
+    "captions_files": {
+      "en_srt": {
+        "path": "artifacts/production_final_v6/phase6/captions/english.srt",
+        "sha256": "c4b23bca9256b3a69bf65ac0fbe9c7e338d1581e0cf83ca9d1f8395b284c3fab"
+      },
+      "en_vtt": {
+        "path": "artifacts/production_final_v6/phase6/captions/english.vtt",
+        "sha256": "cb3c57e448ce2618ba3282df509780fc2efbcc24dc995b44a5f23ea1cca47695"
+      },
+      "ar_srt": {
+        "path": "artifacts/production_final_v6/phase6/captions/arabic.srt",
+        "sha256": "4fa34921a5d75ccc5900770cddcc9aba52fa6aa668f615da0cd33bcfd903ec9c"
+      },
+      "ar_vtt": {
+        "path": "artifacts/production_final_v6/phase6/captions/arabic.vtt",
+        "sha256": "6eba243808728bbbbe5ffc8811881ed4996ba93be49c129a1e6afeb15f2e0aef"
+      }
+    },
+    "audio_manifest": {
+      "path": "artifacts/production_final_v6/audio/audio_verified_manifest.json",
+      "sha256": "8342a2992049483d9c9229ee1bb3e147603ba653ce4495bd2969198068f1a6f0"
+    },
+    "v5_report": {
+      "path": "artifacts/production_final_v5/PRODUCTION_FINAL_REPORT.md",
+      "sha256": "28073414193f47a0bd6dfce898ace0be3f7f93cf2ac3b0d6b8b7ff13469397eb"
+    }
+  },
+  "planned_outputs_not_created": [
+    "artifacts/production_final_v6/english/english_clean_master.mp4",
+    "artifacts/production_final_v6/english/english_captioned_master.mp4",
+    "artifacts/production_final_v6/arabic/arabic_clean_master.mp4",
+    "artifacts/production_final_v6/arabic/arabic_captioned_master.mp4",
+    "artifacts/production_final_v6/subtitles/english.srt",
+    "artifacts/production_final_v6/subtitles/english.vtt",
+    "artifacts/production_final_v6/subtitles/arabic.srt",
+    "artifacts/production_final_v6/subtitles/arabic.vtt",
+    "artifacts/production_final_v6/inspection/*"
+  ],
+  "required_next_action": "Record the missing approved-voice lines, rebuild both masters and all downstream artifacts, re-run ASR/continuity/visual/caption gates, then repeat the Phase 7 pre-render gate. Alternatively, explicitly accept the current guided-overview scripts as the final product and separately close the visual render blockers."
+}

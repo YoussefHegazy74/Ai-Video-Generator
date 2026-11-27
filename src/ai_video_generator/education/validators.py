@@ -8,6 +8,7 @@ and does not claim that automated checks demonstrate student learning.
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -16,6 +17,16 @@ from typing import Any, Iterable, Mapping
 from .benchmark import BenchmarkCase
 from .evidence import BenchmarkEvidence
 from .mathcheck import evaluate_expression, evaluate_math_check
+from .provenance import (
+    DERIVED_EXPLANATION,
+    ILLUSTRATIVE_EXAMPLE,
+    PROVENANCE_REPORT_NAME,
+    SOURCE_SUPPORTED,
+    UNSUPPORTED,
+    SourceRecord,
+    build_scene_provenance,
+    normalize_number_words,
+)
 from .video_eval import VideoEvaluation, evaluate_final_video
 
 _WORD_RE = re.compile(r"[A-Za-z0-9\u0600-\u06FF]+(?:/[A-Za-z0-9]+)?")
@@ -81,9 +92,9 @@ def _normalized(text: str) -> str:
 
 
 def _term_present(text: str, term: str) -> bool:
-    normalized_text = _normalized(text)
+    normalized_text = normalize_number_words(_normalized(text))
     for alternative in str(term).split("|"):
-        normalized_term = _normalized(alternative)
+        normalized_term = normalize_number_words(_normalized(alternative))
         if normalized_term and normalized_term in normalized_text:
             return True
     return False
@@ -114,8 +125,12 @@ def _formula_present(text: str, formula: str) -> bool:
     if _term_present(text, formula):
         return True
     # Accept line-broken formulas after whitespace normalization.
-    compact_text = re.sub(r"\s+", "", _normalized(text))
-    compact_formula = re.sub(r"\s+", "", _normalized(formula))
+    compact_text = re.sub(
+        r"\s+", "", normalize_number_words(_normalized(text))
+    )
+    compact_formula = re.sub(
+        r"\s+", "", normalize_number_words(_normalized(formula))
+    )
     return bool(compact_formula) and compact_formula in compact_text
 
 
@@ -487,7 +502,10 @@ def _contradictory_equalities(text: str) -> list[dict[str, str]]:
         # Do not treat the "3 = 11" fragment of "2*x + 3 = 11" as a
         # standalone arithmetic equality.
         prefix = text[max(0, match.start() - 3):match.start()]
-        if left.strip().isdigit() and any(op in prefix for op in "+-*/"):
+        normalized_prefix = prefix.replace("×", "*").replace("÷", "/")
+        if left.strip().isdigit() and any(
+            op in normalized_prefix for op in "+-*/"
+        ):
             continue
         if match.end() < len(text) and text[match.end()] == "%":
             continue
@@ -505,6 +523,386 @@ def _contradictory_equalities(text: str) -> list[dict[str, str]]:
                 }
             )
     return results
+
+
+def _actual_source_excerpts(evidence: BenchmarkEvidence) -> dict[str, dict[str, Any]]:
+    """Collect actual source excerpts keyed by their real ingestion IDs."""
+    records: dict[str, dict[str, Any]] = {}
+    plans: list[Mapping[str, Any]] = []
+    if evidence.lesson_plan:
+        plans.append(evidence.lesson_plan)
+    plans.extend(evidence.planning_results)
+    for plan in plans:
+        scenes = plan.get("scenes")
+        if scenes is None:
+            scenes = [plan.get("scene") or {}]
+        for scene in scenes or []:
+            if not isinstance(scene, Mapping):
+                continue
+            for excerpt in scene.get("source_excerpts") or []:
+                if not isinstance(excerpt, Mapping):
+                    continue
+                source_id = str(excerpt.get("source_id") or "")
+                reference = excerpt.get("reference") or {}
+                if not source_id or not isinstance(reference, Mapping):
+                    continue
+                records[source_id] = {
+                    "page_number": reference.get("page_number"),
+                    "section_title": reference.get("section_title") or "",
+                    "text": excerpt.get("text") or "",
+                }
+    return records
+
+
+def _resolve_source_id_alias(
+    case: BenchmarkCase,
+    evidence: BenchmarkEvidence,
+    expected_id: str,
+    used_ids: set[str],
+) -> str | None:
+    """Resolve a benchmark source ID through page/section provenance.
+
+    Authored benchmark fixtures use stable IDs such as ``src-frac-1`` while PDF
+    ingestion derives page IDs such as ``src-p1``. The alias is accepted only
+    when the page number matches and the section labels are equivalent; the
+    actual ID must also survive into the generated scenes.
+    """
+    expected = next(
+        (excerpt for excerpt in case.excerpts if excerpt.source_id == expected_id),
+        None,
+    )
+    if expected is None:
+        return None
+    records = _actual_source_excerpts(evidence)
+    expected_section = _normalized(expected.section_title)
+    expected_tokens = _tokens(expected.section_title)
+    for source_id, record in records.items():
+        if source_id not in used_ids:
+            continue
+        if record["page_number"] != expected.page_number:
+            continue
+        actual_section = _normalized(str(record["section_title"]))
+        actual_tokens = _tokens(str(record["section_title"]))
+        if actual_section == expected_section:
+            return source_id
+        if expected_tokens and actual_tokens:
+            overlap = len(expected_tokens & actual_tokens) / len(expected_tokens)
+            if overlap >= 0.5:
+                return source_id
+    return None
+
+
+def _scene_source_records(
+    evidence: BenchmarkEvidence,
+) -> dict[str, tuple[SourceRecord, ...]]:
+    """Collect source excerpts per scene from the persisted planning artifacts."""
+    collected: dict[str, dict[str, SourceRecord]] = {}
+    plans: list[Mapping[str, Any]] = []
+    if evidence.lesson_plan:
+        plans.append(evidence.lesson_plan)
+    plans.extend(evidence.planning_results)
+    for plan in plans:
+        scenes = plan.get("scenes")
+        if scenes is None:
+            scenes = [plan.get("scene") or {}]
+        for scene in scenes or []:
+            if not isinstance(scene, Mapping):
+                continue
+            scene_id = str(scene.get("scene_id") or "")
+            if not scene_id:
+                continue
+            for excerpt in scene.get("source_excerpts") or []:
+                if not isinstance(excerpt, Mapping):
+                    continue
+                reference = excerpt.get("reference")
+                reference = reference if isinstance(reference, Mapping) else {}
+                source_id = str(excerpt.get("source_id") or "")
+                if not source_id:
+                    continue
+                page = reference.get("page_number")
+                try:
+                    page_number = int(page) if page is not None else None
+                except (TypeError, ValueError):
+                    page_number = None
+                collected.setdefault(scene_id, {})[source_id] = SourceRecord(
+                    source_id=source_id,
+                    text=str(excerpt.get("text") or ""),
+                    page_number=page_number,
+                    section_title=str(reference.get("section_title") or ""),
+                )
+    return {
+        scene_id: tuple(records.values())
+        for scene_id, records in collected.items()
+    }
+
+
+def _provenance_checks(evidence: BenchmarkEvidence) -> list[CheckResult]:
+    """Classify narration and diagram values without treating model output as source."""
+    scene_sources = _scene_source_records(evidence)
+    if not scene_sources or not evidence.scenes:
+        return []
+
+    checks: list[CheckResult] = []
+    statement_failures: list[dict[str, Any]] = []
+    statement_warnings: list[dict[str, Any]] = []
+    value_failures: list[dict[str, Any]] = []
+    missing_references: list[dict[str, Any]] = []
+    id_failures: list[dict[str, Any]] = []
+    totals = {
+        SOURCE_SUPPORTED: 0,
+        DERIVED_EXPLANATION: 0,
+        ILLUSTRATIVE_EXAMPLE: 0,
+        UNSUPPORTED: 0,
+    }
+
+    for scene in evidence.scenes:
+        sources = scene_sources.get(scene.scene_id)
+        if not sources:
+            statement_warnings.append(
+                {
+                    "scene_id": scene.scene_id,
+                    "reason": "No source excerpts are attached to this scene.",
+                }
+            )
+            continue
+        result = build_scene_provenance(
+            scene_id=scene.scene_id,
+            sources=sources,
+            narration=scene.narration,
+            visible_texts=scene.visible_texts,
+            cited_source_ids=scene.source_ids,
+        )
+        for key in totals:
+            totals[key] += result.summary.get(key, 0)
+        for record in result.statements:
+            if record.classification == UNSUPPORTED:
+                entry = {
+                    "scene_id": scene.scene_id,
+                    "text": record.text,
+                    "reason": record.reason,
+                    "numeric_tokens": list(record.numeric_tokens),
+                }
+                if record.numeric_tokens:
+                    statement_failures.append(entry)
+                else:
+                    statement_warnings.append(entry)
+            elif (
+                record.classification in {DERIVED_EXPLANATION, ILLUSTRATIVE_EXAMPLE}
+                and not record.source_ids
+            ):
+                missing_references.append(
+                    {
+                        "scene_id": scene.scene_id,
+                        "text": record.text,
+                        "classification": record.classification,
+                    }
+                )
+        for record in result.diagram_values:
+            if record.classification == UNSUPPORTED:
+                value_failures.append(
+                    {
+                        "scene_id": scene.scene_id,
+                        "text": record.text,
+                        "reason": record.reason,
+                        "numeric_tokens": list(record.numeric_tokens),
+                    }
+                )
+            elif (
+                record.classification in {DERIVED_EXPLANATION, ILLUSTRATIVE_EXAMPLE}
+                and not record.source_ids
+            ):
+                missing_references.append(
+                    {
+                        "scene_id": scene.scene_id,
+                        "text": record.text,
+                        "classification": record.classification,
+                        "origin": "diagram",
+                    }
+                )
+        id_failures.extend(
+            {
+                "scene_id": scene.scene_id,
+                **check,
+            }
+            for check in result.source_id_checks
+            if not check.get("valid")
+        )
+
+    if statement_failures:
+        checks.append(
+            _check(
+                "source.provenance.statements",
+                "source_fidelity",
+                "fail",
+                "error",
+                "Narration contains numeric statements that the cited source "
+                "excerpts do not support and that are not marked as examples.",
+                classification_counts=totals,
+                failures=statement_failures[:20],
+            )
+        )
+    elif statement_warnings:
+        checks.append(
+            _check(
+                "source.provenance.statements",
+                "source_fidelity",
+                "warning",
+                "warning",
+                "Some narration statements are not closely grounded in the cited "
+                "source and contain no numeric claim; human review is required.",
+                classification_counts=totals,
+                warnings=statement_warnings[:20],
+            )
+        )
+    else:
+        checks.append(
+            _check(
+                "source.provenance.statements",
+                "source_fidelity",
+                "pass",
+                "info",
+                "Every narration statement is source-supported, derived from the "
+                "source, or explicitly marked as an example.",
+                classification_counts=totals,
+            )
+        )
+
+    if value_failures:
+        checks.append(
+            _check(
+                "source.provenance.diagram_values",
+                "source_fidelity",
+                "fail",
+                "error",
+                "Visible diagram values are absent from the cited source and are "
+                "not presented as illustrative examples.",
+                failures=value_failures[:20],
+            )
+        )
+    else:
+        checks.append(
+            _check(
+                "source.provenance.diagram_values",
+                "source_fidelity",
+                "pass",
+                "info",
+                "Every visible diagram value is source-supported, derived, or "
+                "marked as an illustrative example.",
+            )
+        )
+
+    if missing_references:
+        checks.append(
+            _check(
+                "source.provenance.references",
+                "source_fidelity",
+                "fail",
+                "error",
+                "Derived or illustrative content is missing source references.",
+                missing=missing_references[:20],
+            )
+        )
+    else:
+        checks.append(
+            _check(
+                "source.provenance.references",
+                "source_fidelity",
+                "pass",
+                "info",
+                "Derived and illustrative content keeps source references.",
+            )
+        )
+
+    if id_failures:
+        checks.append(
+            _check(
+                "source.provenance.source_ids",
+                "source_fidelity",
+                "fail",
+                "error",
+                "Cited source IDs do not resolve to the scene source excerpts.",
+                failures=id_failures[:20],
+            )
+        )
+    else:
+        checks.append(
+            _check(
+                "source.provenance.source_ids",
+                "source_fidelity",
+                "pass",
+                "info",
+                "Every cited source ID resolves to a scene source excerpt.",
+            )
+        )
+
+    report_path = None
+    if evidence.workflow_dir is not None:
+        for candidate in (
+            evidence.workflow_dir / "planning" / PROVENANCE_REPORT_NAME,
+            evidence.workflow_dir / PROVENANCE_REPORT_NAME,
+        ):
+            if candidate.is_file():
+                report_path = candidate
+                break
+    if report_path is not None:
+        try:
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            checks.append(
+                _check(
+                    "source.provenance.report",
+                    "source_fidelity",
+                    "warning",
+                    "warning",
+                    "The provenance report exists but is not readable JSON.",
+                    path=str(report_path),
+                    error=str(exc),
+                )
+            )
+        else:
+            report_summary = report.get("summary") or {}
+            mismatches = {
+                key: {"report": report_summary.get(key), "recomputed": totals.get(key)}
+                for key in totals
+                if report_summary.get(key) != totals.get(key)
+            }
+            if report.get("schema_version") != "1.0" or mismatches:
+                checks.append(
+                    _check(
+                        "source.provenance.report",
+                        "source_fidelity",
+                        "warning",
+                        "warning",
+                        "The provenance report does not match the persisted "
+                        "artifacts; the recomputed classification is authoritative.",
+                        path=str(report_path),
+                        mismatches=mismatches,
+                    )
+                )
+            else:
+                checks.append(
+                    _check(
+                        "source.provenance.report",
+                        "source_fidelity",
+                        "pass",
+                        "info",
+                        "The persisted provenance report matches the recomputed "
+                        "classification.",
+                        path=str(report_path),
+                    )
+                )
+    else:
+        checks.append(
+            _check(
+                "source.provenance.report",
+                "source_fidelity",
+                "needs_review",
+                "warning",
+                "No provenance report artifact was found; classification was "
+                "recomputed from the persisted planning artifacts.",
+            )
+        )
+    return checks
 
 
 def _source_fidelity(case: BenchmarkCase, evidence: BenchmarkEvidence) -> DimensionResult:
@@ -560,7 +958,18 @@ def _source_fidelity(case: BenchmarkCase, evidence: BenchmarkEvidence) -> Dimens
         used_ids: set[str] = set()
         for scene in evidence.scenes:
             used_ids.update(scene.source_ids)
-        missing = sorted(set(case.expected_source_ids) - used_ids)
+        aliases: dict[str, str] = {}
+        missing: list[str] = []
+        for expected_id in case.expected_source_ids:
+            if expected_id in used_ids:
+                continue
+            resolved = _resolve_source_id_alias(
+                case, evidence, expected_id, used_ids
+            )
+            if resolved is None:
+                missing.append(expected_id)
+            else:
+                aliases[expected_id] = resolved
         if missing:
             checks.append(
                 _check(
@@ -569,8 +978,9 @@ def _source_fidelity(case: BenchmarkCase, evidence: BenchmarkEvidence) -> Dimens
                     "fail",
                     "error",
                     "Expected source IDs do not survive into the lesson artifacts.",
-                    missing_source_ids=missing,
+                    missing_source_ids=sorted(missing),
                     used_source_ids=sorted(used_ids),
+                    resolved_source_aliases=aliases,
                 )
             )
         else:
@@ -582,6 +992,7 @@ def _source_fidelity(case: BenchmarkCase, evidence: BenchmarkEvidence) -> Dimens
                     "info",
                     "Expected source provenance survives into the lesson artifacts.",
                     used_source_ids=sorted(used_ids),
+                    resolved_source_aliases=aliases,
                 )
             )
     else:
@@ -636,6 +1047,7 @@ def _source_fidelity(case: BenchmarkCase, evidence: BenchmarkEvidence) -> Dimens
                     keywords=keywords,
                 )
             )
+    checks.extend(_provenance_checks(evidence))
     return _dimension("source_fidelity", checks)
 
 

@@ -99,6 +99,11 @@ class DrawingAction(ContractModel):
     stroke_width: float | None = None
     duration_seconds: float | None = None
     label: str | None = None
+    language: str = "auto"
+    direction: str = "auto"
+    alignment: str = "auto"
+    semantic_role: str | None = None
+    explanation: str | None = None
 
     def __post_init__(self) -> None:
         require_id(self.action_id, "action.action_id")
@@ -157,6 +162,18 @@ class DrawingAction(ContractModel):
             max_value=600.0,
         )
         optional_text(self.label, "action.label", max_length=200)
+        if self.language not in {"auto", "en", "ar-EG", "math", "code", "mixed"}:
+            raise ContractError(f"action.language is unsupported: {self.language!r}")
+        if self.direction not in {"auto", "ltr", "rtl"}:
+            raise ContractError(f"action.direction is unsupported: {self.direction!r}")
+        if self.alignment not in {"auto", "left", "right", "center"}:
+            raise ContractError(f"action.alignment is unsupported: {self.alignment!r}")
+        optional_text(
+            self.semantic_role, "action.semantic_role", max_length=64
+        )
+        optional_text(
+            self.explanation, "action.explanation", max_length=600
+        )
 
     @classmethod
     def from_dict(cls, data: Any) -> "DrawingAction":
@@ -174,6 +191,11 @@ class DrawingAction(ContractModel):
                 "stroke_width",
                 "duration_seconds",
                 "label",
+                "language",
+                "direction",
+                "alignment",
+                "semantic_role",
+                "explanation",
             },
             required={
                 "action_id",
@@ -219,6 +241,19 @@ class DrawingAction(ContractModel):
                 max_value=600.0,
             ),
             label=optional_text(mapping.get("label"), "action.label", max_length=200),
+            language=str(mapping.get("language") or "auto"),
+            direction=str(mapping.get("direction") or "auto"),
+            alignment=str(mapping.get("alignment") or "auto"),
+            semantic_role=optional_text(
+                mapping.get("semantic_role"),
+                "action.semantic_role",
+                max_length=64,
+            ),
+            explanation=optional_text(
+                mapping.get("explanation"),
+                "action.explanation",
+                max_length=600,
+            ),
         )
 
 

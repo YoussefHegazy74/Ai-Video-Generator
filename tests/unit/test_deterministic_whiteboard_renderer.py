@@ -51,3 +51,9 @@ def test_active_body_highlight_is_light_and_legible():
     pixel = image.getpixel((32, 35))
     assert sum(pixel) > 500, pixel
     assert all(channel > 180 for channel in pixel), pixel
+
+
+def test_provider_capabilities_allow_ten_minute_scenes():
+    # A 30-minute lesson may use long scenes to stay within a strict TTS
+    # request budget; the renderer streams frames and must accept them.
+    assert DeterministicWhiteboardProvider.capabilities.max_duration_seconds >= 600

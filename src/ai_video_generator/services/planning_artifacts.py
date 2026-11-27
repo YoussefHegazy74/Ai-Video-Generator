@@ -18,6 +18,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
+from ..education.provenance import (
+    PROVENANCE_REPORT_NAME,
+    build_provenance_report,
+    write_provenance_report,
+)
 from ..models.lesson_plan import LessonPlan
 from ..models.scene_planning import ScenePlanningResult
 from ..models.visual_planning import VisualPlanningResult
@@ -55,6 +60,7 @@ def build_planning_fingerprint(
     temperature: float | None,
     prompt_versions: dict[str, str],
     speech_words_per_second: float | None,
+    calibrate_script_durations: bool = True,
 ) -> str:
     """Hash every input that can change generated planning artifacts."""
     payload = {
@@ -65,6 +71,7 @@ def build_planning_fingerprint(
         "temperature": temperature,
         "prompt_versions": dict(sorted(prompt_versions.items())),
         "speech_words_per_second": speech_words_per_second,
+        "calibrate_script_durations": calibrate_script_durations,
     }
     encoded = json.dumps(
         payload,
@@ -116,6 +123,10 @@ def _artifact_records(
                 "scene_planning_sha256": _sha256_bytes(scene_bytes),
                 "visual_planning_file": visual_name,
                 "visual_planning_sha256": _sha256_bytes(visual_bytes),
+                "planned_target_seconds": brief.target_duration_seconds,
+                "predicted_narration_seconds": (
+                    package.timeline.total_duration_seconds
+                ),
             }
         )
     if len(records) != len(lesson_plan.scenes):
@@ -138,6 +149,8 @@ def write_planning_artifacts(
     target = Path(directory)
     target.mkdir(parents=True, exist_ok=True)
     records = _artifact_records(package_list, lesson_plan, target)
+    provenance_report = build_provenance_report(lesson_plan, package_list)
+    write_provenance_report(target / PROVENANCE_REPORT_NAME, provenance_report)
     manifest: dict[str, Any] = {
         "schema_version": PLANNING_MANIFEST_SCHEMA_VERSION,
         "lesson_id": lesson_plan.lesson_id,
@@ -145,6 +158,8 @@ def write_planning_artifacts(
         "fingerprint": fingerprint,
         "created_at": datetime.now(timezone.utc).isoformat(),
         "metadata": metadata or {},
+        "provenance_file": PROVENANCE_REPORT_NAME,
+        "provenance_summary": provenance_report.summary,
         "scenes": records,
     }
     (target / PLANNING_MANIFEST_NAME).write_text(

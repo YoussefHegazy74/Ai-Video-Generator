@@ -380,9 +380,17 @@
             <div class="form-grid">
               <div class="field full"><label for="job-title">Lesson title</label><input id="job-title" maxlength="500" placeholder="e.g. Understanding fractions"></div>
               <div class="field"><label for="page-range">Pages</label><input id="page-range" placeholder="1-2" value="1"><small id="page-hint">Use ranges like 1-3,5.</small></div>
-              <div class="field"><label for="duration">Target duration (seconds)</label><input id="duration" type="number" min="5" max="3600" step="1" value="30"></div>
-              <div class="field"><label for="max-scenes">Maximum scenes</label><select id="max-scenes">${[1,2,3,4,5,6,7,8].map(n => `<option value="${n}" ${n === 2 ? "selected" : ""}>${n}</option>`).join("")}</select></div>
-              <div class="field"><label for="language">Language</label><select id="language"><option value="en">English</option><option value="ar">Arabic</option></select></div>
+              <div class="field"><label for="duration">Duration</label><select id="duration">
+                <option value="auto" selected>Auto (from content)</option>
+                <option value="30">30 seconds (preference)</option>
+                <option value="60">1 minute (preference)</option>
+                <option value="120">2 minutes (preference)</option>
+                <option value="300">5 minutes (preference)</option>
+                <option value="600">10 minutes (preference)</option>
+                <option value="1800">30 minutes (preference)</option>
+              </select><small id="duration-hint">Auto estimates duration from the selected pages. Fixed values are optional preferences; content coverage is never truncated to hit them.</small></div>
+              <div class="field" id="max-scenes-field"><label for="max-scenes">Maximum scenes</label><select id="max-scenes">${[1,2,3,4,5,6,7,8].map(n => `<option value="${n}" ${n === 2 ? "selected" : ""}>${n}</option>`).join("")}</select></div>
+              <div class="field"><label for="language">Narration language</label><select id="language"><option value="en" selected>English</option><option value="ar-EG" dir="rtl">العربية المصرية</option></select><small>One language per video. English and العربية المصرية both support every duration; equations keep their standard direction.</small></div>
               <div class="field"><label for="level">Audience</label><select id="level"><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></div>
               <div class="field" id="ocr-field" hidden><label for="ocr-language">Scanned pages / OCR</label><select id="ocr-language"><option value="">Leave empty pages without OCR</option><option value="eng">English OCR (eng)</option><option value="ara">Arabic OCR (ara)</option><option value="eng+ara">English + Arabic OCR</option></select><small id="ocr-hint"></small></div>
             </div>
@@ -455,6 +463,17 @@
       updateReview();
       ["page-range", "duration", "max-scenes", "language", "level", "job-title"].forEach(id => document.getElementById(id).addEventListener("input", updateReview));
       document.getElementById("page-range").addEventListener("input", updateReview);
+      document.getElementById("duration").addEventListener("change", syncDurationMode);
+      const languageSelect = document.getElementById("language");
+      const savedLanguage = localStorage.getItem("lecture-job-language");
+      if (savedLanguage === "ar-EG" || savedLanguage === "en") {
+        languageSelect.value = savedLanguage;
+      }
+      languageSelect.addEventListener("change", () => {
+        localStorage.setItem("lecture-job-language", languageSelect.value);
+        updateReview();
+      });
+      syncDurationMode();
       updateReview();
       applyTranslations(app);
     } catch (error) {
@@ -466,16 +485,35 @@
 
   let seenWarnings = [];
 
+  function syncDurationMode() {
+    const raw = document.getElementById("duration")?.value || "auto";
+    const auto = raw === "auto";
+    const duration = Number(raw || 0);
+    const field = document.getElementById("max-scenes-field");
+    const hint = document.getElementById("duration-hint");
+    if (field) field.hidden = auto || duration >= 300;
+    if (hint) {
+      hint.textContent = auto
+        ? "Duration is estimated from the selected content. Short pages stay short; extensive pages may produce a longer or chaptered lesson."
+        : duration >= 300
+          ? "Preferred long-form duration: chapters are generated and resumed one at a time. The estimate can override an impossible preference."
+          : "Preferred short duration: generated as a single bounded scene plan. Content coverage is not truncated to meet the preference.";
+    }
+  }
+
   function updateReview() {
     if (!state.upload) return;
     const values = ["page-range", "duration", "max-scenes", "language", "level", "job-title"].map(id => document.getElementById(id)?.value ?? "");
     const ocr = document.getElementById("ocr-language")?.value || "";
+    const autoDuration = values[1] === "auto";
+    const durationLabel = autoDuration ? "Auto (content-driven)" : `${values[1]} s preference`;
+    const sceneLabel = autoDuration ? "content-driven" : Number(values[1]) >= 300 ? "chapter-based" : (values[2] || "—");
     document.getElementById("review-box").innerHTML = `
       <div><span>Document</span><strong>${esc(state.upload.filename)}</strong></div>
       <div><span>Pages</span><strong>${esc(values[0] || "—")}</strong></div>
-      <div><span>Duration</span><strong>${esc(values[1] || "—")} s</strong></div>
-      <div><span>Scenes</span><strong>${esc(values[2] || "—")}</strong></div>
-      <div><span>Language</span><strong>${esc(values[3] === "ar" ? "Arabic" : "English")}</strong></div>
+      <div><span>Duration</span><strong>${esc(durationLabel)}</strong></div>
+      <div><span>Scenes</span><strong>${esc(sceneLabel)}</strong></div>
+      <div><span>Language</span><strong>${esc(values[3] === "ar-EG" ? "العربية المصرية" : "English")}</strong></div>
       <div><span>Audience</span><strong>${esc(values[4] || "—")}</strong></div>
       ${ocr ? `<div><span>OCR</span><strong>${esc(ocr)}</strong></div>` : ""}`;
     applyTranslations(document.getElementById("review-box"));
@@ -491,7 +529,9 @@
         upload_id: state.upload.upload_id,
         pages: document.getElementById("page-range").value.trim(),
         title: document.getElementById("job-title").value.trim() || null,
-        duration: Number(document.getElementById("duration").value),
+        duration: document.getElementById("duration").value === "auto"
+          ? null
+          : Number(document.getElementById("duration").value),
         max_scenes: Number(document.getElementById("max-scenes").value),
         language: document.getElementById("language").value,
         level: document.getElementById("level").value,
@@ -610,6 +650,7 @@
     const done = job.status === "completed";
     const progress = Number.isFinite(Number(job.progress_percent)) ? Math.max(0, Math.min(100, Number(job.progress_percent))) : 0;
     const scenes = job.scenes || [];
+    const chapters = job.chapters || [];
     const quality = job.quality;
     const checks = quality?.checks || [];
     const fails = checks.filter(c => c.status === "fail").length;
@@ -645,6 +686,20 @@
             <p class="small muted" style="margin-bottom:12px">Confirmed figures may render automatically. Probable and unmapped figures stay out of the video until you review them.</p>
             ${figureReviewCards(job)}
           </section>` : ""}
+          ${chapters.length ? `<section class="panel">
+            <p class="eyebrow">Chapters</p>
+            <table class="scene-table"><thead><tr><th>#</th><th>Chapter</th><th>Status</th><th>Duration</th></tr></thead><tbody>${chapters.map(c => `<tr><td>${esc(c.sequence ?? "")}</td><td>${esc(c.title || c.chapter_id)}</td><td>${esc(c.status || "pending")}</td><td>${fmtDuration(c.measured_duration_seconds ?? c.target_duration_seconds)}</td></tr>`).join("")}</tbody></table>
+            <p class="small muted" style="margin-top:10px">${esc(job.completed_chapters ?? 0)} of ${esc(job.total_chapters ?? chapters.length)} chapters complete. Completed chapters are reused when the job resumes.</p>
+          </section>` : ""}
+          ${(job.narration && (job.narration.provider || job.narration.voice)) ? `<section class="panel">
+            <p class="eyebrow">Narration</p>
+            <div class="review">
+              <div><span>Provider</span><strong>${esc(job.narration.provider || "—")}</strong></div>
+              <div><span>Voice</span><strong>${esc(job.narration.voice || "—")}</strong></div>
+              <div><span>Strategy</span><strong>${esc(job.narration.pronunciation_strategy || "—")}</strong></div>
+              <div><span>Glossary terms</span><strong>${esc((job.narration.pronunciation?.terms || []).length)}</strong></div>
+            </div>
+          </section>` : ""}
           <section class="panel">
             <p class="eyebrow">Scenes</p>
             ${scenes.length ? `<table class="scene-table"><thead><tr><th>#</th><th>Scene</th><th>Status</th><th>Duration</th><th>Figure</th></tr></thead><tbody>${scenes.map(s => `<tr><td>${Number(s.scene_index) + 1}</td><td>${esc(s.title || s.scene_id)}</td><td>${esc(s.status || "—")}</td><td>${fmtDuration(s.measured_duration_seconds ?? s.target_duration_seconds)}</td><td>${(s.source_figures || []).length ? `<span class="usage-chip">${esc((s.source_figures || []).map(item => item.figure_id).join(", "))}</span>` : `<span class="muted small">—</span>`}</td></tr>`).join("")}</tbody></table>` : `<p class="muted small">Scene data appears after scene planning and generation.</p>`}
@@ -660,6 +715,7 @@
             <div class="review">
               <div><span>Job</span><strong>${esc(job.web_job_id)}</strong></div>
               <div><span>Kind</span><strong>${esc(job.kind || "—")}</strong></div>
+              <div><span>Language</span><strong>${esc(job.config?.language === "ar-EG" ? "العربية المصرية" : "English")}</strong></div>
               <div><span>Scenes</span><strong>${esc(job.validated_scenes ?? 0)} / ${esc(job.total_scenes ?? scenes.length)}</strong></div>
               <div><span>Source</span><strong>${esc(job.source?.page_ranges || "—")}</strong></div>
             </div>

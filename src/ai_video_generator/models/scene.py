@@ -39,9 +39,12 @@ from .source import (
     require_unique_source_ids,
 )
 
-SCENE_SCRIPT_SCHEMA_VERSION = "1.0"
+SCENE_SCRIPT_SCHEMA_VERSION = "1.1"
 
-SUPPORTED_SCENE_SCRIPT_SCHEMA_VERSIONS = frozenset({SCENE_SCRIPT_SCHEMA_VERSION})
+SUPPORTED_SCENE_SCRIPT_SCHEMA_VERSIONS = frozenset({"1.0", SCENE_SCRIPT_SCHEMA_VERSION})
+
+NARRATION_MODEL_VERSION = "structured_narration_v1"
+NARRATION_METADATA_VERSION = "delivery_metadata_v1"
 
 # Public limits shared with the JSON Schema so runtime and provider-facing
 # validation cannot drift apart.
@@ -51,6 +54,10 @@ MAX_SEGMENT_KEY_POINTS = 20
 MAX_KEY_POINT_SOURCE_IDS = 20
 MAX_NARRATION_SEGMENT_TEXT_LENGTH = 4_000
 MAX_KEY_POINT_TEXT_LENGTH = 2_000
+MAX_PAUSE_HINTS = 12
+MAX_EMPHASIS_HINTS = 12
+MAX_PRONUNCIATION_HINTS = 20
+MAX_HINT_TEXT_LENGTH = 300
 
 
 class KeyPointImportance(str, Enum):
@@ -60,14 +67,184 @@ class KeyPointImportance(str, Enum):
     SUPPORTING = "supporting"
 
 
+class DeliveryIntent(str, Enum):
+    """Provider-independent semantic delivery guidance for one segment.
+
+    These values describe the teaching intent, not a voice. A provider that
+    cannot express them must preserve the metadata rather than fake emotion.
+    """
+
+    EXPLAIN = "explain"
+    EMPHASIZE = "emphasize"
+    QUESTION = "question"
+    REASSURE = "reassure"
+    EXAMPLE = "example"
+    CONTRAST = "contrast"
+    CONCLUDE = "conclude"
+
+
+class PauseHintKind(str, Enum):
+    """Why a pause belongs at a point in the spoken delivery."""
+
+    SENTENCE = "sentence"
+    CLAUSE = "clause"
+    EMPHASIS = "emphasis"
+    TRANSITION = "transition"
+
+
+@dataclass(frozen=True, slots=True)
+class PauseHint(ContractModel):
+    """A text-anchored pause request, never an absolute timeline offset.
+
+    Anchoring to text keeps the hint stable through speech normalization and
+    prevents a bad provider-side duration from cutting a sentence.
+    """
+
+    after_text: str
+    duration_ms: int
+    kind: PauseHintKind = PauseHintKind.CLAUSE
+
+    def __post_init__(self) -> None:
+        require_text(
+            self.after_text,
+            "pause_hint.after_text",
+            max_length=MAX_HINT_TEXT_LENGTH,
+        )
+        require_number(
+            self.duration_ms,
+            "pause_hint.duration_ms",
+            min_value=60,
+            max_value=2_000,
+        )
+        if not isinstance(self.kind, PauseHintKind):
+            object.__setattr__(
+                self,
+                "kind",
+                require_enum(self.kind, PauseHintKind, "pause_hint.kind"),
+            )
+
+    @classmethod
+    def from_dict(cls, data: Any) -> "PauseHint":
+        mapping = require_keys(
+            data,
+            allowed={"after_text", "duration_ms", "kind"},
+            required={"after_text", "duration_ms"},
+            field="pause_hint",
+        )
+        return cls(
+            after_text=require_text(
+                mapping["after_text"],
+                "pause_hint.after_text",
+                max_length=MAX_HINT_TEXT_LENGTH,
+            ),
+            duration_ms=require_number(
+                mapping["duration_ms"],
+                "pause_hint.duration_ms",
+                min_value=60,
+                max_value=2_000,
+            ),
+            kind=require_enum(
+                mapping.get("kind", PauseHintKind.CLAUSE.value),
+                PauseHintKind,
+                "pause_hint.kind",
+            ),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class PronunciationHint(ContractModel):
+    """Provider-independent pronunciation metadata for one term or acronym."""
+
+    term: str
+    spoken: str | None = None
+    ipa: str | None = None
+    language: str = "en"
+
+    def __post_init__(self) -> None:
+        require_text(
+            self.term,
+            "pronunciation_hint.term",
+            max_length=MAX_HINT_TEXT_LENGTH,
+        )
+        if self.spoken is not None:
+            require_text(
+                self.spoken,
+                "pronunciation_hint.spoken",
+                max_length=MAX_HINT_TEXT_LENGTH,
+            )
+        if self.ipa is not None:
+            require_text(
+                self.ipa,
+                "pronunciation_hint.ipa",
+                max_length=MAX_HINT_TEXT_LENGTH,
+            )
+        require_text(
+            self.language,
+            "pronunciation_hint.language",
+            max_length=32,
+        )
+
+    @classmethod
+    def from_dict(cls, data: Any) -> "PronunciationHint":
+        mapping = require_keys(
+            data,
+            allowed={"term", "spoken", "ipa", "language"},
+            required={"term"},
+            field="pronunciation_hint",
+        )
+        return cls(
+            term=require_text(
+                mapping["term"],
+                "pronunciation_hint.term",
+                max_length=MAX_HINT_TEXT_LENGTH,
+            ),
+            spoken=(
+                require_text(
+                    mapping["spoken"],
+                    "pronunciation_hint.spoken",
+                    max_length=MAX_HINT_TEXT_LENGTH,
+                )
+                if mapping.get("spoken") is not None
+                else None
+            ),
+            ipa=(
+                require_text(
+                    mapping["ipa"],
+                    "pronunciation_hint.ipa",
+                    max_length=MAX_HINT_TEXT_LENGTH,
+                )
+                if mapping.get("ipa") is not None
+                else None
+            ),
+            language=require_text(
+                mapping.get("language", "en"),
+                "pronunciation_hint.language",
+                max_length=32,
+            ),
+        )
+
+
 @dataclass(frozen=True, slots=True)
 class NarrationSegment(ContractModel):
-    """One ordered unit of narration, used as the timing anchor for drawing cues."""
+    """One ordered unit of narration, used as the timing anchor for drawing cues.
+
+    ``text`` remains the canonical educational narration for backward
+    compatibility. ``speech_text`` is the exact provider input when a separate
+    spoken form is needed; ``visual_text`` is the canonical wording that should
+    stay visible (for example an English technical term). Both are optional so
+    legacy manifests and scripts remain valid.
+    """
 
     segment_id: str
     text: str
     estimated_duration_seconds: float
     key_point_ids: tuple[str, ...]
+    speech_text: str | None = None
+    visual_text: str | None = None
+    delivery_intent: DeliveryIntent = DeliveryIntent.EXPLAIN
+    pause_hints: tuple[PauseHint, ...] = ()
+    emphasis_hints: tuple[str, ...] = ()
+    pronunciation_hints: tuple[PronunciationHint, ...] = ()
 
     def __post_init__(self) -> None:
         require_id(self.segment_id, "segment.segment_id")
@@ -91,6 +268,70 @@ class NarrationSegment(ContractModel):
         require_unique(point_ids, "segment.key_point_ids")
         object.__setattr__(self, "key_point_ids", point_ids)
 
+        if self.speech_text is not None:
+            require_text(
+                self.speech_text,
+                "segment.speech_text",
+                max_length=MAX_NARRATION_SEGMENT_TEXT_LENGTH,
+            )
+        if self.visual_text is not None:
+            require_text(
+                self.visual_text,
+                "segment.visual_text",
+                max_length=MAX_NARRATION_SEGMENT_TEXT_LENGTH,
+            )
+        if not isinstance(self.delivery_intent, DeliveryIntent):
+            object.__setattr__(
+                self,
+                "delivery_intent",
+                require_enum(
+                    self.delivery_intent,
+                    DeliveryIntent,
+                    "segment.delivery_intent",
+                ),
+            )
+
+        pauses = ensure_sequence(self.pause_hints, "segment.pause_hints")
+        if len(pauses) > MAX_PAUSE_HINTS:
+            raise ContractError(
+                f"segment.pause_hints must contain at most {MAX_PAUSE_HINTS} items"
+            )
+        if not all(isinstance(item, PauseHint) for item in pauses):
+            raise ContractError("segment.pause_hints must contain PauseHint objects")
+        object.__setattr__(self, "pause_hints", tuple(pauses))
+
+        emphasis = require_text_tuple(
+            self.emphasis_hints,
+            "segment.emphasis_hints",
+            max_items=MAX_EMPHASIS_HINTS,
+            max_length=MAX_HINT_TEXT_LENGTH,
+        )
+        object.__setattr__(self, "emphasis_hints", emphasis)
+
+        hints = ensure_sequence(
+            self.pronunciation_hints, "segment.pronunciation_hints"
+        )
+        if len(hints) > MAX_PRONUNCIATION_HINTS:
+            raise ContractError(
+                "segment.pronunciation_hints must contain at most "
+                f"{MAX_PRONUNCIATION_HINTS} items"
+            )
+        if not all(isinstance(item, PronunciationHint) for item in hints):
+            raise ContractError(
+                "segment.pronunciation_hints must contain PronunciationHint objects"
+            )
+        object.__setattr__(self, "pronunciation_hints", tuple(hints))
+
+    @property
+    def spoken_text(self) -> str:
+        """Return the text the voice should speak, defaulting to canonical text."""
+        return self.speech_text or self.text
+
+    @property
+    def visible_text(self) -> str:
+        """Return the wording that should remain visible on the whiteboard."""
+        return self.visual_text or self.text
+
     @classmethod
     def from_dict(cls, data: Any) -> "NarrationSegment":
         mapping = require_keys(
@@ -100,6 +341,12 @@ class NarrationSegment(ContractModel):
                 "text",
                 "estimated_duration_seconds",
                 "key_point_ids",
+                "speech_text",
+                "visual_text",
+                "delivery_intent",
+                "pause_hints",
+                "emphasis_hints",
+                "pronunciation_hints",
             },
             required={
                 "segment_id",
@@ -108,6 +355,12 @@ class NarrationSegment(ContractModel):
                 "key_point_ids",
             },
             field="segment",
+        )
+        pause_items = ensure_sequence(
+            mapping.get("pause_hints", []), "segment.pause_hints"
+        )
+        hint_items = ensure_sequence(
+            mapping.get("pronunciation_hints", []), "segment.pronunciation_hints"
         )
         return cls(
             segment_id=require_id(mapping["segment_id"], "segment.segment_id"),
@@ -127,6 +380,41 @@ class NarrationSegment(ContractModel):
                 "segment.key_point_ids",
                 min_items=1,
                 max_items=MAX_SEGMENT_KEY_POINTS,
+            ),
+            speech_text=(
+                require_text(
+                    mapping["speech_text"],
+                    "segment.speech_text",
+                    max_length=MAX_NARRATION_SEGMENT_TEXT_LENGTH,
+                )
+                if mapping.get("speech_text") is not None
+                else None
+            ),
+            visual_text=(
+                require_text(
+                    mapping["visual_text"],
+                    "segment.visual_text",
+                    max_length=MAX_NARRATION_SEGMENT_TEXT_LENGTH,
+                )
+                if mapping.get("visual_text") is not None
+                else None
+            ),
+            delivery_intent=require_enum(
+                mapping.get("delivery_intent", DeliveryIntent.EXPLAIN.value),
+                DeliveryIntent,
+                "segment.delivery_intent",
+            ),
+            pause_hints=tuple(
+                PauseHint.from_dict(item) for item in pause_items
+            ),
+            emphasis_hints=require_text_tuple(
+                mapping.get("emphasis_hints", []),
+                "segment.emphasis_hints",
+                max_items=MAX_EMPHASIS_HINTS,
+                max_length=MAX_HINT_TEXT_LENGTH,
+            ),
+            pronunciation_hints=tuple(
+                PronunciationHint.from_dict(item) for item in hint_items
             ),
         )
 
@@ -283,6 +571,20 @@ class SceneScript(ContractModel):
         return " ".join(segment.text for segment in self.segments)
 
     @property
+    def spoken_narration(self) -> str:
+        """Return the exact spoken form for every segment.
+
+        Segments without an explicit ``speech_text`` keep their canonical
+        ``text``. Deterministic terminology planning happens later in the
+        narration pipeline so old scripts remain valid.
+        """
+        return " ".join(segment.spoken_text for segment in self.segments)
+
+    @property
+    def visible_narration(self) -> str:
+        return " ".join(segment.visible_text for segment in self.segments)
+
+    @property
     def word_count(self) -> int:
         return len(self.narration.split())
 
@@ -302,6 +604,9 @@ class SceneScript(ContractModel):
         """Return script context for a whiteboard prompt or downstream review."""
         data = self.to_dict()
         data["narration"] = self.narration
+        data["spoken_narration"] = self.spoken_narration
+        data["visible_narration"] = self.visible_narration
+        data["narration_model_version"] = NARRATION_MODEL_VERSION
         data["estimated_duration_seconds"] = self.estimated_duration_seconds
         return data
 
@@ -430,16 +735,27 @@ class ScenePlanningInput(ContractModel):
 
 
 __all__ = [
+    "DeliveryIntent",
     "KeyPoint",
     "KeyPointImportance",
+    "MAX_EMPHASIS_HINTS",
+    "MAX_HINT_TEXT_LENGTH",
     "MAX_KEY_POINT_SOURCE_IDS",
     "MAX_KEY_POINT_TEXT_LENGTH",
     "MAX_NARRATION_SEGMENT_TEXT_LENGTH",
+    "MAX_PAUSE_HINTS",
+    "MAX_PRONUNCIATION_HINTS",
     "MAX_SCENE_KEY_POINTS",
     "MAX_SCENE_SEGMENTS",
     "MAX_SEGMENT_KEY_POINTS",
+    "NARRATION_METADATA_VERSION",
+    "NARRATION_MODEL_VERSION",
     "NarrationSegment",
+    "PauseHint",
+    "PauseHintKind",
+    "PronunciationHint",
     "SCENE_SCRIPT_SCHEMA_VERSION",
+    "SUPPORTED_SCENE_SCRIPT_SCHEMA_VERSIONS",
     "ScenePlanningInput",
     "SceneScript",
 ]

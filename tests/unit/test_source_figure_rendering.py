@@ -35,6 +35,7 @@ from ai_video_generator.video.generation_contract import (
     TextElement,
     VisualSpec,
 )
+from ai_video_generator.whiteboard.layout_contract import RENDER_SAFE_BOTTOM
 from tests.helpers import FakeNarrator
 
 SOURCE_PDF_SHA = "a" * 64
@@ -128,9 +129,9 @@ def test_side_by_side_layout_preserves_aspect_ratio_and_caption(tmp_path):
     image_rect = record["image_rect"]
     caption_rect = record["caption_rect"]
     assert all(0 <= value <= 1 for value in image_rect)
-    assert image_rect[2] <= 1 and image_rect[3] <= 0.84 + 1e-6
+    assert image_rect[2] <= 1 and image_rect[3] <= RENDER_SAFE_BOTTOM + 1e-6
     assert caption_rect[1] >= image_rect[3] - 1e-6
-    assert caption_rect[3] <= 0.84 + 1e-6
+    assert caption_rect[3] <= RENDER_SAFE_BOTTOM + 1e-6
     source_ratio = record["source_width"] / record["source_height"]
     rendered_ratio = record["rendered_width"] / record["rendered_height"]
     assert abs(source_ratio - rendered_ratio) < 0.01

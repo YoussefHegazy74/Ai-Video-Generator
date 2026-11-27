@@ -44,6 +44,7 @@ def test_environment_overrides_yaml_and_paths_resolve_against_project_root(
             "AIVG_VALIDATION_MIN_WIDTH": "800",
             "AIVG_GENERATION_MAX_ATTEMPTS": "2",
             "GEMINI_API_KEY": "super-secret-value",
+            "OPENCODE_API_KEY": "opencode-secret-value",
         },
         load_dotenv_file=False,
     )
@@ -62,6 +63,14 @@ def test_environment_overrides_yaml_and_paths_resolve_against_project_root(
     assert "gemini_api_key" not in settings.model_dump()
     assert "gemini_api_key" not in settings.public_dict()
     assert "super-secret-value" not in repr(settings)
+    assert settings.provider.opencode_api_key is not None
+    assert (
+        settings.provider.opencode_api_key.get_secret_value()
+        == "opencode-secret-value"
+    )
+    assert "opencode_api_key" not in settings.model_dump()
+    assert "opencode_api_key" not in settings.public_dict()
+    assert "opencode-secret-value" not in repr(settings)
 
 
 def test_invalid_boolean_environment_value_is_rejected(tmp_path: Path) -> None:

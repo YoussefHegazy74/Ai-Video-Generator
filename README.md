@@ -12,10 +12,12 @@
 > are implemented. Personalization agents remain placeholders.
 >
 > The default renderer is a **local deterministic whiteboard renderer**, not an
-> AI video model. Groq (`openai/gpt-oss-120b`) is the default structured-output
-> planning provider and has been verified with a live smoke request and live
-> Script/Whiteboard agent calls. Gemini remains available as an alternative
-> provider but has not been live-verified in this environment.
+> AI video model. **OpenCode Go** with `deepseek-v4.1-flash` is the default
+> cloud structured-output planning provider; it has been live-verified across
+> fractions, geometry, and coordinate-graph lessons. No local GPU or Ollama
+> server is required for normal generation. Groq and Gemini remain selectable
+> compatibility providers. Local Ollama/Qwen support is retained but is not the
+> default and is not required.
 
 ## Web studio
 
@@ -62,7 +64,7 @@ silently replaced, and OCR-derived pages are marked explicitly.
 | Example & Visual Agent | Implemented: pedagogical visual plan and required text | `agents/visual_design/` |
 | Planning timeline and duration limits | Implemented, planning estimates only | `video/scene_timing.py` |
 | Scene Packager | Implemented, deterministic `ScenePackage` composition | `agents/scene_packaging/` |
-| Production LLM adapters | Groq (default) and Gemini: structured output, retries, schema validation | `integrations/groq_llm_client.py`, `integrations/gemini_llm_client.py` |
+| Production LLM adapters | OpenCode Go (default), Groq, and Gemini: structured output, retries, schema validation, usage/cost tracking | `integrations/opencode_go_llm_client.py`, `integrations/groq_llm_client.py`, `integrations/gemini_llm_client.py` |
 | Planning-to-runtime adapter | Implemented: `ScenePackage` to `SceneSpec`/`SceneSet` | `agents/orchestration/runtime_adapter.py` |
 | Lesson pipeline (planning to video) | Implemented orchestration with injected components | `agents/orchestration/lesson_pipeline.py` |
 | Generation service | Implemented: provider capabilities, retries, locks, measured probing | `services/scene_generation_service.py` |
@@ -84,7 +86,7 @@ silently replaced, and OCR-derived pages are marked explicitly.
 | PDF → LessonPlan planner | Implemented: source-grounded structured LLM output, deterministic source/reference/duration validation | `agents/planning/` |
 | PDF → MP4 workflow | Implemented: ingestion, planning cache/reuse, existing pipeline, quality report | `services/pdf_workflow.py`, `scripts/run_pdf_to_video.py` |
 | Personalization agents | Not implemented (placeholders) | `agents/personalization/` |
-| Live LLM provider adapters | Groq live-verified; Gemini implemented but not live-verified here | `integrations/groq_llm_client.py`, `integrations/gemini_llm_client.py` |
+| Live LLM provider adapters | OpenCode Go live-verified; Groq live-verified earlier; Gemini implemented but not live-verified here | `integrations/opencode_go_llm_client.py`, `integrations/groq_llm_client.py`, `integrations/gemini_llm_client.py` |
 | HTTP API | Implemented in `api/app.py`; see `docs/web_api.md` | `api/` |
 | Distributed workers / database | Not implemented (local SQLite auth store only) | — |
 
@@ -143,8 +145,11 @@ Requirements:
   AAC, `concat`, `overlay`, `fade`, `silencedetect`, `blackdetect`, `drawtext`,
   and preferably the `flite` audio source
 - A local TTS path: Windows SAPI or FFmpeg `flite`
-- For real planning with Groq (default): `GROQ_API_KEY` and the optional `groq`
-  package (`python -m pip install -e ".[groq]"`).
+- For real planning with OpenCode Go (default): `OPENCODE_API_KEY`. No extra
+  SDK is required; the adapter uses the declared `httpx` dependency.
+- For real planning with Groq instead: `AIVG_LLM_PROVIDER=groq`,
+  `GROQ_API_KEY`, and the optional `groq` package
+  (`python -m pip install -e ".[groq]"`).
 - For real planning with Gemini instead: `AIVG_LLM_PROVIDER=gemini`,
   `GEMINI_API_KEY`, and `python -m pip install -e ".[google]"`.
 - Without a provider credential, artifact mode and all tests still run.
@@ -223,16 +228,18 @@ and [`benchmarks/educational/v1/README.md`](benchmarks/educational/v1/README.md)
 
 ## Real-world validation and live-provider status
 
-A small Groq live validation was executed with `openai/gpt-oss-120b`. Two real
-PDF lesson plans were produced; scene planning stopped on whiteboard semantic
-validation in one case and on Groq's 8,000-token/minute limit in the other. No
-live MP4 was produced. Live calls were stopped immediately on rate limiting.
+OpenCode Go (`deepseek-v4.1-flash`) produced three complete real PDF-to-MP4
+lessons: fractions, geometry/area, and coordinate distance. All three passed the
+curated educational benchmark with **0 failures** and were verified with
+FFprobe, full FFmpeg decode, and representative frame inspection. Fraction
+provenance had zero unsupported statements; geometry and coordinate lessons had
+zero source-ID errors.
 
-Three offline authored-plan cases rendered successfully with local TTS and were
-verified through the existing MP4/frame evaluators. The human-review package is
-at `artifacts/real_world_validation/review_package/` and is explicitly awaiting
-review. See
-[`docs/real_world_educational_validation_report.md`](docs/real_world_educational_validation_report.md).
+Earlier Groq and Qwen validations remain documented under
+`docs/groq_provider.md` and
+`docs/gemini_ollama_provider_validation_report.md`. The current provider report
+is
+[`docs/opencode_go_provider_validation_report.md`](docs/opencode_go_provider_validation_report.md).
 
 ## Whiteboard reliability
 
@@ -242,17 +249,146 @@ steps and diagrams into the existing validated `WhiteboardPlan` primitives.
 Legacy low-level plans remain accepted. See
 [`docs/whiteboard_reliability_milestone_report.md`](docs/whiteboard_reliability_milestone_report.md).
 
-## Local Ollama provider
+## Long-form lessons (5, 10, 30 minutes)
 
-The LLM abstraction also supports a local Ollama model without changing the
-pipeline:
+The long-form path wraps the existing short-form `PDFWorkflow` in resumable
+chapters. Each chapter is generated, validated, and cached independently; the
+final MP4 is the ordered concatenation of the chapter videos.
+
+```bash
+export OPENCODE_API_KEY=...
+
+PYTHONPATH=src AIVG_LLM_PROVIDER=opencode_go \
+AIVG_LLM_OPENCODE_MODEL=deepseek-v4.1-flash \
+.venv/bin/python scripts/run_long_form_video.py \
+  --pdf benchmarks/long_form/v1/source/foundations_math.pdf \
+  --duration 300 \
+  --job-id longform-5min-demo \
+  --output-dir artifacts/long_form/longform-5min-demo \
+  --width 640 --height 360 --fps 12 --plain-logs
+```
+
+Supported milestones are 300, 600, and 1800 seconds. Re-run the same command to
+resume; completed chapters are reused unless the source, plan, provider, model,
+or duration changed. `--force-rebuild` invalidates the plan and chapters.
+
+Verified results: 5-minute lesson **284.5 s**, 10-minute lesson **570.2 s**, and
+30-minute lesson **1661.4 s** (27:41). The 30-minute build is 7.7% short because
+the authored source supports about 27–28 minutes at the measured voice pace;
+it is not padded or repeated. See
+[`docs/long_form_validation_report.md`](docs/long_form_validation_report.md).
+
+Chapter state, manifests, duration checks, and provider usage are written under
+the output directory. The final MP4 is stored at
+`artifacts/jobs/<job-id>/final/final.mp4`. The web studio exposes 5/10/30 minute
+presets and chapter-level progress. See
+[`docs/long_form_architecture.md`](docs/long_form_architecture.md).
+
+## Bilingual lessons (`en` / `ar-EG`)
+
+The studio offers exactly two narration languages:
+
+- English (`en`, LTR)
+- Egyptian Arabic (`ar-EG`, `العربية المصرية`, RTL)
+
+The language is validated at the API, persisted in the job record, passed
+through lesson/script/whiteboard planning, and included in planning, scene, and
+long-form cache identities. English uses Kokoro/Piper through `narrator: auto`
+and is unchanged. Egyptian Arabic defaults to Gemini 3.8 Flash TTS with the
+selected male voice `ar-eg-training-8` through `narrator_ar: gemini_tts`; Edge,
+Azure, and the hosted Spaces remain explicitly selectable. There is no silent
+fallback between them.
+Arabic board text uses Noto Naskh Arabic with RTL shaping; equations and code
+keep standard notation. Mixed Arabic/English elements use a dual-script face so
+English technical terms embedded in Arabic lines do not render as tofu boxes.
+Per-element `language`, `direction`, `alignment`, `semantic_role`, and optional
+`explanation` metadata are supported, with automatic inference when omitted.
+Both languages expose the same 30 s, 1, 2, 5, 10, and 30 minute presets; 5/10/30
+minute jobs use the same chapter architecture. Arabic narration uses a
+structured speech plan: canonical text, visible text, and a speech-only
+terminology form are separate. For Gemini, standard English technical terms
+remain in the canonical mixed script and are explained in Egyptian Arabic; for
+Edge, the versioned Arabic glossary still speaks established terms in Arabic
+while the whiteboard keeps the English canonical terms. A separate
+`egyptian_lexicon_v1` applies confirmed/reference-verified Egyptian speech forms
+such as `النهارده` → `إنَّهَارْدَة`; suspected forms stay opt-in for listening
+evaluation. The default is a single consistent voice with no mid-sentence
+speaker switching; the historical segmented Salma+Aria experiment remains
+available but is not the default. Dedicated Egyptian models can be selected with
+`narrator_ar: namaa_space`, `narrator_ar: voicetut_space`, or
+`narrator_ar: edge_tts`; these adapters never fall back to each other. Narration
+defaults to a 0.95 speech-rate factor (5% slower) with independent
+Arabic/English overrides. Same-voice pronunciation strategies are under human
+evaluation in
+`artifacts/audio_quality/natural-narration-redesign-v1/`, and the dedicated
+pronunciation benchmark is
+`artifacts/audio_quality/egyptian-pronunciation-v2/`; the earlier benchmarks
+remain at `artifacts/audio_quality/natural-egyptian-single-voice-v1/` and
+`artifacts/audio_quality/egyptian-pronunciation-v1/`. See
+[`docs/mixed_script_rendering.md`](docs/mixed_script_rendering.md) and
+[`docs/audio_quality_report.md`](docs/audio_quality_report.md) and
+[`docs/natural_egyptian_narration_report.md`](docs/natural_egyptian_narration_report.md).
+
+```bash
+PYTHONPATH=src AIVG_LLM_PROVIDER=opencode_go \
+.venv/bin/python scripts/run_pdf_to_video.py \
+  --pdf examples/mini_lesson.pdf --pages 1 \
+  --duration 30 --max-scenes 1 --language ar-EG \
+  --job-id arabic-demo --output-dir artifacts/pdf_runs/arabic-demo \
+  --width 640 --height 360 --fps 12 --no-intro --no-outro --plain-logs
+```
+
+## Local neural narration
+
+The default `auto` narrator prefers Kokoro-82M (`af_heart`), then Piper
+(`en_US-ljspeech-high`), then Windows SAPI, then FFmpeg flite. Kokoro and Piper
+are local, CPU-only, and require no account or API key; model files are
+downloaded separately under `models/` (ignored by Git). Speech-only
+normalization converts fractions, powers, roots, coordinate pairs, and units
+into natural English. See
+[`docs/tts_provider_report.md`](docs/tts_provider_report.md).
+
+## OpenCode Go provider (default)
+
+OpenCode Go is an OpenAI-compatible cloud gateway. The adapter calls
+`https://opencode.ai/inference/go/v1/chat/completions` with
+`deepseek-v4.1-flash`, requests a JSON Schema, validates the full response
+locally, and records tokens plus `opencode.list_cost`. Hidden reasoning is
+disabled by default for structured planning so reasoning tokens cannot consume
+the agent's JSON budget.
+
+```bash
+export OPENCODE_API_KEY=...
+python scripts/llm_smoke_test.py --provider opencode_go --json
+```
+
+Configuration:
+
+| Setting | Default | Environment override |
+| --- | --- | --- |
+| Provider | `opencode_go` | `AIVG_LLM_PROVIDER` |
+| Model | `deepseek-v4.1-flash` | `AIVG_LLM_OPENCODE_MODEL` |
+| Base URL | `https://opencode.ai/inference/go/v1` | `AIVG_LLM_OPENCODE_BASE_URL` |
+| Reasoning | `disabled` (`low`, `high`, `max` optional) | `AIVG_LLM_OPENCODE_REASONING` |
+| Per-job list-cost ceiling | `2.00` USD | `AIVG_LLM_MAX_JOB_COST_USD` |
+
+Authentication, quota exhaustion, rate limits, and transient server errors are
+classified separately. Quota exhaustion and HTTP 402 fail fast; no extra paid
+usage is enabled automatically. See
+[`docs/opencode_go_provider_validation_report.md`](docs/opencode_go_provider_validation_report.md).
+
+## Local Ollama provider (legacy compatibility)
+
+The LLM abstraction still supports a local Ollama model without changing the
+pipeline. This is not the default and is not required for normal generation:
 
 ```bash
 AIVG_LLM_PROVIDER=ollama AIVG_LLM_OLLAMA_MODEL=qwen2.5:3b python scripts/llm_smoke_test.py --provider ollama --json
 ```
 
-The adapter uses Ollama's JSON mode plus local schema validation and the existing
-agent contracts. See
+The adapter passes each request's JSON Schema to Ollama's structured-output
+`format` field, then validates the response locally against the full schema and
+the existing agent contracts. See
 [`docs/gemini_ollama_provider_validation_report.md`](docs/gemini_ollama_provider_validation_report.md)
 for measured Gemini/Qwen results. No live Gemini call is possible without a
 configured key.
@@ -275,6 +411,8 @@ Important defaults:
 | Area | Default |
 | --- | --- |
 | Provider | `deterministic_whiteboard` (local, no credentials) |
+| Arabic narrator | `gemini_tts` / `gemini-3.8-flash-tts` / `ar-eg-training-8` |
+| English narrator | `auto` (Kokoro → Piper → SAPI → flite) |
 | Planning LLM | `groq` / `openai/gpt-oss-120b` (default); `gemini` / `gemini-3.8-flash` alternative; 3 bounded retries |
 | Planning scene duration | 5-120 s per scene |
 | Validation scene duration | 5-120 s per scene; 1.5 s warning / 3 s failure drift |
@@ -322,11 +460,10 @@ Stale or tampered caches are not reused. The lower-level
 
 ### Full lesson pipeline with live planning
 
-Groq is the default provider:
+OpenCode Go is the default provider:
 
 ```bash
-export GROQ_API_KEY=...
-python -m pip install -e ".[groq]"
+export OPENCODE_API_KEY=...
 python scripts/run_lesson_pipeline.py \
   --lesson-plan examples/demo_lesson/lesson_plan.json \
   --save-planning-dir artifacts/planning/demo \
@@ -351,8 +488,10 @@ below.
 Deterministic whiteboard runs enable a verified cross-job scene cache under
 `artifacts/cache/scenes/`. A rerun with the same scene content and provider
 settings reuses valid clips instead of re-rendering them. Cache entries are
-invalidated by narration, visual plan, duration, provider/renderer, narrator, or
-configuration changes, and corrupted entries are ignored. Use `--force-rebuild`
+invalidated by canonical narration, speech-only narration, segment delivery
+metadata, visual plan, duration, provider/renderer, narrator, terminology,
+speech-normalizer, or configuration changes, and corrupted entries are
+ignored. Use `--force-rebuild`
 on any pipeline CLI for a full media rebuild. Planning reuse remains separate via
 `--reuse-planning` / `--planning-dir`.
 
@@ -561,7 +700,12 @@ data/                   Reserved runtime data directories
 - `docs/educational_intelligence_benchmark_report.md` - educational benchmark framework, dataset, deterministic validators, agent changes, MP4 inspection, scoring gates, offline results, and limitations.
 - `docs/real_world_educational_validation_report.md` - Groq live execution status, source dataset, partial live results, offline comparison, OCR status, human-review package, release gates, and pilot-study design.
 - `docs/whiteboard_reliability_milestone_report.md` - semantic whiteboard contract, deterministic compiler, compatibility, token reduction, tests, offline MP4s, and live readiness.
-- `docs/gemini_ollama_provider_validation_report.md` - Gemini availability blocker, Ollama/Qwen verification, measured token/latency results, comparison, and remaining provider blockers.
+- `docs/opencode_go_provider_validation_report.md` - OpenCode Go endpoint, model, reasoning/cost policy, deterministic fixes, three live benchmark MP4s, and limitations.
+- `docs/long_form_architecture.md` - chapter planning, resumable orchestration, duration profiles, TTS, assembly, API, and limitations.
+- `docs/long_form_validation_report.md` - real 5/10/30-minute MP4 metadata, durations, decode/loudness, recovery evidence, and limitations.
+- `docs/bilingual_validation_report.md` - English/Egyptian Arabic language architecture, TTS, RTL rendering, real Arabic samples, provenance, and limitations.
+- `docs/tts_provider_report.md` - Kokoro/Piper evaluation, licenses, measured speed/levels, pronunciation normalization, and configuration.
+- `docs/gemini_ollama_provider_validation_report.md` - historical Gemini availability blocker, Ollama/Qwen verification, measured token/latency results, comparison, and remaining provider blockers.
 - `docs/backup_restore.md` - hash-verified backup, restore, and recovery.
 - `docs/production_readiness_milestone_report.md` - durable worker, assembly
   checkpoints, OCR, figure mapping, localization, security, backup, and acceptance.

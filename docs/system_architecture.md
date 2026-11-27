@@ -89,9 +89,13 @@ construct absolute paths.
 - `deterministic_whiteboard_provider.py`: default local renderer; text/equation layout, geometric primitives, labels, highlights, progressive action timing, legacy fallback.
 - `gemini_omni_provider.py`: optional real AI adapter.
 - `narration_synthesizer.py`: local Windows SAPI and FFmpeg `flite` adapters.
-- `groq_llm_client.py`: default production structured-output LLM adapter using
-  Groq Chat Completions JSON Schema mode; lazy SDK import, Draft 2020-12
-  validation, bounded retries, credential redaction.
+- `opencode_go_llm_client.py`: default production structured-output LLM adapter
+  using OpenCode Go's OpenAI-compatible Chat Completions endpoint; JSON Schema
+  mode, Draft 2020-12 validation, bounded retries, quota-aware fail-fast,
+  usage/cost tracking, credential redaction.
+- `groq_llm_client.py`: compatibility structured-output LLM adapter using Groq
+  Chat Completions JSON Schema mode; lazy SDK import, Draft 2020-12 validation,
+  bounded retries, credential redaction.
 - `gemini_llm_client.py`: alternative structured-output LLM adapter implementing
   the same ``LLMClient`` protocol; lazy SDK import, JSON Schema validation,
   bounded retries, credential redaction.
@@ -192,12 +196,29 @@ claims return `needs_review`; they are not promoted to correctness by another
 model's opinion. `evaluate_pdf_workflow` now includes the `education.*`
 dimensions and a `quality_gate` value in its coverage report.
 
-## Local Ollama provider
+## OpenCode Go provider
+
+`OpenCodeGoLLMClient` implements the existing `LLMClient` boundary against
+`https://opencode.ai/inference/go/v1/chat/completions` with
+`deepseek-v4.1-flash`. It sends a compatibility-filtered JSON Schema, validates
+the response against the full local schema, records token usage plus
+`opencode.list_cost`, and enforces a per-job list-cost ceiling. DeepSeek hidden
+reasoning is disabled by default for structured planning so reasoning tokens do
+not consume the agent's JSON output budget; `llm.opencode_reasoning` can select
+`low`, `high`, or `max`. Authentication, quota exhaustion (HTTP 402 or quota
+messages), rate limits, invalid requests, unknown models, and transient server
+errors are classified separately. Quota exhaustion fails fast and never enables
+extra paid usage.
+
+## Local Ollama provider (legacy)
 
 `OllamaLLMClient` implements the existing `LLMClient` boundary against the local
-Ollama `/api/chat` endpoint. It appends a compact JSON schema, validates locally,
-records usage when returned, uses bounded retries, and is selected only through
-`llm.provider=ollama`. Gemini and Groq remain unchanged.
+Ollama `/api/chat` endpoint. It passes the request JSON Schema to Ollama's
+structured-output `format` field, strips only grammar keywords that Ollama
+0.32.1 rejects (`maxLength`, `pattern`, `not`), validates the response against
+the full local schema, records usage when returned, uses bounded retries, and is
+selected only through `llm.provider=ollama`. It is retained for compatibility
+and is not the default. Qwen is not required for normal generation.
 
 ## Configuration and secrets
 
@@ -205,9 +226,10 @@ Precedence: model defaults < `config/settings.yaml` <
 `config/video_generation.yaml` < `AIVG_*` environment variables. Relative paths
 resolve against the repository root, not the current working directory.
 
-`GEMINI_API_KEY` and `GROQ_API_KEY` are the only credentials read. Gemini is
-shared by the paid video provider and the Gemini planning adapter; Groq is used
-only by the default planning adapter. It is stored in a Pydantic `SecretStr` with
+`OPENCODE_API_KEY`, `GEMINI_API_KEY`, and `GROQ_API_KEY` are the credentials
+read. OpenCode Go is the default planning provider; Gemini is shared by the paid
+video provider and the Gemini planning adapter; Groq is a compatibility adapter.
+Each is stored in a Pydantic `SecretStr` with
 `exclude=True` and `repr=False`, is absent from `model_dump()` and
 `public_dict()`, and is never logged. Provider metadata and failure details also
 redact secret-like keys. LLM selection, model, temperature, timeout, output

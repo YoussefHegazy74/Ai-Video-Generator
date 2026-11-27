@@ -37,6 +37,9 @@ from ai_video_generator.agents.orchestration.workflow_orchestrator import (
     JobProgressCallback,
     WorkflowOrchestrator,
 )
+from ai_video_generator.agents.scene_planning.pacing import (
+    resolve_pacing_profile,
+)
 from ai_video_generator.agents.scene_packaging.scene_packager_agent import (
     ScenePackager,
 )
@@ -51,6 +54,7 @@ from ai_video_generator.agents.visual_design.visual_design_agent import (
 from ai_video_generator.agents.whiteboard.whiteboard_director_agent import (
     WhiteboardDirectorAgent,
 )
+from ai_video_generator.core.languages import normalize_language
 from ai_video_generator.core.settings import AppSettings
 from ai_video_generator.integrations.audiovisual_generation_provider import (
     AudiovisualGenerationProvider,
@@ -109,6 +113,9 @@ class RuntimePipelineComponents:
 def build_planning_pipeline(
     settings: AppSettings,
     llm_client: LLMClient | None = None,
+    *,
+    measure_narration_durations: bool = False,
+    language: str = "en",
 ) -> PlanningPipelineComponents:
     """Construct the planning agents, packager, and duration policy.
 
@@ -124,10 +131,15 @@ def build_planning_pipeline(
     else:
         client = llm_client
     temperature = settings.llm.temperature
+    script_attempts = (
+        3
+        if normalize_language(language) == "ar-EG"
+        else min(settings.llm.max_attempts, 2)
+    )
     script_agent = ScriptAgent(
         client,
         temperature=temperature,
-        max_attempts=min(settings.llm.max_attempts, 2),
+        max_attempts=script_attempts,
     )
     whiteboard_agent = WhiteboardDirectorAgent(
         client,
@@ -142,12 +154,52 @@ def build_planning_pipeline(
         maximum_seconds=settings.planning.max_scene_duration_seconds,
         tolerance_seconds=settings.planning.duration_tolerance_seconds,
     )
+    resolved_language = normalize_language(language)
+    whiteboard = settings.provider.whiteboard
+    selected_narrator = (
+        whiteboard.narrator_ar
+        if resolved_language == "ar-EG"
+        else whiteboard.narrator
+    )
     runtime_options = RuntimeSceneOptions(
         whiteboard_style=settings.planning.whiteboard_style,
         background_color=settings.planning.background_color,
         accent_color=settings.planning.accent_color,
         show_scene_title=settings.planning.show_scene_title,
+        preserve_english_terms=(
+            resolved_language == "ar-EG"
+            and selected_narrator == "gemini_tts"
+        ),
+        visual_storytelling=(
+            settings.planning.visual_storytelling
+            or settings.planning.professional_visuals
+        ),
+        professional_visuals=settings.planning.professional_visuals,
     )
+    kokoro_path = Path(whiteboard.kokoro_model_path).expanduser()
+    piper_path = Path(whiteboard.piper_model_path).expanduser()
+    kokoro_path = (
+        kokoro_path
+        if kokoro_path.is_absolute()
+        else settings.project_root / kokoro_path
+    )
+    piper_path = (
+        piper_path
+        if piper_path.is_absolute()
+        else settings.project_root / piper_path
+    )
+    pacing_profile = resolve_pacing_profile(
+        selected_narrator,
+        kokoro_available=kokoro_path.is_file(),
+        piper_available=piper_path.is_file(),
+    )
+    probe = None
+    if measure_narration_durations and settings.planning.calibrate_script_durations:
+        from ai_video_generator.integrations.narration_probe import (
+            build_narration_probe,
+        )
+
+        probe = build_narration_probe(settings, language=language)
     planning = LessonPlanningPipeline(
         script_agent,
         whiteboard_agent,
@@ -159,6 +211,9 @@ def build_planning_pipeline(
             if settings.planning.calibrate_script_durations
             else None
         ),
+        calibrate_durations=settings.planning.calibrate_script_durations,
+        pacing_profile=pacing_profile,
+        narration_duration_probe=probe,
     )
     return PlanningPipelineComponents(
         script_agent=script_agent,
@@ -180,8 +235,20 @@ def build_runtime_pipeline(
     sleep: Callable[[float], None] = time.sleep,
     scene_cache_enabled: bool | None = None,
     source_root: Path | str | None = None,
+    language: str = "en",
 ) -> RuntimePipelineComponents:
     """Construct storage, provider, generation, validation, and assembly."""
+    if language == "ar-EG":
+        settings = settings.model_copy(
+            update={
+                "assembly": settings.assembly.model_copy(
+                    update={
+                        "show_scene_titles": False,
+                        "show_progress": False,
+                    }
+                )
+            }
+        )
     media_tools = FFmpegTools(
         settings.media.ffmpeg_path,
         settings.media.ffprobe_path,
@@ -193,7 +260,9 @@ def build_runtime_pipeline(
     artifact_storage = ArtifactStorageService(
         storage, ArtifactRegistry(settings.registry_path)
     )
-    active_provider = provider or build_provider(settings, media_tools)
+    active_provider = provider or build_provider(
+        settings, media_tools, language=language
+    )
 
     effective_scene_cache = (
         settings.provider.id == "deterministic_whiteboard"

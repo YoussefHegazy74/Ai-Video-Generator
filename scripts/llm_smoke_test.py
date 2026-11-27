@@ -3,19 +3,20 @@
 
 This command:
   1. loads the application settings,
-  2. constructs the Gemini LLM adapter from configuration,
+  2. constructs the configured LLM adapter,
   3. sends one minimal JSON-schema request,
   4. validates the returned JSON object,
   5. prints a concise result.
 
 It does not run a lesson, call the video pipeline, or write artifacts. It is
-never part of the automated test suite. A real request requires ``GEMINI_API_KEY``
-and the optional ``google-genai`` package; this may incur provider charges.
+never part of the automated test suite. A real request requires the selected
+provider's credential (``OPENCODE_API_KEY`` by default); this may incur
+provider charges.
 
 Usage:
-    export GEMINI_API_KEY=...
+    export OPENCODE_API_KEY=...
     python scripts/llm_smoke_test.py
-    python scripts/llm_smoke_test.py --json
+    python scripts/llm_smoke_test.py --provider opencode_go --json
 """
 
 from __future__ import annotations
@@ -89,7 +90,7 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--provider",
-        choices=["groq", "gemini", "ollama"],
+        choices=["opencode_go", "groq", "gemini", "ollama"],
         default=None,
         help="Override the configured LLM provider for this request",
     )
@@ -130,7 +131,9 @@ def main(argv: list[str] | None = None) -> int:
             )
         if args.model:
             field = (
-                "groq_model"
+                "opencode_model"
+                if settings.llm.provider == "opencode_go"
+                else "groq_model"
                 if settings.llm.provider == "groq"
                 else "ollama_model"
                 if settings.llm.provider == "ollama"

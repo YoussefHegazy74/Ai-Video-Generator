@@ -1,0 +1,460 @@
+{
+  "schema_version": "6.0-bilingual-integration",
+  "languages": {
+    "en": {
+      "label": "English",
+      "plan": "scripts.production_readiness_v6_english_plan",
+      "manifest": "artifacts/production_final_v6/phase5/english/english_phase5_manifest.json",
+      "master": "artifacts/production_final_v6/phase5/english/english_phase5_master.wav",
+      "visual": "artifacts/production_final_v6/phase5/english/english_phase5_visual_spec.json",
+      "scene": "artifacts/production_final_v6/phase5/english/english_phase5_scene_spec.json",
+      "timeline": "artifacts/production_final_v6/phase5/english/english_phase5_visual_timeline.json",
+      "sentences": 89,
+      "beats": 16,
+      "runs": 40,
+      "duration_seconds": 495.675,
+      "sections": [
+        {
+          "section": "frame",
+          "beats": [
+            "opening"
+          ]
+        },
+        {
+          "section": "data",
+          "beats": [
+            "dataset",
+            "data_collection",
+            "data_preprocessing"
+          ]
+        },
+        {
+          "section": "model",
+          "beats": [
+            "linear_regression",
+            "classification",
+            "clustering",
+            "neural_network"
+          ]
+        },
+        {
+          "section": "train",
+          "beats": [
+            "training",
+            "gradient_descent",
+            "overfitting"
+          ]
+        },
+        {
+          "section": "evaluate",
+          "beats": [
+            "leakage",
+            "precision_recall",
+            "calibration"
+          ]
+        },
+        {
+          "section": "deploy",
+          "beats": [
+            "deployment"
+          ]
+        },
+        {
+          "section": "closing",
+          "beats": [
+            "closing"
+          ]
+        }
+      ]
+    },
+    "ar-EG": {
+      "label": "Arabic (Egyptian)",
+      "plan": "scripts.production_readiness_v6_arabic_plan",
+      "manifest": "artifacts/production_final_v6/phase4/arabic/arabic_phase4_manifest.json",
+      "master": "artifacts/production_final_v6/phase4/arabic/arabic_phase4_master.wav",
+      "visual": "artifacts/production_final_v6/phase4/arabic/arabic_phase4_visual_spec.json",
+      "scene": "artifacts/production_final_v6/phase4/arabic/arabic_phase4_scene_spec.json",
+      "timeline": "artifacts/production_final_v6/phase4/arabic/arabic_phase4_visual_timeline.json",
+      "sentences": 95,
+      "beats": 16,
+      "runs": 33,
+      "duration_seconds": 445.235,
+      "sections": [
+        {
+          "section": "frame",
+          "beats": [
+            "opening"
+          ]
+        },
+        {
+          "section": "data",
+          "beats": [
+            "dataset",
+            "data_collection",
+            "data_preprocessing"
+          ]
+        },
+        {
+          "section": "model",
+          "beats": [
+            "linear_regression",
+            "classification",
+            "clustering",
+            "neural_network"
+          ]
+        },
+        {
+          "section": "train",
+          "beats": [
+            "training",
+            "gradient_descent",
+            "overfitting"
+          ]
+        },
+        {
+          "section": "evaluate",
+          "beats": [
+            "leakage",
+            "precision_recall",
+            "calibration"
+          ]
+        },
+        {
+          "section": "deploy",
+          "beats": [
+            "deployment"
+          ]
+        },
+        {
+          "section": "closing",
+          "beats": [
+            "closing"
+          ]
+        }
+      ]
+    }
+  },
+  "shared": {
+    "sections": [
+      "frame",
+      "data",
+      "model",
+      "train",
+      "evaluate",
+      "deploy",
+      "closing"
+    ],
+    "rail_sections": [
+      "data",
+      "model",
+      "train",
+      "evaluate",
+      "deploy"
+    ],
+    "section_counts": {
+      "data": 3,
+      "model": 4,
+      "train": 3,
+      "evaluate": 3,
+      "deploy": 1
+    },
+    "beat_ids": [
+      "opening",
+      "dataset",
+      "data_collection",
+      "data_preprocessing",
+      "linear_regression",
+      "classification",
+      "clustering",
+      "neural_network",
+      "training",
+      "gradient_descent",
+      "overfitting",
+      "leakage",
+      "precision_recall",
+      "calibration",
+      "deployment",
+      "closing"
+    ],
+    "handoff_policy": "six visual section handoffs; sentence headlines expire at sentence end; no beat_cover; opening/closing frame cards"
+  },
+  "validation": {
+    "errors": [],
+    "warnings": []
+  },
+  "blockers": [
+    "English: runtime 495.7s exceeds the 8:00 planning cap",
+    "English: master RMS -22.18 dBFS is outside the -20.0 +/-0.5 dBFS target",
+    "Both: renderer still uses a whole-frame fade and no carry ghost/skeleton; frame inspection pending.",
+    "English: linear-regression panel is still chart-first; table-first re-authoring remains render-phase.",
+    "Both: no final V6 render exists; frame-level pixel and bidi inspection pending. Text-fit and captions are validated.",
+    "English: run-join median 1.025 s is longer than beat-join median 0.725 s.",
+    "Arabic: overfitting→leakage section jump is 0.340 s; the visual section card is the mitigation.",
+    "English: spoken threshold (EN-N3) and clustering→neural (EN-N2) remain visual-only fallbacks.",
+    "Arabic: spoken precision/recall/calibration/threshold and clustering bridges remain new-audio dependencies."
+  ],
+  "readiness": "conditional_pass",
+  "languages_detail": {
+    "en": {
+      "master_sha256": "af52614bae2be0dc2e8f85d94663af99cd0dc7e8b94046588a80d63ebdf9c84f",
+      "audio": {
+        "duration": 495.675,
+        "peak": 0.8414,
+        "rms_dbfs": -22.18,
+        "longest_zero": 0.2292
+      },
+      "coverage": {
+        "total": 89,
+        "strong": 89,
+        "weak": 0
+      },
+      "sentence_count": 89,
+      "beat_count": 16,
+      "runs": 40,
+      "cut_warnings": 0,
+      "reviewed_rows": 2,
+      "visual_actions": 799,
+      "visual_events": 14,
+      "text_fit": {
+        "canvas": "960x540",
+        "scene_records": 240,
+        "scene_failures": [],
+        "per_action_checked": 190,
+        "per_action_failures": [],
+        "scene_records_1080": 240,
+        "scene_failures_1080": [],
+        "midpoint_samples": 129,
+        "midpoint_failures": [],
+        "passed": true
+      }
+    },
+    "ar-EG": {
+      "master_sha256": "68be31afefe0899c63d815616735cf560e0dfe8b4847cffc9001ff9d5f16263a",
+      "audio": {
+        "duration": 445.235,
+        "peak": 0.8379,
+        "rms_dbfs": -20.0,
+        "longest_zero": 0.0018
+      },
+      "coverage": {
+        "total": 95,
+        "strong": 92,
+        "weak": 3
+      },
+      "sentence_count": 95,
+      "beat_count": 16,
+      "runs": 33,
+      "cut_warnings": 0,
+      "reviewed_rows": 36,
+      "visual_actions": 770,
+      "visual_events": 14,
+      "text_fit": {
+        "canvas": "960x540",
+        "scene_records": 232,
+        "scene_failures": [],
+        "per_action_checked": 181,
+        "per_action_failures": [],
+        "scene_records_1080": 232,
+        "scene_failures_1080": [],
+        "midpoint_samples": 123,
+        "midpoint_failures": [],
+        "passed": true
+      }
+    }
+  },
+  "baseline_hashes": {
+    "artifacts/production_final_v6/audio/audio_verified_manifest.json": "8342a2992049483d9c9229ee1bb3e147603ba653ce4495bd2969198068f1a6f0",
+    "artifacts/production_final_v6/audio/english_verified_narration.wav": "6a8d0a69e666e7788bd06525ec3e1a92ef58c2c3e30462c971a4db8fabaa27ff",
+    "artifacts/production_final_v6/audio/arabic_verified_narration.wav": "8cd9907c77f26bbe02f920bba024839d65d788073648eea11962b7f632f8035f",
+    "artifacts/production_final_v5/PRODUCTION_FINAL_REPORT.md": "28073414193f47a0bd6dfce898ace0be3f7f93cf2ac3b0d6b8b7ff13469397eb",
+    "artifacts/production_final_v6/phase4/arabic/arabic_phase4_master.wav": "68be31afefe0899c63d815616735cf560e0dfe8b4847cffc9001ff9d5f16263a",
+    "artifacts/production_final_v6/phase5/english/english_phase5_master.wav": "af52614bae2be0dc2e8f85d94663af99cd0dc7e8b94046588a80d63ebdf9c84f"
+  },
+  "captions": {
+    "schema_version": "6.0-bilingual-captions",
+    "timing": "absolute master_start_seconds / master_end_seconds",
+    "languages": {
+      "en": {
+        "manifest": "artifacts/production_final_v6/phase5/english/english_phase5_manifest.json",
+        "master_seconds": 495.675,
+        "cues": 121,
+        "first_start_seconds": 0.0,
+        "last_end_seconds": 495.375,
+        "tail_seconds": 0.3,
+        "max_line_chars": 47,
+        "max_lines": 2,
+        "validation": "PASS",
+        "errors": [],
+        "srt": "artifacts/production_final_v6/phase6/captions/english.srt",
+        "vtt": "artifacts/production_final_v6/phase6/captions/english.vtt"
+      },
+      "ar-EG": {
+        "manifest": "artifacts/production_final_v6/phase4/arabic/arabic_phase4_manifest.json",
+        "master_seconds": 445.235,
+        "cues": 130,
+        "first_start_seconds": 0.05,
+        "last_end_seconds": 444.835,
+        "tail_seconds": 0.4,
+        "max_line_chars": 38,
+        "max_lines": 2,
+        "validation": "PASS",
+        "errors": [],
+        "srt": "artifacts/production_final_v6/phase6/captions/arabic.srt",
+        "vtt": "artifacts/production_final_v6/phase6/captions/arabic.vtt"
+      }
+    },
+    "status": "PASS",
+    "errors": []
+  },
+  "qa": {
+    "en": {
+      "professional": {
+        "passed": true,
+        "warnings": [],
+        "errors": [],
+        "summary": {
+          "scenes": 1,
+          "events": 14,
+          "actions": 799,
+          "semantic_metadata_ratio": 1.0,
+          "derived_focus_ratio": 1.0,
+          "max_focus_lag_seconds": 0.3,
+          "min_hold_seconds": 2.253,
+          "motion_kinds": {
+            "draw": 799
+          },
+          "composition_kinds": {
+            "dataset": 2,
+            "data_collection": 1,
+            "regression": 1,
+            "classification": 1,
+            "clustering": 1,
+            "network": 1,
+            "training_loop": 1,
+            "gradient_descent": 1,
+            "loss_curve": 1,
+            "leakage": 1,
+            "precision_recall": 1,
+            "calibration": 1,
+            "deployment": 1
+          },
+          "text_records": 0,
+          "missing_labels": 0,
+          "ellipsis": 0,
+          "out_of_canvas": 0,
+          "overlapping_label_pairs": 0
+        }
+      },
+      "pacing": {
+        "passed": true,
+        "warnings": [],
+        "errors": [],
+        "summary": {
+          "events": 14,
+          "major_diagrams": 14,
+          "average_composition_seconds": 32.98,
+          "median_composition_seconds": 28.99,
+          "average_reveal_seconds": 27.28,
+          "average_completed_hold_seconds": 5.69,
+          "minimum_completed_hold_seconds": 2.25,
+          "held_long_enough_ratio": 1.0,
+          "average_group_density": 0.449,
+          "average_semantic_relevance": 1.0,
+          "late_actions": 0,
+          "active_reveal_actions": 329,
+          "transitions": 13,
+          "unnecessary_transitions": 0,
+          "transitions_per_minute": 1.57,
+          "text": {}
+        }
+      },
+      "diversity": {
+        "passed": true,
+        "warnings": [],
+        "errors": []
+      },
+      "semantic": {
+        "passed": true,
+        "warnings": [],
+        "errors": []
+      }
+    },
+    "ar-EG": {
+      "professional": {
+        "passed": true,
+        "warnings": [],
+        "errors": [],
+        "summary": {
+          "scenes": 1,
+          "events": 14,
+          "actions": 770,
+          "semantic_metadata_ratio": 1.0,
+          "derived_focus_ratio": 1.0,
+          "max_focus_lag_seconds": 0.4,
+          "min_hold_seconds": 2.05,
+          "motion_kinds": {
+            "draw": 770
+          },
+          "composition_kinds": {
+            "dataset": 1,
+            "data_collection": 1,
+            "preprocessing": 1,
+            "regression": 1,
+            "classification": 1,
+            "clustering": 1,
+            "network": 1,
+            "training_loop": 1,
+            "gradient_descent": 1,
+            "loss_curve": 1,
+            "leakage": 1,
+            "precision_recall": 1,
+            "calibration": 1,
+            "deployment": 1
+          },
+          "text_records": 0,
+          "missing_labels": 0,
+          "ellipsis": 0,
+          "out_of_canvas": 0,
+          "overlapping_label_pairs": 0
+        }
+      },
+      "pacing": {
+        "passed": true,
+        "warnings": [],
+        "errors": [],
+        "summary": {
+          "events": 14,
+          "major_diagrams": 14,
+          "average_composition_seconds": 29.24,
+          "median_composition_seconds": 29.34,
+          "average_reveal_seconds": 24.16,
+          "average_completed_hold_seconds": 5.08,
+          "minimum_completed_hold_seconds": 2.05,
+          "held_long_enough_ratio": 1.0,
+          "average_group_density": 0.527,
+          "average_semantic_relevance": 1.0,
+          "late_actions": 0,
+          "active_reveal_actions": 332,
+          "transitions": 13,
+          "unnecessary_transitions": 0,
+          "transitions_per_minute": 1.75,
+          "text": {}
+        }
+      },
+      "diversity": {
+        "passed": true,
+        "warnings": [],
+        "errors": []
+      },
+      "semantic": {
+        "passed": true,
+        "warnings": [],
+        "errors": []
+      }
+    }
+  },
+  "source_roots": {
+    "arabic": "artifacts/production_final_v6/phase4/arabic",
+    "english": "artifacts/production_final_v6/phase5/english"
+  }
+}

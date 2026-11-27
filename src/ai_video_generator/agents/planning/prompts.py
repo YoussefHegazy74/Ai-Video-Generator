@@ -14,10 +14,11 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 
+from ...core.languages import language_guidance, normalize_language
 from ...models.source import source_excerpt_to_prompt_dict
 from .contracts import LessonPlannerRequest
 
-LESSON_PLANNER_PROMPT_VERSION = "1.1.0"
+LESSON_PLANNER_PROMPT_VERSION = "1.2.0"
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,7 +60,10 @@ Pedagogical rules:
    terms before using them and keep source facts, derived explanations, and
    generated examples conceptually distinct.
 9. Match the requested audience level and language. Use plain language for
-   beginners and preserve necessary technical terminology.
+   beginners and preserve necessary technical terminology. Follow the
+   ``language_guidance`` field exactly. For Egyptian Arabic, write natural
+   Egyptian dialect, not Modern Standard Arabic; equations and notation stay
+   unchanged.
 10. Respect the requested total duration. Allocate roughly 8 to 25 seconds per
    scene unless the requested duration is shorter. The sum of scene durations
    should be close to the requested total. The planner will normalize the final
@@ -83,7 +87,8 @@ def build_lesson_planner_prompt(
         "document_id": request.document_id,
         "document_title": request.document_title,
         "selected_pages": [page_range.label for page_range in request.selected_pages],
-        "language": request.language,
+        "language": normalize_language(request.language),
+        "language_guidance": language_guidance(request.language),
         "audience_level": request.audience_level.value,
         "teaching_style": request.teaching_style,
         "style_guidance": request.style_guidance,

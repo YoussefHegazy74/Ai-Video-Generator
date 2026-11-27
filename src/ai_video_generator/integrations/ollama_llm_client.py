@@ -1,8 +1,10 @@
 """Local Ollama structured-output adapter for the planning agents.
 
-Uses only the standard library HTTP client. Ollama's JSON mode is combined with
-an explicit compact schema in the prompt and local Draft 2020-12 validation, so
-provider-specific structured-output support is not required.
+Uses only the standard library HTTP client. The request passes the caller's JSON
+Schema as Ollama's ``format`` value, so the local model decodes against the
+contract instead of producing unconstrained JSON. The schema is also included in
+the prompt for readability, and the response is validated locally with Draft
+2020-12 before it reaches the agents.
 """
 
 from __future__ import annotations
@@ -25,6 +27,26 @@ logger = get_logger(__name__)
 
 PROVIDER_ID = "ollama"
 DEFAULT_MODEL = "qwen2.5:3b"
+
+# Ollama 0.32.1 rejects the whole grammar for three JSON Schema constructs used
+# by the internal contracts: ``maxLength``, unanchored/regex ``pattern`` values,
+# and ``not`` clauses. They are guard rails rather than structural fields. The
+# complete schema is still enforced locally after generation, so only the
+# provider-facing grammar copy is reduced.
+_UNSUPPORTED_GRAMMAR_KEYS = frozenset({"maxLength", "not", "pattern"})
+
+
+def _provider_schema(value: Any) -> Any:
+    """Return the subset of a JSON Schema that Ollama's grammar accepts."""
+    if isinstance(value, Mapping):
+        return {
+            key: _provider_schema(item)
+            for key, item in value.items()
+            if key not in _UNSUPPORTED_GRAMMAR_KEYS
+        }
+    if isinstance(value, list):
+        return [_provider_schema(item) for item in value]
+    return value
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,7 +155,10 @@ class OllamaLLMClient:
                 {"role": "user", "content": base_user_prompt + feedback},
             ],
             "stream": False,
-            "format": "json",
+            # Ollama 0.5+ accepts a JSON Schema here and constrains decoding to
+            # it. Generic ``"json"`` only guarantees parseable JSON and is not
+            # enough for required cross-referenced fields such as key_point_ids.
+            "format": _provider_schema(request.response_schema),
             "options": {
                 "temperature": self.temperature,
                 "num_predict": max_tokens,

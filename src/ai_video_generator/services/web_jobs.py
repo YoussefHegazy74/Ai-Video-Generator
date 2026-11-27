@@ -29,6 +29,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Protocol
 
+from ..agents.planning.content_duration import (
+    decide_duration,
+    estimate_content_duration,
+)
+from ..core.languages import UnsupportedLanguageError, normalize_language
 from ..core.settings import AppSettings
 from ..ingestion.page_extractor import parse_page_ranges
 from ..ingestion.pdf_parser import PdfParseError
@@ -106,8 +111,11 @@ class WebJobManager:
             "demo_available": self.demo_available,
             "max_upload_bytes": 25 * 1024 * 1024,
             "max_scenes": 8,
-            "default_duration_seconds": 60,
-            "languages": ["en", "ar"],
+            "default_duration_seconds": None,
+            "default_duration_mode": "auto",
+            "duration_options": [30, 60, 300, 600, 1800],
+            "long_form_threshold_seconds": 300,
+            "languages": ["en", "ar-EG"],
             "levels": ["beginner", "intermediate", "advanced"],
             "ocr_available": ocr.available,
             "ocr_languages": list(ocr.languages),
@@ -205,7 +213,7 @@ class WebJobManager:
         pdf_path: Path,
         page_ranges: str,
         title: str | None,
-        duration: float,
+        duration: float | None,
         max_scenes: int,
         language: str,
         level: str,
@@ -231,19 +239,54 @@ class WebJobManager:
                     f"page range {page_range.label} exceeds the PDF page count "
                     f"{document.page_count}"
                 )
-        if not 5 <= float(duration) <= 3600:
-            raise WebJobError("duration must be between 5 and 3600 seconds")
+        selected_text = "\n".join(
+            document.page_by_number(page_number).text
+            for page_range in ranges
+            for page_number in range(
+                page_range.start_page, page_range.end_page + 1
+            )
+        )
+        try:
+            duration_estimate = estimate_content_duration(
+                selected_text,
+                page_count=len(
+                    {
+                        page_number
+                        for page_range in ranges
+                        for page_number in range(
+                            page_range.start_page, page_range.end_page + 1
+                        )
+                    }
+                ),
+                language=language,
+                level=level,
+            )
+        except ValueError as exc:
+            raise WebJobError(str(exc)) from exc
+        duration_decision = decide_duration(duration_estimate, duration)
+        target_duration = float(duration_decision.target_seconds)
+        if not 5 <= target_duration <= 14400:
+            raise WebJobError(
+                "estimated duration must be between 5 and 14400 seconds"
+            )
         if not 1 <= int(max_scenes) <= 8:
             raise WebJobError("max_scenes must be between 1 and 8")
         if level not in {"beginner", "intermediate", "advanced"}:
             raise WebJobError("invalid audience level")
+        try:
+            language = normalize_language(language)
+        except UnsupportedLanguageError as exc:
+            raise WebJobError(str(exc)) from exc
         fingerprint = self._fingerprint(
             {
                 "kind": "pdf",
                 "upload_id": upload_id,
                 "pages": page_ranges,
                 "title": (title or "").strip(),
-                "duration": float(duration),
+                "duration": target_duration,
+                "duration_mode": duration_decision.mode,
+                "duration_preference_seconds": duration_decision.preference_seconds,
+                "estimated_duration_seconds": duration_estimate.estimated_duration_seconds,
                 "max_scenes": int(max_scenes),
                 "language": language,
                 "level": level,
@@ -260,41 +303,71 @@ class WebJobManager:
             web_job_id = self._new_web_job_id(title or "pdf-lesson")
             media_job_id = f"web-{web_job_id}"[:64]
             workflow_dir = self.settings.storage_root / "pdf_runs" / web_job_id
-            command = [
-                sys.executable,
-                str(self.repo_root / "scripts" / "run_pdf_to_video.py"),
-                "--pdf",
-                str(pdf_path),
-                "--pages",
-                page_ranges,
-                "--duration",
-                str(float(duration)),
-                "--max-scenes",
-                str(int(max_scenes)),
-                "--language",
-                language,
-                "--level",
-                level,
-                "--job-id",
-                media_job_id,
-                "--output-dir",
-                str(workflow_dir),
-                "--width",
-                "640",
-                "--height",
-                "360",
-                "--fps",
-                "12",
-                "--plain-logs",
-                "--owner-id",
-                owner_id,
-            ]
-            if title and title.strip():
-                command.extend(["--title", title.strip()[:500]])
-            if ocr_language:
-                command.extend(["--ocr-language", ocr_language])
-            if rebuild:
-                command.append("--force-rebuild")
+            long_form = target_duration >= 300
+            if long_form:
+                command = [
+                    sys.executable,
+                    str(self.repo_root / "scripts" / "run_long_form_video.py"),
+                    "--pdf",
+                    str(pdf_path),
+                    "--pages",
+                    page_ranges,
+                    "--duration",
+                    str(target_duration),
+                    "--language",
+                    language,
+                    "--job-id",
+                    media_job_id,
+                    "--output-dir",
+                    str(workflow_dir),
+                    "--width",
+                    "640",
+                    "--height",
+                    "360",
+                    "--fps",
+                    "12",
+                    "--plain-logs",
+                ]
+                if title and title.strip():
+                    command.extend(["--title", title.strip()[:500]])
+                if rebuild:
+                    command.append("--force-rebuild")
+            else:
+                command = [
+                    sys.executable,
+                    str(self.repo_root / "scripts" / "run_pdf_to_video.py"),
+                    "--pdf",
+                    str(pdf_path),
+                    "--pages",
+                    page_ranges,
+                    "--duration",
+                    str(target_duration),
+                    "--max-scenes",
+                    str(int(max_scenes)),
+                    "--language",
+                    language,
+                    "--level",
+                    level,
+                    "--job-id",
+                    media_job_id,
+                    "--output-dir",
+                    str(workflow_dir),
+                    "--width",
+                    "640",
+                    "--height",
+                    "360",
+                    "--fps",
+                    "12",
+                    "--plain-logs",
+                    "--owner-id",
+                    owner_id,
+                ]
+                if title and title.strip():
+                    command.extend(["--title", title.strip()[:500]])
+                if ocr_language:
+                    command.extend(["--ocr-language", ocr_language])
+                if rebuild:
+                    command.append("--force-rebuild")
             if figure_decisions_path is not None and figure_decisions_path.is_file():
                 target = workflow_dir / "figures" / "figure_decisions.json"
                 target.parent.mkdir(parents=True, exist_ok=True)
@@ -303,7 +376,7 @@ class WebJobManager:
             record = {
                 "schema_version": "1.0",
                 "web_job_id": web_job_id,
-                "kind": "pdf",
+                "kind": "long_form" if long_form else "pdf",
                 "owner_id": owner_id,
                 "title": (title or pdf_path.stem).strip()[:500] or "PDF lesson",
                 "status": "queued",
@@ -315,12 +388,18 @@ class WebJobManager:
                 "config": {
                     "upload_id": upload_id,
                     "pages": page_ranges,
-                    "duration": float(duration),
+                    "duration": target_duration,
+                    "duration_mode": duration_decision.mode,
+                    "duration_preference_seconds": duration_decision.preference_seconds,
+                    "estimated_duration_seconds": duration_estimate.estimated_duration_seconds,
+                    "duration_estimate": duration_estimate.to_dict(),
+                    "duration_explanation": duration_decision.reason,
                     "max_scenes": int(max_scenes),
                     "language": language,
                     "level": level,
                     "title": (title or "").strip(),
                     "ocr_language": ocr_language,
+                    "long_form": long_form,
                 },
                 "source": {"filename": pdf_path.name, "page_ranges": page_ranges},
                 "media_job_id": media_job_id,
@@ -405,7 +484,7 @@ class WebJobManager:
                 media_job_id,
                 "--plain-logs",
             ]
-        elif record.get("kind") == "pdf":
+        elif record.get("kind") in {"pdf", "long_form"}:
             command = self._pdf_command(
                 record,
                 rebuild=False,
@@ -444,7 +523,11 @@ class WebJobManager:
             pdf_path=pdf_path,
             page_ranges=str(config.get("pages") or "1"),
             title=str(config.get("title") or record.get("title") or ""),
-            duration=float(config.get("duration") or 60),
+            duration=(
+                float(config["duration_preference_seconds"])
+                if config.get("duration_preference_seconds") is not None
+                else None
+            ),
             max_scenes=int(config.get("max_scenes") or 2),
             language=str(config.get("language") or "en"),
             level=str(config.get("level") or "beginner"),
@@ -892,6 +975,53 @@ class WebJobManager:
             data["media_job_status"] = job.get("status")
             data["failures"] = job.get("failures", [])
         data["scenes"] = self._scene_summaries(media_job_id) if media_job_id else []
+        data["chapters"] = []
+        if record.get("kind") == "long_form" or (record.get("config") or {}).get(
+            "long_form"
+        ):
+            manifest_path = Path(str(record.get("workflow_dir") or "")) / (
+                "long_form_manifest.json"
+            )
+            try:
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            except Exception:
+                manifest = {}
+            chapters = []
+            for chapter in manifest.get("chapters") or []:
+                chapters.append(
+                    {
+                        "chapter_id": chapter.get("chapter_id"),
+                        "sequence": chapter.get("sequence"),
+                        "title": chapter.get("title"),
+                        "status": chapter.get("status"),
+                        "target_duration_seconds": chapter.get(
+                            "target_duration_seconds"
+                        ),
+                        "measured_duration_seconds": chapter.get(
+                            "duration_seconds"
+                        ),
+                    }
+                )
+            data["chapters"] = chapters
+            data["narration"] = manifest.get("narration") or {}
+            data["pronunciation_glossary"] = manifest.get(
+                "pronunciation_glossary"
+            )
+            data["total_chapters"] = len(chapters) or int(
+                (record.get("config") or {}).get("max_scenes") or 0
+            )
+            data["completed_chapters"] = sum(
+                1 for item in chapters if item.get("status") == "completed"
+            )
+            data["pending_chapters"] = max(
+                0, data["total_chapters"] - data["completed_chapters"]
+            )
+            if chapters and data.get("status") not in {"completed", "failed"}:
+                data["progress_percent"] = round(
+                    100 * data["completed_chapters"] / len(chapters)
+                )
+                data["total_scenes"] = len(chapters)
+                data["completed_scenes"] = data["completed_chapters"]
         data["figures"] = self._figures(record, web_job_id)
         quality = self._quality(record)
         if data["status"] not in {"completed", "failed"}:
@@ -1028,6 +1158,35 @@ class WebJobManager:
         config = record.get("config") or {}
         upload_id = str(config.get("upload_id") or "")
         path = self.upload_path(upload_id)
+        if config.get("long_form") or float(config.get("duration") or 0) >= 300:
+            long_command = [
+                sys.executable,
+                str(self.repo_root / "scripts" / "run_long_form_video.py"),
+                "--pdf",
+                str(path),
+                "--pages",
+                str(config.get("pages") or "1"),
+                "--duration",
+                str(float(config.get("duration") or 300)),
+                "--language",
+                str(config.get("language") or "en"),
+                "--job-id",
+                str(record.get("media_job_id")),
+                "--output-dir",
+                str(record.get("workflow_dir")),
+                "--width",
+                "640",
+                "--height",
+                "360",
+                "--fps",
+                "12",
+                "--plain-logs",
+            ]
+            if config.get("title"):
+                long_command.extend(["--title", str(config["title"])[:500]])
+            if rebuild:
+                long_command.append("--force-rebuild")
+            return long_command
         command = [
             sys.executable,
             str(self.repo_root / "scripts" / "run_pdf_to_video.py"),
@@ -1098,7 +1257,11 @@ class WebJobManager:
         return (
             web_job_id in command
             and str(repo_root) in command
-            and ("run_pdf_to_video.py" in command or "run_lesson_pipeline.py" in command)
+            and (
+                "run_pdf_to_video.py" in command
+                or "run_lesson_pipeline.py" in command
+                or "run_long_form_video.py" in command
+            )
         )
 
     def _recover_interrupted(self) -> None:
