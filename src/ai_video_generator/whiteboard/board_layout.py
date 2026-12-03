@@ -32,6 +32,9 @@ from ..models.base import (
 # Shared with the provider-facing JSON Schema.
 MIN_REGION_DIMENSION = 0.001
 MAX_BOARD_REGIONS = 12
+# Region labels are internal semantic descriptors, not board text. They may be
+# longer than concise on-screen labels, but still bounded.
+MAX_REGION_LABEL_LENGTH = 400
 
 
 class BoardRegionKind(str, Enum):
@@ -84,7 +87,11 @@ class BoardRegion(ContractModel):
             raise ContractError("region.x + region.width must not exceed 1.0")
         if y + height > 1.000001:
             raise ContractError("region.y + region.height must not exceed 1.0")
-        optional_text(self.label, "region.label", max_length=200)
+        optional_text(
+            self.label,
+            "region.label",
+            max_length=MAX_REGION_LABEL_LENGTH,
+        )
 
     def overlaps(self, other: "BoardRegion", *, epsilon: float = 1e-6) -> bool:
         """Return whether two regions overlap by more than ``epsilon``."""
@@ -131,7 +138,11 @@ class BoardRegion(ContractModel):
                 min_value=MIN_REGION_DIMENSION,
                 max_value=1.0,
             ),
-            label=optional_text(mapping.get("label"), "region.label", max_length=200),
+            label=optional_text(
+                mapping.get("label"),
+                "region.label",
+                max_length=MAX_REGION_LABEL_LENGTH,
+            ),
         )
 
 
@@ -192,5 +203,6 @@ __all__ = [
     "BoardRegion",
     "BoardRegionKind",
     "MAX_BOARD_REGIONS",
+    "MAX_REGION_LABEL_LENGTH",
     "MIN_REGION_DIMENSION",
 ]

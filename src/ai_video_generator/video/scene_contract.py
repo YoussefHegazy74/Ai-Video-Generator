@@ -242,6 +242,17 @@ class ScenePackage(ContractModel):
                     + ", ".join(unknown_sources)
                 )
 
+        for index, card in enumerate(self.visual.explanations):
+            unknown_segments = sorted(
+                set(card.segment_ids) - script_segment_ids
+            )
+            if unknown_segments:
+                raise ContractError(
+                    "scene_package.visual.explanations"
+                    f"[{index}].segment_ids references unknown narration "
+                    "segment_id(s): " + ", ".join(unknown_segments)
+                )
+
     @classmethod
     def from_dict(cls, data: Any) -> "ScenePackage":
         mapping = require_keys(

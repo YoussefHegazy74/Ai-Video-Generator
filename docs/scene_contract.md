@@ -45,8 +45,12 @@ remain in their original order.
 - Every script key-point `source_id` must exist in `source_excerpts`.
 - Every visual item `segment_id`, `key_point_id`, and `source_id` must reference
   the corresponding script or source content.
-- Empty visual plans are valid. The nested contracts enforce their own required
-  fields, collection limits, and semantic rules during construction.
+- Every explanation-card `segment_id` must reference an existing script segment.
+- Empty visual plans are accepted by the frozen contract for backward
+  compatibility, but policy 3.0.0 requires one dominant visual item and
+  explanation cards covering every narration segment in newly generated lessons.
+  The nested contracts enforce their own required fields, collection limits, and
+  semantic rules during construction.
 - `from_dict` rejects missing and unknown fields. Round-tripping through
   `to_dict` / `from_dict` is stable.
 
@@ -61,8 +65,10 @@ stretched, rewritten, or removed.
 
 ## Ownership boundaries
 
-- `VisualPlan` describes *what* teaching visual should be shown.
-- `WhiteboardPlan` owns layout regions and drawing primitives.
+- `VisualPlan` describes *what* teaching visual should be shown and carries the
+  synchronized Key Idea explanation cards.
+- `WhiteboardPlan` owns layout regions, the dominant illustration, rich drawing
+  primitives, and anchored labels.
 - `ScenePackage` verifies identity, ordering, and references. It does not invent
   visual content, choose board layout, validate rendered media, or perform
   semantic fact-checking.

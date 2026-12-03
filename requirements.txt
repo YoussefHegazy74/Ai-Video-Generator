@@ -1,0 +1,20 @@
+# Python runtime dependencies for the MVP pipeline.
+# Versions are pinned to the versions validated in this workspace.
+fastapi==0.139.0
+uvicorn==0.44.0
+python-multipart==0.0.26
+httpx==0.28.1
+langgraph==1.2.20
+langchain-core==1.7.7
+chromadb==1.1.1
+PyMuPDF==1.26.7
+python-docx==1.2.0
+edge-tts==7.3.1
+mutagen==1.47.0
+imageio-ffmpeg==0.6.0
+numpy==2.3.1
+opencv-python==4.13.0.92
+Pillow==12.3.0
+pydantic==2.14.3
+python-dotenv==1.2.4
+pytest==9.1.1

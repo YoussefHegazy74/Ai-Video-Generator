@@ -92,6 +92,7 @@ class WhiteboardDirectorAgent:
             planning_input,
             script,
             direction_input.previous_plan,
+            direction_input.visual_plan,
         )
         request = LLMRequest(
             system_prompt=prompt.system_prompt,
@@ -166,6 +167,7 @@ class WhiteboardDirectorAgent:
         script: SceneScript,
         *,
         previous_plan: WhiteboardPlan | None = None,
+        visual_plan=None,
     ) -> WhiteboardPlan:
         """Build the structured input and delegate to :meth:`generate`."""
         return self.generate(
@@ -173,6 +175,7 @@ class WhiteboardDirectorAgent:
                 planning_input=planning_input,
                 script=script,
                 previous_plan=previous_plan,
+                visual_plan=visual_plan,
             )
         )
 

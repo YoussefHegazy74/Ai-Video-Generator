@@ -71,10 +71,29 @@ def _item_payload(**overrides: object) -> dict[str, object]:
     return payload
 
 
+def _explanation_payload(**overrides: object) -> dict[str, object]:
+    payload: dict[str, object] = {
+        "explanation_id": "exp-1",
+        "segment_ids": ["seg-1"],
+        "title": "Layer connections",
+        "definition": "Layers pass transformed representations forward.",
+        "how_it_works": [
+            "The input layer receives features.",
+            "Hidden layers transform the representation.",
+        ],
+        "key_terms": ["layer: a stage of learned transformation"],
+        "takeaway": "Depth builds increasingly abstract representations.",
+        "why_it_matters": "The structure determines what the network can learn.",
+    }
+    payload.update(overrides)
+    return payload
+
+
 def _plan_payload(**overrides: object) -> dict[str, object]:
     payload: dict[str, object] = {
         "scene_id": "scene-001",
         "items": [_item_payload()],
+        "explanations": [_explanation_payload()],
     }
     payload.update(overrides)
     return payload
@@ -178,7 +197,7 @@ def test_visual_agent_generates_validated_result(
     assert request.response_schema["title"] == "VisualPlan"
     assert request.metadata == {
         "agent": "visual_design_agent",
-        "prompt_version": "1.0.0",
+        "prompt_version": "4.0.0",
         "lesson_id": "lesson-001",
         "scene_id": "scene-001",
     }
@@ -218,7 +237,7 @@ def test_visual_agent_prompt_includes_script_and_source_context(
     agent.generate(_visual_input(planning_input, script))
 
     prompt = build_visual_prompt(_visual_input(planning_input, script))
-    assert VISUAL_PROMPT_VERSION == "1.0.0"
+    assert VISUAL_PROMPT_VERSION == "4.0.0"
     assert "Example & Visual Agent" in prompt.system_prompt
     assert "empty items array" in prompt.system_prompt
     assert "coordinates" in prompt.system_prompt
@@ -587,6 +606,7 @@ def test_visual_schema_matches_contract_and_accepts_payloads():
     assert set(VISUAL_PLAN_OUTPUT_SCHEMA["required"]) == {
         "scene_id",
         "items",
+        "explanations",
     }
     assert VISUAL_PLAN_OUTPUT_SCHEMA["properties"]["schema_version"][
         "enum"
@@ -595,8 +615,35 @@ def test_visual_schema_matches_contract_and_accepts_payloads():
         "schema_version",
         "scene_id",
         "items",
+        "explanations",
     }
-    assert "minItems" not in VISUAL_PLAN_OUTPUT_SCHEMA["properties"]["items"]
+    assert VISUAL_PLAN_OUTPUT_SCHEMA["properties"]["items"]["minItems"] == 1
+    explanations = VISUAL_PLAN_OUTPUT_SCHEMA["properties"]["explanations"]
+    assert explanations["minItems"] == 1
+    explanation_schema = explanations["items"]
+    assert explanation_schema["additionalProperties"] is False
+    assert set(explanation_schema["required"]) == {
+        "explanation_id",
+        "segment_ids",
+        "title",
+        "definition",
+        "how_it_works",
+        "takeaway",
+    }
+    assert set(explanation_schema["properties"]) == {
+        "explanation_id",
+        "segment_ids",
+        "title",
+        "definition",
+        "how_it_works",
+        "takeaway",
+        "key_terms",
+        "relationship",
+        "formula",
+        "example",
+        "why_it_matters",
+    }
+    assert explanation_schema["properties"]["how_it_works"]["minItems"] == 2
 
     item_schema = VISUAL_PLAN_OUTPUT_SCHEMA["properties"]["items"]["items"]
     assert item_schema["additionalProperties"] is False
@@ -634,10 +681,11 @@ def test_visual_schema_matches_contract_and_accepts_payloads():
     )
 
     jsonschema.validate(_plan_payload(), VISUAL_PLAN_OUTPUT_SCHEMA)
-    jsonschema.validate(
-        {"scene_id": "scene-001", "items": []},
-        VISUAL_PLAN_OUTPUT_SCHEMA,
-    )
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(
+            {"scene_id": "scene-001", "items": [], "explanations": []},
+            VISUAL_PLAN_OUTPUT_SCHEMA,
+        )
 
 
 def test_visual_schema_rejects_runtime_invalid_payloads():

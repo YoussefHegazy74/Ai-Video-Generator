@@ -848,16 +848,21 @@ single Markdown JSON code fence but reject prose or non-object JSON.
   contracts.
 - **Assembly:** preserve `scene_id`, `sequence`, source references, and the
   continuity chain across scenes.
-- **Orchestration:** call the Script Agent first, then the Whiteboard Director
-  Agent with the resulting script and the previous scene's plan. Only the first
-  scene should pass `previous_plan=None`.
+- **Orchestration:** call the Script Agent first, then the Example & Visual
+  Agent, then the Whiteboard Director Agent with the script, the validated
+  `VisualPlan`, and the previous scene's plan. Only the first scene should pass
+  `previous_plan=None`.
 
 ### Visual Design Agent boundary
 
 The Example & Visual Agent is implemented separately in
-`agents/visual_design/`. It produces a scene-scoped `VisualPlan` describing
-teaching visuals, examples, analogies, and required exact text. Whiteboard
-direction still covers board layout and drawing primitives. `ScenePackager`
+`agents/visual_design/`. It produces a scene-scoped `VisualPlan` describing one
+dominant teaching illustration for the scene's main concept, its examples,
+relationships, and required exact text. The plan also carries synchronized Key
+Idea explanation cards: definition, how-it-works steps, key terms, relationship,
+formula, example, takeaway, and why-it-matters text, each attached to narration
+segment IDs. Whiteboard direction still covers board layout, rich drawing
+primitives, anchored labels, and progressive construction. `ScenePackager`
 composes both plans into `ScenePackage` without merging them. External asset
 selection, image placement, and z-order remain outside the current
 implementation and need team agreement.

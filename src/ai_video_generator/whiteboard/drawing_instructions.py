@@ -34,24 +34,67 @@ from ..models.base import (
 )
 
 _WRITE_ACTION_TYPES = frozenset({"write_text", "write_equation"})
+_TEXT_ACTION_TYPES = _WRITE_ACTION_TYPES | {"write_label"}
 
 # Shared with the provider-facing JSON Schema and the renderer contract.
 MAX_ACTION_POINTS = 20
 MAX_DRAWING_ACTIONS = 80
 MAX_NON_WRITE_TEXT_LENGTH = 300
 MAX_WRITE_TEXT_LENGTH = 2_000
+MAX_LABEL_TEXT_LENGTH = 600
+MAX_GRID_DIVISIONS = 20
+
+_ONE_POINT_ACTION_TYPES = frozenset({"write_label", "draw_dot"})
+_TWO_POINT_ACTION_TYPES = frozenset(
+    {
+        "draw_line",
+        "draw_arrow",
+        "draw_rectangle",
+        "draw_circle",
+        "draw_grid",
+        "draw_axis",
+    }
+)
+_MULTI_POINT_ACTION_TYPES = frozenset({"draw_path", "draw_curve", "erase"})
+_POLYGON_ACTION_TYPES = frozenset({"draw_polygon"})
+
+
+class DrawingSemanticRole(str, Enum):
+    """Semantic purpose of a drawing action, used for color and QA."""
+
+    STRUCTURE = "structure"
+    COMPONENT = "component"
+    FLOW = "flow"
+    DATA = "data"
+    EQUATION = "equation"
+    LABEL = "label"
+    EMPHASIS = "emphasis"
+    ANNOTATION = "annotation"
 
 
 class DrawingActionType(str, Enum):
-    """Supported whiteboard drawing primitives."""
+    """Supported whiteboard drawing primitives.
+
+    ``write_text`` and ``write_equation`` are unanchored text actions used for a
+    short bottom strip. ``write_label`` is an anchored annotation placed next to
+    the component it explains. The drawing primitives include curves, axes,
+    grids, polygons, and dots so diagrams can represent real technical
+    structures rather than generic boxes.
+    """
 
     WRITE_TEXT = "write_text"
     WRITE_EQUATION = "write_equation"
+    WRITE_LABEL = "write_label"
     DRAW_LINE = "draw_line"
     DRAW_ARROW = "draw_arrow"
     DRAW_RECTANGLE = "draw_rectangle"
     DRAW_CIRCLE = "draw_circle"
     DRAW_PATH = "draw_path"
+    DRAW_CURVE = "draw_curve"
+    DRAW_POLYGON = "draw_polygon"
+    DRAW_GRID = "draw_grid"
+    DRAW_AXIS = "draw_axis"
+    DRAW_DOT = "draw_dot"
     ERASE = "erase"
 
 
@@ -99,6 +142,9 @@ class DrawingAction(ContractModel):
     stroke_width: float | None = None
     duration_seconds: float | None = None
     label: str | None = None
+    rows: int | None = None
+    columns: int | None = None
+    semantic_role: DrawingSemanticRole | None = None
 
     def __post_init__(self) -> None:
         require_id(self.action_id, "action.action_id")
@@ -107,6 +153,18 @@ class DrawingAction(ContractModel):
                 self,
                 "action_type",
                 require_enum(self.action_type, DrawingActionType, "action.action_type"),
+            )
+        if self.semantic_role is not None and not isinstance(
+            self.semantic_role, DrawingSemanticRole
+        ):
+            object.__setattr__(
+                self,
+                "semantic_role",
+                require_enum(
+                    self.semantic_role,
+                    DrawingSemanticRole,
+                    "action.semantic_role",
+                ),
             )
         require_id(self.segment_id, "action.segment_id")
         require_id(self.region_id, "action.region_id")
@@ -121,29 +179,42 @@ class DrawingAction(ContractModel):
                 f"action.points must contain at most {MAX_ACTION_POINTS} points"
             )
 
-        if self.action_type.value in _WRITE_ACTION_TYPES:
+        action_type = self.action_type.value
+        if self.action_type in {
+            DrawingActionType.WRITE_TEXT,
+            DrawingActionType.WRITE_EQUATION,
+        }:
             require_text(self.text, "action.text", max_length=MAX_WRITE_TEXT_LENGTH)
             if self.points:
                 raise ContractError("write actions must not define points")
+        elif self.action_type is DrawingActionType.WRITE_LABEL:
+            require_text(self.text, "action.text", max_length=MAX_LABEL_TEXT_LENGTH)
+            if len(self.points) != 1:
+                raise ContractError(
+                    f"action '{self.action_id}' requires exactly 1 anchor point for "
+                    "write_label"
+                )
         else:
             optional_text(self.text, "action.text", max_length=MAX_NON_WRITE_TEXT_LENGTH)
-            if self.action_type in {
-                DrawingActionType.DRAW_LINE,
-                DrawingActionType.DRAW_ARROW,
-                DrawingActionType.DRAW_RECTANGLE,
-                DrawingActionType.DRAW_CIRCLE,
-            } and len(self.points) != 2:
+            if action_type in _ONE_POINT_ACTION_TYPES and len(self.points) != 1:
+                raise ContractError(
+                    f"action '{self.action_id}' requires exactly 1 point for "
+                    f"{action_type}"
+                )
+            if action_type in _TWO_POINT_ACTION_TYPES and len(self.points) != 2:
                 raise ContractError(
                     f"action '{self.action_id}' requires exactly 2 points for "
-                    f"{self.action_type.value}"
+                    f"{action_type}"
                 )
-            if self.action_type in {
-                DrawingActionType.DRAW_PATH,
-                DrawingActionType.ERASE,
-            } and len(self.points) < 2:
+            if action_type in _MULTI_POINT_ACTION_TYPES and len(self.points) < 2:
                 raise ContractError(
                     f"action '{self.action_id}' requires at least 2 points for "
-                    f"{self.action_type.value}"
+                    f"{action_type}"
+                )
+            if action_type in _POLYGON_ACTION_TYPES and len(self.points) < 3:
+                raise ContractError(
+                    f"action '{self.action_id}' requires at least 3 points for "
+                    f"{action_type}"
                 )
 
         optional_text(self.color, "action.color", max_length=32)
@@ -157,6 +228,20 @@ class DrawingAction(ContractModel):
             max_value=600.0,
         )
         optional_text(self.label, "action.label", max_length=200)
+        if self.rows is not None:
+            require_int(
+                self.rows,
+                "action.rows",
+                min_value=1,
+                max_value=MAX_GRID_DIVISIONS,
+            )
+        if self.columns is not None:
+            require_int(
+                self.columns,
+                "action.columns",
+                min_value=1,
+                max_value=MAX_GRID_DIVISIONS,
+            )
 
     @classmethod
     def from_dict(cls, data: Any) -> "DrawingAction":
@@ -174,6 +259,9 @@ class DrawingAction(ContractModel):
                 "stroke_width",
                 "duration_seconds",
                 "label",
+                "rows",
+                "columns",
+                "semantic_role",
             },
             required={
                 "action_id",
@@ -191,6 +279,8 @@ class DrawingAction(ContractModel):
         text_max_length = (
             MAX_WRITE_TEXT_LENGTH
             if action_type.value in _WRITE_ACTION_TYPES
+            else MAX_LABEL_TEXT_LENGTH
+            if action_type is DrawingActionType.WRITE_LABEL
             else MAX_NON_WRITE_TEXT_LENGTH
         )
         return cls(
@@ -219,6 +309,35 @@ class DrawingAction(ContractModel):
                 max_value=600.0,
             ),
             label=optional_text(mapping.get("label"), "action.label", max_length=200),
+            rows=(
+                None
+                if mapping.get("rows") is None
+                else require_int(
+                    mapping["rows"],
+                    "action.rows",
+                    min_value=1,
+                    max_value=MAX_GRID_DIVISIONS,
+                )
+            ),
+            columns=(
+                None
+                if mapping.get("columns") is None
+                else require_int(
+                    mapping["columns"],
+                    "action.columns",
+                    min_value=1,
+                    max_value=MAX_GRID_DIVISIONS,
+                )
+            ),
+            semantic_role=(
+                None
+                if mapping.get("semantic_role") is None
+                else require_enum(
+                    mapping["semantic_role"],
+                    DrawingSemanticRole,
+                    "action.semantic_role",
+                )
+            ),
         )
 
 
@@ -262,6 +381,14 @@ class DrawingPlan(ContractModel):
             if action.action_type.value in _WRITE_ACTION_TYPES
         )
 
+    @property
+    def label_action_ids(self) -> tuple[str, ...]:
+        return tuple(
+            action.action_id
+            for action in self.actions
+            if action.action_type is DrawingActionType.WRITE_LABEL
+        )
+
     def action_by_id(self, action_id: str) -> DrawingAction:
         for action in self.actions:
             if action.action_id == action_id:
@@ -286,8 +413,11 @@ __all__ = [
     "DrawingAction",
     "DrawingActionType",
     "DrawingPlan",
+    "DrawingSemanticRole",
     "MAX_ACTION_POINTS",
     "MAX_DRAWING_ACTIONS",
+    "MAX_GRID_DIVISIONS",
+    "MAX_LABEL_TEXT_LENGTH",
     "MAX_NON_WRITE_TEXT_LENGTH",
     "MAX_WRITE_TEXT_LENGTH",
     "Point",

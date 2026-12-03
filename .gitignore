@@ -8,6 +8,14 @@
 .env.*
 !.env.example
 
+# Project-local toolchains and Node dependencies
+.tools/
+node_modules/
+remotion/node_modules/
+frontend/node_modules/
+remotion/out/
+frontend/dist/
+
 # Python bytecode and local tooling (the source layout uses Python packages)
 __pycache__/
 *.py[cod]
@@ -31,7 +39,35 @@ data/extracted/*
 !data/extracted/.gitkeep
 data/generated/*
 !data/generated/.gitkeep
+data/vector_store/
+data/student_assistant/
 
 # Generated artifacts: keep the directory documentation only
 artifacts/*
 !artifacts/README.md
+
+# Generated media and local databases
+*.mp4
+*.mp3
+*.wav
+*.aac
+*.sqlite3
+*.log
+
+# Phase experiment directories and audio/visual refinement outputs
+data/audio_refinement_phase*/
+
+# Phase-specific local generation and audio-refinement scripts/notes
+docs/audio_refinement_phase11.md
+scripts/audio_qa_arabic.py
+scripts/finalize_arabic_v4.py
+scripts/generate_arabic_v4.py
+scripts/refine_arabic_audio.py
+
+# Presentation exports and duplicate root-level copies
+presentation/presentation_assets/
+presentation/*.pdf
+presentation/*.md
+/AI_Educational_Video_Generator_Presentation.pdf
+/AI_Educational_Video_Generator_Presentation.pptx
+/AI Educational Video Generator Workflow.png
