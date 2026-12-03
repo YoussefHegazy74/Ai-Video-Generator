@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="1000" viewBox="0 0 1500 1000" role="img" aria-labelledby="title desc">
+  <title id="title">AI Educational Video Generator system architecture</title>
+  <desc id="desc">A PDF or DOCX is uploaded through the React website and FastAPI backend, extracted into page-aware chunks, embedded with OpenCode Go, and stored in document-scoped ChromaDB collections. A LangGraph workflow personalizes and plans the lesson, then runs a per-scene loop of script, visual design, whiteboard direction, scene packaging, Edge TTS narration, Remotion rendering, MP4 validation, and visual QA. The RAG student assistant retrieves from the same document-scoped Chroma collections, generates a grounded answer, validates citations, and returns page and section sources. SQLite stores documents, videos, generation jobs, and conversations.</desc>
+
+  <defs>
+    <style>
+      .title { font: 700 34px "Segoe UI", Arial, sans-serif; fill: #0f2742; }
+      .subtitle { font: 400 17px "Segoe UI", Arial, sans-serif; fill: #475569; }
+      .lane-label { font: 700 13px "Segoe UI", Arial, sans-serif; letter-spacing: 1.8px; }
+      .box-title { font: 700 16px "Segoe UI", Arial, sans-serif; fill: #0f2742; }
+      .box-copy { font: 400 13.5px "Segoe UI", Arial, sans-serif; fill: #526173; }
+      .arrow-label { font: 600 12px "Segoe UI", Arial, sans-serif; fill: #64748b; }
+      .note { font: 400 13px "Segoe UI", Arial, sans-serif; fill: #64748b; }
+      .small-title { font: 700 12px "Segoe UI", Arial, sans-serif; letter-spacing: 1.3px; }
+    </style>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#0f766e" />
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#1d4ed8" />
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#b45309" />
+    </marker>
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#94a3b8" />
+    </marker>
+    <filter id="shadow" x="-10%" y="-15%" width="120%" height="145%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0f2742" flood-opacity="0.08" />
+    </filter>
+    <linearGradient id="header-line" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#0f766e" />
+      <stop offset="0.55" stop-color="#1d4ed8" />
+      <stop offset="1" stop-color="#b45309" />
+    </linearGradient>
+  </defs>
+
+  <rect width="1500" height="1000" fill="#fbfcfa" />
+
+  <text x="48" y="55" class="title">AI Educational Video Generator</text>
+  <text x="48" y="86" class="subtitle">System architecture — one document, one shared index, two grounded experiences</text>
+  <rect x="48" y="102" width="1404" height="4" rx="2" fill="url(#header-line)" />
+
+  <!-- Lane 1: ingestion and shared knowledge -->
+  <rect x="40" y="126" width="1420" height="202" rx="20" fill="#f0fdfa" stroke="#99f6e4" />
+  <text x="62" y="158" class="lane-label" fill="#0f766e">1 · INGEST &amp; INDEX</text>
+  <text x="62" y="181" class="note" fill="#0f766e">One upload becomes a page-aware, document-scoped knowledge base.</text>
+
+  <!-- horizontal pipeline boxes -->
+  <g filter="url(#shadow)">
+    <rect x="60" y="200" width="208" height="96" rx="12" fill="#ffffff" stroke="#b7e4dc" />
+    <rect x="292" y="200" width="208" height="96" rx="12" fill="#ffffff" stroke="#b7e4dc" />
+    <rect x="524" y="200" width="208" height="96" rx="12" fill="#ffffff" stroke="#b7e4dc" />
+    <rect x="756" y="200" width="228" height="96" rx="12" fill="#ffffff" stroke="#b7e4dc" />
+    <rect x="1008" y="200" width="190" height="96" rx="12" fill="#ffffff" stroke="#b7e4dc" />
+    <rect x="1222" y="200" width="216" height="96" rx="12" fill="#ffffff" stroke="#b7e4dc" />
+  </g>
+
+  <text x="78" y="228" class="box-title">Student website</text>
+  <text x="78" y="251" class="box-copy">React 19 · TypeScript · Vite</text>
+  <text x="78" y="272" class="box-copy">Library · upload · workspace</text>
+
+  <text x="310" y="228" class="box-title">FastAPI API</text>
+  <text x="310" y="251" class="box-copy">Validates PDF / DOCX</text>
+  <text x="310" y="272" class="box-copy">Hash + deduplication</text>
+
+  <text x="542" y="228" class="box-title">Extract + normalize</text>
+  <text x="542" y="251" class="box-copy">Pages, sections, text</text>
+  <text x="542" y="272" class="box-copy">PyMuPDF / python-docx</text>
+
+  <text x="774" y="228" class="box-title">Page-aware chunks</text>
+  <text x="774" y="251" class="box-copy">~1,000 chars with overlap</text>
+  <text x="774" y="272" class="box-copy">page + section metadata</text>
+
+  <text x="1026" y="228" class="box-title">OpenCode Go</text>
+  <text x="1026" y="251" class="box-copy">text-embedding-3-small</text>
+  <text x="1026" y="272" class="box-copy">batched embeddings</text>
+
+  <text x="1240" y="228" class="box-title">Local storage</text>
+  <text x="1240" y="251" class="box-copy">ChromaDB vectors</text>
+  <text x="1240" y="272" class="box-copy">SQLite catalog + chats</text>
+
+  <!-- arrows inside lane 1 -->
+  <line x1="268" y1="248" x2="286" y2="248" stroke="#0f766e" stroke-width="2" marker-end="url(#arrow-teal)" />
+  <line x1="500" y1="248" x2="518" y2="248" stroke="#0f766e" stroke-width="2" marker-end="url(#arrow-teal)" />
+  <line x1="732" y1="248" x2="750" y2="248" stroke="#0f766e" stroke-width="2" marker-end="url(#arrow-teal)" />
+  <line x1="984" y1="248" x2="1002" y2="248" stroke="#0f766e" stroke-width="2" marker-end="url(#arrow-teal)" />
+  <line x1="1198" y1="248" x2="1216" y2="248" stroke="#0f766e" stroke-width="2" marker-end="url(#arrow-teal)" />
+
+  <!-- branch connector from the shared index -->
+  <path d="M 1330 302 V 322 H 390 V 346" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="5 5" marker-end="url(#arrow-slate)" />
+  <path d="M 1330 302 V 322 H 1120 V 346" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="5 5" marker-end="url(#arrow-slate)" />
+  <text x="681" y="315" class="arrow-label" text-anchor="middle">document-scoped evidence is reused by both paths</text>
+
+  <!-- Lane 2: generation -->
+  <rect x="40" y="352" width="700" height="406" rx="20" fill="#eff6ff" stroke="#bfdbfe" />
+  <text x="62" y="384" class="lane-label" fill="#1d4ed8">2 · LESSON GENERATION</text>
+  <text x="62" y="407" class="note" fill="#1d4ed8">LangGraph orchestrates the AI workflow; one language per job.</text>
+
+  <g filter="url(#shadow)">
+    <rect x="62" y="424" width="656" height="66" rx="12" fill="#ffffff" stroke="#bfdbfe" />
+    <rect x="62" y="508" width="656" height="82" rx="12" fill="#ffffff" stroke="#bfdbfe" />
+    <rect x="62" y="608" width="656" height="66" rx="12" fill="#ffffff" stroke="#bfdbfe" />
+    <rect x="62" y="692" width="656" height="46" rx="12" fill="#ffffff" stroke="#bfdbfe" />
+  </g>
+
+  <text x="80" y="451" class="box-title">Ingest → personalize → plan</text>
+  <text x="80" y="472" class="box-copy">planning is assisted by retrieved document chunks</text>
+
+  <text x="80" y="535" class="box-title">Per-scene generation loop</text>
+  <text x="80" y="556" class="box-copy">ScriptAgent → VisualDesignAgent → WhiteboardDirectorAgent</text>
+  <text x="80" y="576" class="box-copy">ScenePackager writes Scene JSON with synchronized narration cues</text>
+
+  <text x="80" y="635" class="box-title">Narration + deterministic render</text>
+  <text x="80" y="656" class="box-copy">Edge TTS scene audio → Remotion React frames → H.264 / AAC MP4</text>
+
+  <text x="80" y="720" class="box-title">Validation gates</text>
+  <text x="311" y="720" class="box-copy">duration · resolution · fps · audio · visual QA</text>
+
+  <line x1="390" y1="490" x2="390" y2="502" stroke="#1d4ed8" stroke-width="2" marker-end="url(#arrow-blue)" />
+  <line x1="390" y1="590" x2="390" y2="602" stroke="#1d4ed8" stroke-width="2" marker-end="url(#arrow-blue)" />
+  <line x1="390" y1="674" x2="390" y2="686" stroke="#1d4ed8" stroke-width="2" marker-end="url(#arrow-blue)" />
+
+  <!-- Lane 3: assistant -->
+  <rect x="780" y="352" width="680" height="406" rx="20" fill="#fffbeb" stroke="#fde68a" />
+  <text x="802" y="384" class="lane-label" fill="#b45309">3 · STUDENT ASSISTANT</text>
+  <text x="802" y="407" class="note" fill="#b45309">RAG is the retrieval and grounding layer, not a LangGraph agent.</text>
+
+  <g filter="url(#shadow)">
+    <rect x="802" y="424" width="636" height="66" rx="12" fill="#ffffff" stroke="#fde68a" />
+    <rect x="802" y="508" width="636" height="82" rx="12" fill="#ffffff" stroke="#fde68a" />
+    <rect x="802" y="608" width="636" height="66" rx="12" fill="#ffffff" stroke="#fde68a" />
+    <rect x="802" y="692" width="636" height="46" rx="12" fill="#ffffff" stroke="#fde68a" />
+  </g>
+
+  <text x="820" y="451" class="box-title">Question + conversation</text>
+  <text x="820" y="472" class="box-copy">selected document · optional page hint · recent history</text>
+
+  <text x="820" y="535" class="box-title">Document-scoped retrieval</text>
+  <text x="820" y="556" class="box-copy">ChromaDB top-k → similarity filter → lexical rerank → duplicate removal</text>
+  <text x="820" y="576" class="box-copy">no cross-document results; empty evidence returns an honest unsupported answer</text>
+
+  <text x="820" y="635" class="box-title">Grounded answer</text>
+  <text x="820" y="656" class="box-copy">LLM receives selected passages and allowed chunk IDs only</text>
+
+  <text x="820" y="720" class="box-title">Citation validation</text>
+  <text x="1018" y="720" class="box-copy">page + section sources · supported / partial / unsupported</text>
+
+  <line x1="1120" y1="490" x2="1120" y2="502" stroke="#b45309" stroke-width="2" marker-end="url(#arrow-amber)" />
+  <line x1="1120" y1="590" x2="1120" y2="602" stroke="#b45309" stroke-width="2" marker-end="url(#arrow-amber)" />
+  <line x1="1120" y1="674" x2="1120" y2="686" stroke="#b45309" stroke-width="2" marker-end="url(#arrow-amber)" />
+
+  <!-- Workspace -->
+  <rect x="40" y="792" width="1420" height="146" rx="20" fill="#f8fafc" stroke="#e2e8f0" />
+  <text x="62" y="823" class="lane-label" fill="#475569">STUDENT WORKSPACE</text>
+  <text x="245" y="823" class="note">one place to watch the lesson and study the same source</text>
+
+  <g filter="url(#shadow)">
+    <rect x="62" y="842" width="440" height="72" rx="12" fill="#ffffff" stroke="#e2e8f0" />
+    <rect x="530" y="842" width="440" height="72" rx="12" fill="#ffffff" stroke="#e2e8f0" />
+    <rect x="998" y="842" width="440" height="72" rx="12" fill="#ffffff" stroke="#e2e8f0" />
+  </g>
+
+  <text x="80" y="869" class="box-title">Library + upload</text>
+  <text x="80" y="890" class="box-copy">indexing status · page/chunk counts · language choice</text>
+
+  <text x="548" y="869" class="box-title">Lesson video</text>
+  <text x="548" y="890" class="box-copy">English / Arabic versions · playback · source identity</text>
+
+  <text x="1016" y="869" class="box-title">Student AI Assistant</text>
+  <text x="1016" y="890" class="box-copy">grounded answers · citations · conversation history</text>
+
+  <path d="M 390 758 V 782 H 750 V 838" fill="none" stroke="#1d4ed8" stroke-width="2" marker-end="url(#arrow-blue)" />
+  <path d="M 1120 758 V 782 H 1218 V 838" fill="none" stroke="#b45309" stroke-width="2" marker-end="url(#arrow-amber)" />
+
+  <text x="48" y="972" class="note">The same page-aware chunks support both lesson planning and student Q&amp;A. Remotion renders deterministic frames from structured scene instructions; it is not a generative video model.</text>
+</svg>
