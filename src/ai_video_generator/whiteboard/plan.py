@@ -26,6 +26,7 @@ from ..models.base import (
     require_text_tuple,
 )
 from ..models.scene import ScenePlanningInput, SceneScript
+from ..models.visual_plan import VisualPlan
 from .board_layout import BoardLayout
 from .drawing_instructions import DrawingActionType, DrawingPlan
 from .handwriting_plan import HandwritingMode, HandwritingPlan
@@ -123,8 +124,9 @@ class WhiteboardPlan(ContractModel):
                     )
             else:
                 raise ContractError(
-                    f"handwriting cue '{cue.cue_id}' must reference a write action, "
-                    f"got '{action.action_type.value}'"
+                    f"handwriting cue '{cue.cue_id}' must reference a write "
+                    f"action (write_text or write_equation), got "
+                    f"'{action.action_type.value}'"
                 )
         require_strictly_increasing(
             [
@@ -223,6 +225,7 @@ class WhiteboardDirectionInput(ContractModel):
     planning_input: ScenePlanningInput
     script: SceneScript
     previous_plan: WhiteboardPlan | None = None
+    visual_plan: VisualPlan | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.planning_input, ScenePlanningInput):
@@ -239,6 +242,28 @@ class WhiteboardDirectionInput(ContractModel):
             raise ContractError(
                 "direction_input.previous_plan must be a WhiteboardPlan or None"
             )
+        if self.visual_plan is not None:
+            if not isinstance(self.visual_plan, VisualPlan):
+                raise ContractError(
+                    "direction_input.visual_plan must be a VisualPlan or None"
+                )
+            if self.visual_plan.scene_id != self.script.scene_id:
+                raise ContractError(
+                    "direction_input.visual_plan.scene_id must match the script scene"
+                )
+            script_segments = {
+                segment.segment_id for segment in self.script.segments
+            }
+            unknown = {
+                segment_id
+                for item in self.visual_plan.items
+                for segment_id in item.segment_ids
+            } - script_segments
+            if unknown:
+                raise ContractError(
+                    "direction_input.visual_plan references unknown narration "
+                    "segment_id(s): " + ", ".join(sorted(unknown))
+                )
 
 
 __all__ = [

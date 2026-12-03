@@ -35,6 +35,15 @@ def _error(code: str, message: str, path: str | None = None) -> ValidationIssue:
     )
 
 
+def _warning(code: str, message: str, path: str | None = None) -> ValidationIssue:
+    return ValidationIssue(
+        severity=IssueSeverity.WARNING,
+        code=code,
+        message=message,
+        path=path,
+    )
+
+
 def _report(issues: Iterable[ValidationIssue]) -> ValidationReport:
     return ValidationReport(issues=tuple(issues))
 
@@ -124,6 +133,43 @@ def validate_visual_plan(
                     "visual_plan.items.source_ids",
                 )
             )
+
+    covered: set[str] = set()
+    for card in plan.explanations:
+        unknown_segments = sorted(set(card.segment_ids) - segment_ids)
+        if unknown_segments:
+            issues.append(
+                _error(
+                    "visual.explanation_unknown_segment",
+                    f"explanation card '{card.explanation_id}' references unknown "
+                    "narration segment_id(s): "
+                    + ", ".join(unknown_segments),
+                    "visual_plan.explanations.segment_ids",
+                )
+            )
+        overlap = covered & set(card.segment_ids)
+        if overlap:
+            issues.append(
+                _error(
+                    "visual.explanation_overlap",
+                    f"explanation card '{card.explanation_id}' overlaps another "
+                    "card for segment_id(s): "
+                    + ", ".join(sorted(overlap)),
+                    "visual_plan.explanations.segment_ids",
+                )
+            )
+        covered.update(card.segment_ids)
+
+    missing = sorted(segment_ids - covered)
+    if missing:
+        issues.append(
+            _warning(
+                "visual.explanation_coverage",
+                "No Key Idea explanation card covers narration segment_id(s): "
+                + ", ".join(missing),
+                "visual_plan.explanations",
+            )
+        )
 
     return _report(issues)
 

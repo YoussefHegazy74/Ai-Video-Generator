@@ -2,9 +2,19 @@
 
 **Audience:** planning/personalization, ingestion, provider, packaging, TTS,
 rendering, orchestration, and assembly owners.
-**Status:** the Script Agent, Whiteboard Director Agent, shared contracts,
-Example & Visual Agent, timing, Scene Packager, ScenePromptBuilder, and their
+**Status:** the Script Agent, Example & Visual Agent, Whiteboard Director Agent,
+shared contracts, timing, Scene Packager, ScenePromptBuilder, and their
 cross-component flow are implemented and tested with a deterministic fake LLM.
+
+**v3 orchestration note:** the runtime pipeline runs Script → Example & Visual →
+Whiteboard Director. Planning records one `main_concept` and one `visual_focus`
+per page. The validated `VisualPlan` is passed into the Whiteboard Director as
+semantic context for the dominant illustration, rich drawing components, and
+anchored labels; the Whiteboard Director still owns layout, primitives, and
+timing. The same plan carries synchronized Key Idea explanation cards for the
+right-side panel. Orchestration rejects unrelated multi-card layouts, generic
+primitive-only diagrams, missing anchored labels, and panel coverage gaps before
+rendering.
 No live provider, TTS, renderer, or end-to-end video path has been tested.
 
 This is the short integration guide. The full contract, examples, renderer

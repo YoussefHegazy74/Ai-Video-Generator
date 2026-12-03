@@ -23,6 +23,7 @@ from .base import (
     ContractError,
     ContractModel,
     ensure_sequence,
+    optional_text,
     require_enum,
     require_id,
     require_int,
@@ -122,6 +123,8 @@ class SceneBrief(ContractModel):
     topics: tuple[str, ...]
     target_duration_seconds: float
     source_excerpts: tuple[SourceExcerpt, ...]
+    main_concept: str | None = None
+    visual_focus: str | None = None
 
     def __post_init__(self) -> None:
         require_id(self.scene_id, "scene.scene_id")
@@ -145,6 +148,12 @@ class SceneBrief(ContractModel):
             raise ContractError("scene.source_excerpts must contain SourceExcerpt objects")
         object.__setattr__(self, "source_excerpts", tuple(excerpts))
         require_unique_source_ids(self.source_excerpts, "scene.source_excerpts")
+        optional_text(
+            self.main_concept, "scene.main_concept", max_length=300
+        )
+        optional_text(
+            self.visual_focus, "scene.visual_focus", max_length=1_200
+        )
 
     @property
     def source_ids(self) -> tuple[str, ...]:
@@ -162,6 +171,8 @@ class SceneBrief(ContractModel):
                 "topics",
                 "target_duration_seconds",
                 "source_excerpts",
+                "main_concept",
+                "visual_focus",
             },
             required={
                 "scene_id",
@@ -196,6 +207,16 @@ class SceneBrief(ContractModel):
             ),
             source_excerpts=source_excerpts_from_sequence(
                 mapping["source_excerpts"], "scene.source_excerpts"
+            ),
+            main_concept=optional_text(
+                mapping.get("main_concept"),
+                "scene.main_concept",
+                max_length=300,
+            ),
+            visual_focus=optional_text(
+                mapping.get("visual_focus"),
+                "scene.visual_focus",
+                max_length=1_200,
             ),
         )
 

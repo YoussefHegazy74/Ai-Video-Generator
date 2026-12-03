@@ -25,15 +25,19 @@ from ...models.scene import (
 )
 from ...whiteboard.board_layout import (
     MAX_BOARD_REGIONS,
+    MAX_REGION_LABEL_LENGTH,
     MIN_REGION_DIMENSION,
     BoardRegionKind,
 )
 from ...whiteboard.drawing_instructions import (
     MAX_ACTION_POINTS,
     MAX_DRAWING_ACTIONS,
+    MAX_GRID_DIVISIONS,
+    MAX_LABEL_TEXT_LENGTH,
     MAX_NON_WRITE_TEXT_LENGTH,
     MAX_WRITE_TEXT_LENGTH,
     DrawingActionType,
+    DrawingSemanticRole,
 )
 from ...whiteboard.handwriting_plan import MAX_HANDWRITING_CUES, HandwritingMode
 from ...whiteboard.highlighting import MAX_HIGHLIGHT_CUES, HighlightStyle
@@ -196,7 +200,11 @@ WHITEBOARD_PLAN_OUTPUT_SCHEMA: dict[str, Any] = {
                                 "minimum": MIN_REGION_DIMENSION,
                                 "maximum": 1,
                             },
-                            "label": {"type": "string", "minLength": 1, "maxLength": 200},
+                            "label": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": MAX_REGION_LABEL_LENGTH,
+                            },
                         },
                     },
                 }
@@ -260,6 +268,20 @@ WHITEBOARD_PLAN_OUTPUT_SCHEMA: dict[str, Any] = {
                                 "maximum": 600,
                             },
                             "label": {"type": "string", "minLength": 1, "maxLength": 200},
+                            "rows": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": MAX_GRID_DIVISIONS,
+                            },
+                            "columns": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": MAX_GRID_DIVISIONS,
+                            },
+                            "semantic_role": {
+                                "type": "string",
+                                "enum": [item.value for item in DrawingSemanticRole],
+                            },
                         },
                         "allOf": [
                             {
@@ -278,6 +300,37 @@ WHITEBOARD_PLAN_OUTPUT_SCHEMA: dict[str, Any] = {
                                         "points": {"maxItems": 0},
                                     },
                                 },
+                            },
+                            {
+                                "if": {
+                                    "properties": {
+                                        "action_type": {"enum": ["write_label"]}
+                                    },
+                                    "required": ["action_type"],
+                                },
+                                "then": {
+                                    "required": ["text", "points"],
+                                    "properties": {
+                                        "text": {
+                                            "maxLength": MAX_LABEL_TEXT_LENGTH
+                                        },
+                                        "points": {"minItems": 1, "maxItems": 1},
+                                    },
+                                },
+                            },
+                            {
+                                "if": {
+                                    "properties": {
+                                        "action_type": {
+                                            "enum": [
+                                                "write_text",
+                                                "write_equation",
+                                                "write_label",
+                                            ]
+                                        }
+                                    },
+                                    "required": ["action_type"],
+                                },
                                 "else": {
                                     "properties": {
                                         "text": {
@@ -289,12 +342,28 @@ WHITEBOARD_PLAN_OUTPUT_SCHEMA: dict[str, Any] = {
                             {
                                 "if": {
                                     "properties": {
+                                        "action_type": {"enum": ["draw_dot"]}
+                                    },
+                                    "required": ["action_type"],
+                                },
+                                "then": {
+                                    "required": ["points"],
+                                    "properties": {
+                                        "points": {"minItems": 1, "maxItems": 1}
+                                    },
+                                },
+                            },
+                            {
+                                "if": {
+                                    "properties": {
                                         "action_type": {
                                             "enum": [
                                                 "draw_line",
                                                 "draw_arrow",
                                                 "draw_rectangle",
                                                 "draw_circle",
+                                                "draw_grid",
+                                                "draw_axis",
                                             ]
                                         }
                                     },
@@ -311,7 +380,7 @@ WHITEBOARD_PLAN_OUTPUT_SCHEMA: dict[str, Any] = {
                                 "if": {
                                     "properties": {
                                         "action_type": {
-                                            "enum": ["draw_path", "erase"]
+                                            "enum": ["draw_path", "draw_curve", "erase"]
                                         }
                                     },
                                     "required": ["action_type"],
@@ -319,6 +388,18 @@ WHITEBOARD_PLAN_OUTPUT_SCHEMA: dict[str, Any] = {
                                 "then": {
                                     "required": ["points"],
                                     "properties": {"points": {"minItems": 2}},
+                                },
+                            },
+                            {
+                                "if": {
+                                    "properties": {
+                                        "action_type": {"enum": ["draw_polygon"]}
+                                    },
+                                    "required": ["action_type"],
+                                },
+                                "then": {
+                                    "required": ["points"],
+                                    "properties": {"points": {"minItems": 3}},
                                 },
                             },
                         ],

@@ -1,1 +1,5 @@
-"""Video contract and assembly support package (skeleton placeholder)."""
+"""Video contracts and media support package."""
+
+from .scene_contract import ScenePackage
+
+__all__ = ["ScenePackage"]
