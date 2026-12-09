@@ -62,6 +62,9 @@ class Settings:
     opencode_go_retry_max_seconds: float
     opencode_go_retry_jitter: float
     opencode_go_max_output_tokens: int
+    # Provider metadata for deepseek-v4.1-flash reports a 1,000,000-token
+    # context window. Keep it configurable so a provider change is explicit.
+    opencode_go_context_window_tokens: int
     llm_fallback_provider: str
 
     tts_provider: str
@@ -164,6 +167,9 @@ class Settings:
             opencode_go_max_output_tokens=_env_int(
                 "OPENCODE_GO_MAX_OUTPUT_TOKENS", 16_384
             ),
+            opencode_go_context_window_tokens=_env_int(
+                "OPENCODE_GO_CONTEXT_WINDOW_TOKENS", 1_000_000
+            ),
             llm_fallback_provider="none",
             tts_provider=_env("TTS_PROVIDER", "edge").lower(),
             tts_voice_en=_env("TTS_VOICE_EN", "en-US-AriaNeural"),
@@ -214,6 +220,7 @@ class Settings:
             "base_url": self.opencode_go_base_url,
             "model": self.opencode_go_model,
             "embedding_model": self.opencode_go_embedding_model,
+            "context_window_tokens": self.opencode_go_context_window_tokens,
             "user_agent": self.opencode_go_user_agent,
             "chat_read_timeout_seconds": self.opencode_go_timeout_seconds,
             "generation_read_timeout_seconds": (

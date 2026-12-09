@@ -95,6 +95,9 @@ def generation_job(
         job_id=job.job_id,
         document_id=job.document_id,
         language=job.language,  # type: ignore[arg-type]
+        audience_level=job.audience_level,  # type: ignore[arg-type]
+        teaching_style=job.teaching_style,
+        custom_guidance=job.custom_guidance,
         status=job.status,  # type: ignore[arg-type]
         stage=job.stage,
         stage_message=job.stage_message,

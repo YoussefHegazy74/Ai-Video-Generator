@@ -146,7 +146,12 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--language", default="en")
     parser.add_argument("--audience", default="intermediate")
-    parser.add_argument("--style", default="whiteboard")
+    parser.add_argument(
+        "--style",
+        default="none",
+        help="Analogy style: none, football, cooking, or gaming.",
+    )
+    parser.add_argument("--custom-guidance", default="")
     parser.add_argument("--voice", default="")
     parser.add_argument("--width", type=int, default=0)
     parser.add_argument("--height", type=int, default=0)
@@ -236,6 +241,7 @@ def main() -> int:
                 audience_level=args.audience,
                 language=args.language,
                 teaching_style=args.style,
+                custom_guidance=args.custom_guidance,
             )
         else:
             final_state = orchestrator.run(
@@ -248,6 +254,7 @@ def main() -> int:
                 language=args.language,
                 teaching_style=args.style,
                 scene_count=args.scenes,
+                custom_guidance=args.custom_guidance,
             )
 
         artifacts = final_state["scene_artifacts"]
@@ -274,6 +281,7 @@ def main() -> int:
 
         validation = final_state.get("validation", {})
         visual_qa = final_state.get("visual_qa", {})
+        coverage = final_state.get("planner_coverage") or {}
         finished_at = datetime.now(timezone.utc)
         metadata = {
             "status": "success",
@@ -282,6 +290,20 @@ def main() -> int:
             "finished_at": finished_at.isoformat(),
             "elapsed_seconds": round(time.time() - started_clock, 2),
             "preview": final_state.get("preview"),
+            "planner_coverage": {
+                "status": coverage.get("status"),
+                "mode": coverage.get("mode"),
+                "processed_chunks": coverage.get("processed_chunks"),
+                "total_chunks": coverage.get("total_chunks"),
+                "uncovered_sections": coverage.get("uncovered_sections", []),
+                "intentionally_excluded_sections": coverage.get(
+                    "intentionally_excluded_sections", []
+                ),
+                "uncovered_concepts": [
+                    item.get("title")
+                    for item in coverage.get("uncovered_concepts", [])
+                ],
+            },
             "input": {
                 "path": str(input_path),
                 "size_bytes": input_path.stat().st_size,

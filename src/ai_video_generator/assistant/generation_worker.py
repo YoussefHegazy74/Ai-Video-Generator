@@ -182,6 +182,11 @@ class GenerationWorker:
             f"[worker] Claimed {job_id} for document {job.document_id} "
             f"in language {job.language}; pid={os.getpid()}"
         )
+        log_line(
+            "[worker] Personalization: "
+            f"audience={job.audience_level}, style={job.teaching_style}, "
+            f"custom_guidance={'provided' if job.custom_guidance else 'none'}"
+        )
 
         try:
             document = self._repository.get_document(job.document_id)
@@ -265,8 +270,23 @@ class GenerationWorker:
                     "full",
                     "--language",
                     job.language,
+                    "--audience",
+                    job.audience_level,
+                    "--style",
+                    job.teaching_style,
+                    "--custom-guidance",
+                    job.custom_guidance,
                 ]
-            log_line("[worker] Existing generation CLI: " + " ".join(command))
+            display_command = list(command)
+            if "--custom-guidance" in display_command:
+                guidance_index = display_command.index("--custom-guidance") + 1
+                if guidance_index < len(display_command):
+                    display_command[guidance_index] = (
+                        "<provided>" if display_command[guidance_index] else "<none>"
+                    )
+            log_line(
+                "[worker] Existing generation CLI: " + " ".join(display_command)
+            )
             environment = os.environ.copy()
             source_root = str(self._settings.project_root / "src")
             existing = environment.get("PYTHONPATH", "")

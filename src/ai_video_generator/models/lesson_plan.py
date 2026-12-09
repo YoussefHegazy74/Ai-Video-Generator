@@ -43,6 +43,9 @@ from .source import (
 )
 
 
+MAX_CUSTOM_GUIDANCE_CHARS = 2_000
+
+
 class AudienceLevel(str, Enum):
     """Supported learner sophistication levels."""
 
@@ -234,6 +237,7 @@ class LessonPlan(ContractModel):
     selected_pages: tuple[PageRange, ...]
     preferences: PersonalizationBrief
     scenes: tuple[SceneBrief, ...]
+    coverage: dict[str, Any] | None = None
 
     def __post_init__(self) -> None:
         require_id(self.lesson_id, "lesson.lesson_id")
@@ -267,6 +271,8 @@ class LessonPlan(ContractModel):
                 self.selected_pages,
                 f"lesson scene '{scene.scene_id}'",
             )
+        if self.coverage is not None and not isinstance(self.coverage, dict):
+            raise ContractError("lesson.coverage must be an object or null")
 
     @property
     def total_target_duration_seconds(self) -> float:
@@ -282,24 +288,36 @@ class LessonPlan(ContractModel):
     def from_dict(cls, data: Any) -> "LessonPlan":
         mapping = require_keys(
             data,
-            allowed={"lesson_id", "title", "selected_pages", "preferences", "scenes"},
+            allowed={
+                "lesson_id",
+                "title",
+                "selected_pages",
+                "preferences",
+                "scenes",
+                "coverage",
+            },
             required={"lesson_id", "title", "selected_pages", "preferences", "scenes"},
             field="lesson",
         )
         pages_data = ensure_sequence(mapping["selected_pages"], "lesson.selected_pages")
         scenes_data = ensure_sequence(mapping["scenes"], "lesson.scenes")
+        coverage = mapping.get("coverage")
+        if coverage is not None and not isinstance(coverage, dict):
+            raise ContractError("lesson.coverage must be an object or null")
         return cls(
             lesson_id=require_id(mapping["lesson_id"], "lesson.lesson_id"),
             title=require_text(mapping["title"], "lesson.title", max_length=500),
             selected_pages=tuple(PageRange.from_dict(item) for item in pages_data),
             preferences=PersonalizationBrief.from_dict(mapping["preferences"]),
             scenes=tuple(SceneBrief.from_dict(item) for item in scenes_data),
+            coverage=coverage,
         )
 
 
 __all__ = [
     "AudienceLevel",
     "LessonPlan",
+    "MAX_CUSTOM_GUIDANCE_CHARS",
     "PersonalizationBrief",
     "SceneBrief",
 ]

@@ -38,6 +38,9 @@ def start_generation(
     job = services.generation_service.start_generation(
         document_id=document_id,
         language=request.language,
+        audience_level=request.audience_level,
+        teaching_style=request.teaching_style,
+        custom_guidance=request.custom_guidance,
     )
     return _job_response(services, job)
 

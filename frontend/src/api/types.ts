@@ -106,12 +106,24 @@ export type UploadResponse = {
 
 export type GenerationLanguage = "en" | "ar";
 
+export type GenerationAudience = "beginner" | "intermediate" | "advanced";
+
+/** Analogy style sent through the legacy `teaching_style` field name. */
+export type GenerationTeachingStyle =
+  | "none"
+  | "football"
+  | "cooking"
+  | "gaming";
+
 export type GenerationStatus = "queued" | "processing" | "completed" | "failed";
 
 export type GenerationJob = {
   job_id: string;
   document_id: string;
   language: GenerationLanguage;
+  audience_level: GenerationAudience;
+  teaching_style: string;
+  custom_guidance: string;
   status: GenerationStatus;
   stage: string;
   stage_message: string;

@@ -68,7 +68,7 @@ Rules:
    are too rich for the budget, select the most important facts instead of
    exceeding it. Do not pad or repeat content merely to fill time.
 6. Write in the configured language and adapt explanation complexity, examples,
-   and analogies to the configured audience level and teaching style. Style may
+   and analogies to the configured audience level and analogy style. Style may
    change examples and framing, but never the source meaning.
 7. The final video shows a whiteboard only. Do not describe an on-screen
    instructor, presenter, face, body, hands, or avatar. Narration is spoken.

@@ -58,7 +58,7 @@ describe("API client", () => {
     expect(client.mediaUrl("https://cdn.test/v.mp4")).toBe("https://cdn.test/v.mp4");
   });
 
-  it("starts generation with exactly one selected language", async () => {
+  it("starts generation with one language and personalization defaults", async () => {
     const fetchMock = vi.fn(async () =>
       jsonResponse({
         job_id: "gen-1",
@@ -77,7 +77,43 @@ describe("API client", () => {
     const call = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(call[0]).toBe("http://api.test/api/v1/documents/doc-1/generate");
     expect(call[1].method).toBe("POST");
-    expect(JSON.parse(String(call[1].body))).toEqual({ language: "ar" });
+    expect(JSON.parse(String(call[1].body))).toEqual({
+      language: "ar",
+      audience_level: "intermediate",
+      teaching_style: "none",
+      custom_guidance: "",
+    });
+  });
+
+  it("sends the selected personalization configuration", async () => {
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({
+        job_id: "gen-2",
+        document_id: "doc-1",
+        language: "en",
+        audience_level: "advanced",
+        teaching_style: "football",
+        custom_guidance: "Use a match example.",
+        status: "queued",
+      }),
+    );
+    const client = createApiClient({
+      baseUrl: "http://api.test",
+      fetchImpl: fetchMock as unknown as typeof fetch,
+      studentId: "student-test",
+    });
+    await client.startGeneration("doc-1", "en", {
+      audienceLevel: "advanced",
+      teachingStyle: "football",
+      customGuidance: "Use a match example.",
+    });
+    const call = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(String(call[1].body))).toEqual({
+      language: "en",
+      audience_level: "advanced",
+      teaching_style: "football",
+      custom_guidance: "Use a match example.",
+    });
   });
 
   it("fetches a persisted generation job by ID", async () => {

@@ -109,14 +109,32 @@ const copy = {
       "The learning backend is offline. Start the FastAPI server, then refresh this page.",
     groundedNotice: "Answers are grounded in the selected document. Page numbers come from retrieved chunks.",
     uploadVideoNote:
-      "Uploading indexes the document for chat. Choose a language and click Generate Lesson to create a video.",
+      "Uploading indexes the document for chat. Choose a language and analogy style, then click Generate Lesson.",
     noChat: "The document must be indexed before chat is available.",
     conversationEmpty: "Start a new conversation to ask the first question.",
     generationTitle: "Generate Your Lesson",
-    generationDescription: "Choose the language of your educational video.",
+    generationDescription:
+      "Choose the language, audience level, analogy style, and optional instructions.",
     generationLanguage: "Video language",
+    generationAudience: "Audience level",
+    generationAudienceBeginner: "Beginner",
+    generationAudienceIntermediate: "Intermediate",
+    generationAudienceAdvanced: "Advanced",
+    generationStyle: "Analogy Style",
+    generationStyleNone: "No Analogies",
+    generationStyleFootball: "Football Analogies",
+    generationStyleCooking: "Cooking Analogies",
+    generationStyleGaming: "Gaming Analogies",
+    generationAnalogyHelp:
+      "The video always uses Whiteboard visuals. This setting only changes how concepts are explained.",
+    generationCustomGuidance: "Additional instructions",
+    generationCustomPlaceholder:
+      "Optional: add examples, emphasis, or pacing guidance for this lesson.",
+    generationCustomHint:
+      "Optional. These instructions are added to the existing teaching guidance.",
     generationSelected: "Selected language",
-    generationNote: "Only the selected language will be generated.",
+    generationNote:
+      "Only the selected language and analogy configuration will be used for this lesson.",
     generationStart: "Generate Lesson",
     generationStarting: "Starting generation…",
     generationQueued: "Queued",
@@ -253,14 +271,32 @@ const copy = {
       "خادم التعلّم مش متصل. شغّل FastAPI وبعدها اعمل تحديث للصفحة.",
     groundedNotice: "الإجابات مبنية على المستند المختار. أرقام الصفحات جاية من الأجزاء المسترجعة.",
     uploadVideoNote:
-      "رفع المستند بيعمل فهرسة للأسئلة. بعدها اختَر اللغة واضغط «ولّد الدرس» علشان تعمل فيديو.",
+      "رفع المستند بيعمل فهرسة للأسئلة. بعدها اختَر اللغة وأسلوب التشبيهات واضغط «ولّد الدرس» علشان تعمل فيديو.",
     noChat: "لازم المستند يتفهرس الأول قبل ما المساعد يشتغل.",
     conversationEmpty: "ابدأ محادثة جديدة واسأل أول سؤال.",
     generationTitle: "ولّد درسك",
-    generationDescription: "اختَر لغة الفيديو التعليمي.",
+    generationDescription:
+      "اختَر اللغة ومستوى الجمهور وأسلوب التشبيهات والتعليمات الإضافية.",
     generationLanguage: "لغة الفيديو",
+    generationAudience: "مستوى الجمهور",
+    generationAudienceBeginner: "مبتدئ",
+    generationAudienceIntermediate: "متوسط",
+    generationAudienceAdvanced: "متقدم",
+    generationStyle: "أسلوب التشبيهات",
+    generationStyleNone: "بدون تشبيهات",
+    generationStyleFootball: "تشبيهات كرة القدم",
+    generationStyleCooking: "تشبيهات الطبخ",
+    generationStyleGaming: "تشبيهات الألعاب",
+    generationAnalogyHelp:
+      "الفيديو دائمًا يستخدم رسومات الوايت بورد. الإعداد ده بيغيّر طريقة شرح المفاهيم فقط.",
+    generationCustomGuidance: "تعليمات إضافية",
+    generationCustomPlaceholder:
+      "اختياري: ضيف أمثلة أو نقاط تركيز أو إيقاع مناسب للدرس.",
+    generationCustomHint:
+      "اختياري. التعليمات دي بتتضاف لإرشادات التدريس الحالية.",
     generationSelected: "اللغة المختارة",
-    generationNote: "هيتم توليد اللغة المختارة فقط.",
+    generationNote:
+      "هيتم استخدام اللغة وإعدادات التشبيهات المختارة فقط في الدرس.",
     generationStart: "ولّد الدرس",
     generationStarting: "جاري بدء التوليد…",
     generationQueued: "في الانتظار",

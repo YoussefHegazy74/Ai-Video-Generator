@@ -21,7 +21,11 @@ from pathlib import Path
 from typing import Callable
 
 from ..core.settings import Settings
-from ..models.lesson_plan import LessonPlan
+from ..models.lesson_plan import (
+    AudienceLevel,
+    LessonPlan,
+    MAX_CUSTOM_GUIDANCE_CHARS,
+)
 from ..video.checkpoints import load_resume_checkpoints
 from .config import AssistantConfig
 from .documents import _slug
@@ -41,11 +45,69 @@ LOGGER = logging.getLogger(__name__)
 
 SUPPORTED_GENERATION_LANGUAGES = ("en", "ar")
 ACTIVE_JOB_STATUSES = ("queued", "processing")
+DEFAULT_AUDIENCE_LEVEL = AudienceLevel.INTERMEDIATE.value
+DEFAULT_TEACHING_STYLE = "none"
 DEFAULT_STALE_AFTER_SECONDS = 90
 DEFAULT_QUEUED_TIMEOUT_SECONDS = 120
 WorkerLauncher = Callable[[str], None]
 
 _SOURCE_HASH_BLOCK = 1024 * 1024
+
+
+def _normalize_teaching_style(value: str) -> str:
+    return " ".join(str(value).split())
+
+
+def _canonical_teaching_style(value: str) -> str:
+    """Return the analogy-style key, mapping legacy whiteboard to none."""
+    normalized = _normalize_teaching_style(value).casefold()
+    return "none" if normalized == "whiteboard" else normalized
+
+
+def normalize_generation_configuration(
+    *,
+    audience_level: str,
+    teaching_style: str,
+    custom_guidance: str,
+) -> tuple[str, str, str]:
+    """Validate optional UI configuration and preserve existing defaults."""
+    try:
+        audience = AudienceLevel(str(audience_level).strip().lower()).value
+    except ValueError as exc:
+        raise ValueError(
+            "Unsupported audience level. Use beginner, intermediate, or advanced."
+        ) from exc
+
+    style = _normalize_teaching_style(teaching_style)
+    if not style:
+        raise ValueError("teaching_style must not be empty")
+    if len(style) > 120:
+        raise ValueError("teaching_style must be 120 characters or fewer")
+    if _canonical_teaching_style(style) == "none":
+        style = "none"
+
+    guidance = str(custom_guidance or "").strip()
+    if len(guidance) > MAX_CUSTOM_GUIDANCE_CHARS:
+        raise ValueError(
+            "custom_guidance must be "
+            f"{MAX_CUSTOM_GUIDANCE_CHARS} characters or fewer"
+        )
+    return audience, style, guidance
+
+
+def _same_generation_configuration(
+    job: GenerationJobRecord,
+    *,
+    audience_level: str,
+    teaching_style: str,
+    custom_guidance: str,
+) -> bool:
+    return (
+        str(job.audience_level).strip().lower() == audience_level
+        and _canonical_teaching_style(job.teaching_style)
+        == _canonical_teaching_style(teaching_style)
+        and str(job.custom_guidance or "").strip() == custom_guidance
+    )
 
 
 def _sha256_file(path: Path) -> str:
@@ -177,12 +239,25 @@ class GenerationService:
     # Public job operations
     # ------------------------------------------------------------------
     def start_generation(
-        self, *, document_id: str, language: str
+        self,
+        *,
+        document_id: str,
+        language: str,
+        audience_level: str = DEFAULT_AUDIENCE_LEVEL,
+        teaching_style: str = DEFAULT_TEACHING_STYLE,
+        custom_guidance: str = "",
     ) -> GenerationJobRecord:
         if language not in SUPPORTED_GENERATION_LANGUAGES:
             raise ValueError(
                 "Unsupported generation language. Choose English (en) or Arabic (ar)."
             )
+        audience_level, teaching_style, custom_guidance = (
+            normalize_generation_configuration(
+                audience_level=audience_level,
+                teaching_style=teaching_style,
+                custom_guidance=custom_guidance,
+            )
+        )
         document = self._repository.get_document(document_id)
         if document is None:
             raise DocumentNotFoundError("Document not found.")
@@ -195,11 +270,17 @@ class GenerationService:
         self.reap_stale_jobs()
         active = self._repository.get_active_generation_job(document_id)
         if active is not None:
-            if active.language == language:
+            if active.language == language and _same_generation_configuration(
+                active,
+                audience_level=audience_level,
+                teaching_style=teaching_style,
+                custom_guidance=custom_guidance,
+            ):
                 return active
             raise GenerationConflictError(
-                "Another lesson is already being generated for this document. "
-                "Wait for it to finish before starting a different language."
+                "Another lesson is already being generated for this document "
+                "with a different configuration. Wait for it to finish, then "
+                "start the new configuration."
             )
 
         job_id = f"gen-{uuid.uuid4().hex}"
@@ -207,6 +288,9 @@ class GenerationService:
             document=document,
             language=language,
             source_path=source_path,
+            audience_level=audience_level,
+            teaching_style=teaching_style,
+            custom_guidance=custom_guidance,
         )
         if resume_source is not None:
             lesson_id = resume_source.lesson_id
@@ -234,12 +318,24 @@ class GenerationService:
                 output_filename=output_filename,
                 log_path=str(log_path),
                 job_id=job_id,
+                audience_level=audience_level,
+                teaching_style=teaching_style,
+                custom_guidance=custom_guidance,
             )
         except sqlite3.IntegrityError:
             # Concurrent duplicate request: reuse a matching active job or
             # report that a different language is already running.
             active = self._repository.get_active_generation_job(document_id)
-            if active is not None and active.language == language:
+            if (
+                active is not None
+                and active.language == language
+                and _same_generation_configuration(
+                    active,
+                    audience_level=audience_level,
+                    teaching_style=teaching_style,
+                    custom_guidance=custom_guidance,
+                )
+            ):
                 return active
             raise GenerationConflictError(
                 "Another lesson is already being generated for this document."
@@ -274,6 +370,9 @@ class GenerationService:
         document: DocumentRecord,
         language: str,
         source_path: Path,
+        audience_level: str,
+        teaching_style: str,
+        custom_guidance: str,
     ) -> GenerationJobRecord | None:
         """Find the most complete compatible failed attempt for this source.
 
@@ -287,6 +386,13 @@ class GenerationService:
             document.document_id, limit=50
         ):
             if previous.status != "failed" or previous.language != language:
+                continue
+            if not _same_generation_configuration(
+                previous,
+                audience_level=audience_level,
+                teaching_style=teaching_style,
+                custom_guidance=custom_guidance,
+            ):
                 continue
             lesson_dir = (generated_root / previous.lesson_id).resolve()
             video_path = (generated_root / previous.output_filename).resolve()
@@ -305,6 +411,13 @@ class GenerationService:
                     plan_path.read_text(encoding="utf-8")
                 )
                 plan = LessonPlan.from_dict(plan_payload)
+                if plan.preferences.audience_level.value != audience_level:
+                    continue
+                if (
+                    _canonical_teaching_style(plan.preferences.teaching_style)
+                    != _canonical_teaching_style(teaching_style)
+                ):
+                    continue
                 selection = load_resume_checkpoints(
                     lesson_dir=lesson_dir,
                     lesson_plan=plan,
@@ -394,11 +507,14 @@ def write_generation_log(path: Path, text: str) -> None:
 
 __all__ = [
     "ACTIVE_JOB_STATUSES",
+    "DEFAULT_AUDIENCE_LEVEL",
     "DEFAULT_QUEUED_TIMEOUT_SECONDS",
     "DEFAULT_STALE_AFTER_SECONDS",
+    "DEFAULT_TEACHING_STYLE",
     "GenerationService",
     "SUPPORTED_GENERATION_LANGUAGES",
     "build_generation_outputs",
+    "normalize_generation_configuration",
     "resolve_generation_source",
     "write_generation_log",
 ]

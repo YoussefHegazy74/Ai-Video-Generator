@@ -6,8 +6,10 @@ import type {
   DocumentDetail,
   DocumentStatus,
   DocumentSummary,
+  GenerationAudience,
   GenerationJob,
   GenerationLanguage,
+  GenerationTeachingStyle,
   HealthResponse,
   UploadResponse,
   VideoMetadata,
@@ -34,6 +36,12 @@ export type ApiClientOptions = {
   baseUrl?: string;
   fetchImpl?: typeof fetch;
   studentId?: string;
+};
+
+export type GenerationOptions = {
+  audienceLevel?: GenerationAudience;
+  teachingStyle?: GenerationTeachingStyle;
+  customGuidance?: string;
 };
 
 export type ApiClient = ReturnType<typeof createApiClient>;
@@ -139,12 +147,21 @@ export function createApiClient(options: ApiClientOptions = {}) {
         `/api/v1/documents/${encodeURIComponent(documentId)}/videos`,
       ),
 
-    startGeneration: (documentId: string, language: GenerationLanguage) =>
+    startGeneration: (
+      documentId: string,
+      language: GenerationLanguage,
+      options: GenerationOptions = {},
+    ) =>
       request<GenerationJob>(
         `/api/v1/documents/${encodeURIComponent(documentId)}/generate`,
         {
           method: "POST",
-          body: JSON.stringify({ language }),
+          body: JSON.stringify({
+            language,
+            audience_level: options.audienceLevel ?? "intermediate",
+            teaching_style: options.teachingStyle ?? "none",
+            custom_guidance: options.customGuidance ?? "",
+          }),
         },
         60_000,
       ),

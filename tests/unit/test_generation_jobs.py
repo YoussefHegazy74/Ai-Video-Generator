@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sqlite3
 import threading
 import time
 import textwrap
@@ -165,12 +166,18 @@ def test_english_request_creates_exactly_one_english_job(tmp_path: Path) -> None
         assert response.status_code == 202, response.text
         payload = response.json()
         assert payload["language"] == "en"
+        assert payload["audience_level"] == "intermediate"
+        assert payload["teaching_style"] == "none"
+        assert payload["custom_guidance"] == ""
         assert payload["status"] == "queued"
         assert payload["job_id"].startswith("gen-")
         assert len(spawn.job_ids) == 1
         jobs = services.repository.list_generation_jobs(document.document_id)
         assert len(jobs) == 1
         assert jobs[0].language == "en"
+        assert jobs[0].audience_level == "intermediate"
+        assert jobs[0].teaching_style == "none"
+        assert jobs[0].custom_guidance == ""
         assert services.repository.list_videos(document.document_id) == []
 
 
@@ -192,6 +199,102 @@ def test_arabic_request_creates_exactly_one_arabic_job(tmp_path: Path) -> None:
         assert jobs[0].language == "ar"
         # A single request must never queue or launch the other language.
         assert all(job.language == "ar" for job in jobs)
+
+
+def test_generation_request_persists_personalization_configuration(
+    tmp_path: Path,
+) -> None:
+    spawn = SpawnRecorder()
+    client, services = _client(tmp_path, spawn)
+    with client:
+        document = _ready_document(services)
+        response = client.post(
+            f"/api/v1/documents/{document.document_id}/generate",
+            json={
+                "language": "en",
+                "audience_level": "advanced",
+                "teaching_style": "football",
+                "custom_guidance": "Use a match-build-up example.\nKeep it concise.",
+            },
+        )
+        assert response.status_code == 202, response.text
+        payload = response.json()
+        assert payload["audience_level"] == "advanced"
+        assert payload["teaching_style"] == "football"
+        assert (
+            payload["custom_guidance"]
+            == "Use a match-build-up example.\nKeep it concise."
+        )
+        job = services.repository.get_generation_job(payload["job_id"])
+        assert job is not None
+        assert job.audience_level == "advanced"
+        assert job.teaching_style == "football"
+        assert (
+            job.custom_guidance
+            == "Use a match-build-up example.\nKeep it concise."
+        )
+
+
+def test_legacy_whiteboard_request_normalizes_to_no_analogies(
+    tmp_path: Path,
+) -> None:
+    spawn = SpawnRecorder()
+    client, services = _client(tmp_path, spawn)
+    with client:
+        document = _ready_document(services)
+        response = client.post(
+            f"/api/v1/documents/{document.document_id}/generate",
+            json={"language": "en", "teaching_style": "whiteboard"},
+        )
+        assert response.status_code == 202, response.text
+        payload = response.json()
+        assert payload["teaching_style"] == "none"
+        job = services.repository.get_generation_job(payload["job_id"])
+        assert job is not None
+        assert job.teaching_style == "none"
+
+
+def test_invalid_personalization_configuration_is_rejected(
+    tmp_path: Path,
+) -> None:
+    spawn = SpawnRecorder()
+    client, services = _client(tmp_path, spawn)
+    with client:
+        document = _ready_document(services)
+        path = f"/api/v1/documents/{document.document_id}/generate"
+        invalid_requests = [
+            {"language": "en", "audience_level": "expert"},
+            {"language": "en", "teaching_style": "   "},
+            {"language": "en", "custom_guidance": "x" * 2001},
+        ]
+        for payload in invalid_requests:
+            response = client.post(path, json=payload)
+            assert response.status_code == 422, response.text
+        assert spawn.job_ids == []
+        assert services.repository.list_generation_jobs(document.document_id) == []
+
+
+def test_active_job_with_different_configuration_is_not_reused(
+    tmp_path: Path,
+) -> None:
+    spawn = SpawnRecorder()
+    client, services = _client(tmp_path, spawn)
+    with client:
+        document = _ready_document(services)
+        path = f"/api/v1/documents/{document.document_id}/generate"
+        first = client.post(path, json={"language": "en"})
+        assert first.status_code == 202
+        conflict = client.post(
+            path,
+            json={
+                "language": "en",
+                "audience_level": "advanced",
+                "teaching_style": "gaming",
+            },
+        )
+        assert conflict.status_code == 409, conflict.text
+        assert conflict.json()["code"] == "generation_in_progress"
+        assert len(spawn.job_ids) == 1
 
 
 def test_no_request_can_launch_both_languages(tmp_path: Path) -> None:
@@ -481,7 +584,62 @@ def test_stale_processing_job_is_failed_not_left_processing(tmp_path: Path) -> N
     assert "stopped responding" in (recovered.error or "")
 
 
-def _worker_environment(tmp_path: Path):
+def test_legacy_generation_jobs_receive_personalization_defaults(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "legacy.sqlite3"
+    connection = sqlite3.connect(db_path)
+    connection.executescript(
+        """
+        CREATE TABLE documents (document_id TEXT PRIMARY KEY);
+        CREATE TABLE generation_jobs (
+            job_id TEXT PRIMARY KEY,
+            document_id TEXT NOT NULL,
+            language TEXT NOT NULL,
+            status TEXT NOT NULL,
+            stage TEXT NOT NULL,
+            stage_message TEXT NOT NULL,
+            error_message TEXT,
+            video_id TEXT,
+            lesson_id TEXT NOT NULL,
+            output_filename TEXT NOT NULL,
+            log_path TEXT NOT NULL,
+            worker_pid INTEGER,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            started_at TEXT,
+            completed_at TEXT,
+            heartbeat_at TEXT
+        );
+        INSERT INTO documents (document_id) VALUES ('legacy-doc');
+        INSERT INTO generation_jobs (
+            job_id, document_id, language, status, stage, stage_message,
+            lesson_id, output_filename, log_path, created_at, updated_at
+        ) VALUES (
+            'gen-legacy', 'legacy-doc', 'en', 'failed', 'failed', 'Failed',
+            'lesson-legacy', 'lesson-legacy.mp4', 'legacy.log',
+            '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'
+        );
+        """
+    )
+    connection.close()
+
+    repository = AssistantRepository(db_path)
+    repository.initialize()
+    job = repository.get_generation_job("gen-legacy")
+    assert job is not None
+    assert job.audience_level == "intermediate"
+    assert job.teaching_style == "none"
+    assert job.custom_guidance == ""
+
+
+def _worker_environment(
+    tmp_path: Path,
+    *,
+    audience_level: str = "intermediate",
+    teaching_style: str = "none",
+    custom_guidance: str = "",
+):
     settings = _settings(tmp_path)
     config = _config(tmp_path, settings)
     repository = AssistantRepository(config.db_path)
@@ -515,6 +673,9 @@ def _worker_environment(tmp_path: Path):
         output_filename=filename,
         log_path=str(tmp_path / "assistant" / "logs" / f"{job_id}.log"),
         job_id=job_id,
+        audience_level=audience_level,
+        teaching_style=teaching_style,
+        custom_guidance=custom_guidance,
     )
     catalog = LegacyCatalog(
         settings,
@@ -604,6 +765,71 @@ def test_worker_success_registers_one_video_for_selected_language(
     assert (settings.generated_dir / videos[0].stored_path).is_file()
 
 
+def test_worker_passes_personalization_configuration_to_cli(
+    tmp_path: Path,
+) -> None:
+    settings, config, repository, document, job, catalog = _worker_environment(
+        tmp_path,
+        audience_level="advanced",
+        teaching_style="cooking",
+        custom_guidance="Use a kitchen example.",
+    )
+    calls: list[list[str]] = []
+
+    def fake_runner(command, cwd, environment, on_line) -> int:
+        calls.append(command)
+        assert command[command.index("--audience") + 1] == "advanced"
+        assert command[command.index("--style") + 1] == "cooking"
+        assert (
+            command[command.index("--custom-guidance") + 1]
+            == "Use a kitchen example."
+        )
+        lesson_dir = settings.generated_dir / job.lesson_id
+        lesson_dir.mkdir(parents=True)
+        video_path = settings.generated_dir / job.output_filename
+        video_path.write_bytes(b"fake-mp4")
+        (lesson_dir / "run_metadata.json").write_text(
+            json.dumps(
+                {
+                    "status": "success",
+                    "language": job.language,
+                    "input": {"sha256": document.content_sha256},
+                    "lesson": {
+                        "lesson_id": job.lesson_id,
+                        "title": "Configured lesson",
+                        "language": job.language,
+                    },
+                    "video": {
+                        "path": str(video_path),
+                        "size_bytes": 8,
+                        "width": 1920,
+                        "height": 1080,
+                        "fps": 30.0,
+                        "video_codec": "h264",
+                        "audio_codec": "aac",
+                    },
+                    "validation": {"valid": True, "duration_seconds": 10.0},
+                }
+            ),
+            encoding="utf-8",
+        )
+        on_line("[1/6] fake ingest")
+        on_line("[4/6] Scene 1/1: fake scene")
+        on_line("[6/6] fake render")
+        on_line("SUCCESS")
+        return 0
+
+    worker = GenerationWorker(
+        settings,
+        config,
+        repository,
+        command_runner=fake_runner,
+        catalog_factory=lambda: (catalog, None),
+    )
+    assert worker.run(job.job_id) == 0
+    assert calls
+
+
 def _minimal_plan_payload(language: str = "en") -> dict:
     return {
         "lesson_id": "lesson_resume",
@@ -640,13 +866,24 @@ def _minimal_plan_payload(language: str = "en") -> dict:
     }
 
 
-def _failed_checkpoint_job(services, document, *, language="en"):
+def _failed_checkpoint_job(
+    services,
+    document,
+    *,
+    language="en",
+    audience_level="intermediate",
+    teaching_style="whiteboard",
+    custom_guidance="",
+):
     lesson_id = "lesson_resume"
     output_filename = f"{lesson_id}.mp4"
     lesson_dir = services.settings.generated_dir / lesson_id
     lesson_dir.mkdir(parents=True, exist_ok=True)
+    plan = _minimal_plan_payload(language)
+    plan["preferences"]["audience_level"] = audience_level
+    plan["preferences"]["teaching_style"] = teaching_style
     (lesson_dir / "lesson_plan.json").write_text(
-        json.dumps(_minimal_plan_payload(language)), encoding="utf-8"
+        json.dumps(plan), encoding="utf-8"
     )
     (lesson_dir / "scene_artifacts").mkdir(exist_ok=True)
     job = services.repository.create_generation_job(
@@ -656,6 +893,9 @@ def _failed_checkpoint_job(services, document, *, language="en"):
         output_filename=output_filename,
         log_path=str(services.config.data_dir / "logs" / "resume.log"),
         job_id=f"gen-failed-{language}",
+        audience_level=audience_level,
+        teaching_style=teaching_style,
+        custom_guidance=custom_guidance,
     )
     assert services.repository.fail_generation_job(
         job.job_id, "PipelineError: scene-009 ReadTimeout"
@@ -698,9 +938,47 @@ def test_retry_reuses_latest_failed_checkpoint_job(tmp_path, monkeypatch) -> Non
         assert new_job.lesson_id == previous.lesson_id
         assert new_job.output_filename == previous.output_filename
         assert new_job.job_id != previous.job_id
+        assert new_job.audience_level == "intermediate"
+        assert new_job.teaching_style == "none"
+        assert new_job.custom_guidance == ""
         assert calls and calls[0]["source_path"].name == "generation-guide.pdf"
         assert len(spawn.job_ids) == 1
         assert lesson_dir.is_dir()
+
+
+def test_retry_with_changed_personalization_does_not_reuse_checkpoints(
+    tmp_path, monkeypatch
+) -> None:
+    spawn = SpawnRecorder()
+    client, services = _client(tmp_path, spawn)
+    with client:
+        document = _ready_document(services)
+        previous, _ = _failed_checkpoint_job(
+            services,
+            document,
+            teaching_style="football",
+            custom_guidance="Use a football example.",
+        )
+
+        def should_not_run(**kwargs):
+            raise AssertionError("changed configuration must not be resumed")
+
+        monkeypatch.setattr(
+            "ai_video_generator.assistant.generation.load_resume_checkpoints",
+            should_not_run,
+        )
+        response = client.post(
+            f"/api/v1/documents/{document.document_id}/generate",
+            json={"language": "en"},
+        )
+        assert response.status_code == 202, response.text
+        new_job = services.repository.get_generation_job(
+            response.json()["job_id"]
+        )
+        assert new_job is not None
+        assert new_job.lesson_id != previous.lesson_id
+        assert new_job.teaching_style == "none"
+        assert new_job.custom_guidance == ""
 
 
 def test_retry_for_other_language_does_not_reuse_checkpoints(
@@ -827,7 +1105,10 @@ def test_worker_subprocess_invokes_existing_cli_with_one_language(
     tmp_path: Path, monkeypatch
 ) -> None:
     settings, config, repository, document, job, catalog = _worker_environment(
-        tmp_path
+        tmp_path,
+        audience_level="beginner",
+        teaching_style="gaming",
+        custom_guidance="Use a level example.",
     )
     fake_cli = tmp_path / "fake_generate_video.py"
     fake_cli.write_text(
@@ -845,6 +1126,9 @@ def test_worker_subprocess_invokes_existing_cli_with_one_language(
             parser.add_argument("--filename", required=True)
             parser.add_argument("--mode", default="full")
             parser.add_argument("--language", required=True)
+            parser.add_argument("--audience", default="intermediate")
+            parser.add_argument("--style", default="none")
+            parser.add_argument("--custom-guidance", default="")
             args, unknown = parser.parse_known_args()
 
             source = Path(args.input)
@@ -854,7 +1138,15 @@ def test_worker_subprocess_invokes_existing_cli_with_one_language(
             video_path = Path(args.output_dir) / args.filename
             video_path.write_bytes(b"fake-mp4")
             (lesson_dir / "invocation.json").write_text(
-                json.dumps([str(source), "--language", args.language]),
+                json.dumps(
+                    {
+                        "input": str(source),
+                        "language": args.language,
+                        "audience": args.audience,
+                        "style": args.style,
+                        "custom_guidance": args.custom_guidance,
+                    }
+                ),
                 encoding="utf-8",
             )
             (lesson_dir / "run_metadata.json").write_text(
@@ -904,8 +1196,10 @@ def test_worker_subprocess_invokes_existing_cli_with_one_language(
     invocation = json.loads(
         (lesson_dir / "invocation.json").read_text(encoding="utf-8")
     )
-    assert invocation.count("--language") == 1
-    assert invocation[invocation.index("--language") + 1] == "ar"
+    assert invocation["language"] == "ar"
+    assert invocation["audience"] == "beginner"
+    assert invocation["style"] == "gaming"
+    assert invocation["custom_guidance"] == "Use a level example."
     completed = repository.get_generation_job(job.job_id)
     assert completed is not None and completed.status == "completed"
     videos = repository.list_videos(document.document_id)

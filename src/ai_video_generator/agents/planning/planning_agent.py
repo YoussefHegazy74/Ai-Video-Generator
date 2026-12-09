@@ -1,7 +1,8 @@
 """Planning Agent: grounded lesson outline and scene briefs.
 
-The agent uses the RAG-retrieved chunk catalog as its only knowledge source and
-returns a validated ``LessonPlan``. It never invents source IDs or topics.
+The agent uses the supplied document outline and selected evidence chunks as its
+only knowledge source and returns a validated ``LessonPlan``. It never invents
+source IDs or topics.
 """
 
 from __future__ import annotations
@@ -37,8 +38,9 @@ from ..scene_planning.errors import (
     ScenePlanningError,
 )
 from ..scene_planning.llm import LLMClient, LLMRequest, LLMResponse, parse_json_object
+from .budget import PromptBudget
 
-PLANNING_PROMPT_VERSION = "4.0.0"
+PLANNING_PROMPT_VERSION = "4.2.0"
 MAX_LESSON_SCENES = 18
 
 PLANNING_OUTPUT_SCHEMA: dict[str, Any] = {
@@ -49,6 +51,32 @@ PLANNING_OUTPUT_SCHEMA: dict[str, Any] = {
     "required": ["lesson_title", "scenes"],
     "properties": {
         "lesson_title": {"type": "string", "minLength": 3, "maxLength": 300},
+        "coverage": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "excluded_sections": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": False,
+                        "required": ["section", "reason"],
+                        "properties": {
+                            "section": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 300,
+                            },
+                            "reason": {
+                                "type": "string",
+                                "minLength": 3,
+                                "maxLength": 500,
+                            },
+                        },
+                    },
+                }
+            },
+        },
         "scenes": {
             "type": "array",
             "minItems": 3,
@@ -106,14 +134,15 @@ PLANNING_SYSTEM_PROMPT = prompt_with_policy(
 You are the Planning Agent for an intermediate-level educational whiteboard
 video about the supplied document.
 
-Your job is to turn the supplied, retrieved source chunks into a coherent lesson
-outline. The video must teach the document's actual content, in a logical order,
-without inventing facts, examples, page numbers, or source IDs.
+Your job is to turn the supplied source outline and evidence chunks into a
+coherent lesson outline. The video must teach the document's actual content, in
+a logical order, without inventing facts, examples, page numbers, or source IDs.
 
 Planning rules:
 1. Use only the supplied source chunks. Do not add outside facts.
 2. Build a sequence that starts with an introduction and ends with a conclusion.
-3. Every scene must cite at least one real source_chunk_id from the catalog.
+3. Every scene must cite at least one real source_chunk_id from the supplied
+   evidence.
 4. Keep the plan appropriate for an intermediate learner: precise definitions,
    mechanisms, trade-offs, and concrete examples.
 5. The whiteboard is the only visual medium. Do not plan an on-screen instructor,
@@ -124,8 +153,7 @@ Planning rules:
    educational idea or one tightly connected mechanism. Topics are supporting
    facets of that same concept, not a list of unrelated chapters. If a genuinely
    different idea needs explanation, create a separate scene. Do not routinely
-   bundle architecture, training, loss, optimization, evaluation, and
-   applications into one page.
+   bundle several distinct mechanisms, methods, or applications into one page.
 8. visual_focus must describe one dominant educational illustration for the
    scene: the actual components, structure, data flow, curve, grid, or process
    the learner should see. It is not a list of four independent diagrams.
@@ -223,6 +251,10 @@ class PlanningAgent:
         target_duration_seconds: float | None = None,
         scene_count: int | None = None,
         retrieved_chunk_ids: Sequence[str] = (),
+        context_chunks: Sequence[Chunk] | None = None,
+        document_outline: Sequence[dict[str, Any]] = (),
+        document_analysis: dict[str, Any] | None = None,
+        prompt_budget: PromptBudget | None = None,
     ) -> LessonPlan:
         if not chunks:
             raise AgentInputError("Planning Agent requires at least one source chunk")
@@ -240,6 +272,32 @@ class PlanningAgent:
             raise AgentInputError("chunk IDs must be unique")
         profile = estimate_content_profile(document, chunks)
 
+        if document_analysis is not None:
+            # Hierarchical analysis references IDs from the complete source
+            # catalog, so the Planner may cite any analyzed chunk.
+            evidence_chunks = tuple(chunks)
+        elif context_chunks is None:
+            evidence_chunks = tuple(chunks)
+        else:
+            canonical_chunks: list[Chunk] = []
+            seen_ids: set[str] = set()
+            for candidate in context_chunks:
+                if candidate.chunk_id not in chunk_by_id:
+                    raise AgentInputError(
+                        "planner context contains an unknown source chunk id "
+                        f"'{candidate.chunk_id}'"
+                    )
+                if candidate.chunk_id in seen_ids:
+                    continue
+                seen_ids.add(candidate.chunk_id)
+                canonical_chunks.append(chunk_by_id[candidate.chunk_id])
+            evidence_chunks = tuple(canonical_chunks)
+            if not evidence_chunks:
+                raise AgentInputError(
+                    "planner context selection returned no source chunks"
+                )
+        evidence_by_id = {chunk.chunk_id: chunk for chunk in evidence_chunks}
+
         catalog = [
             {
                 "chunk_id": chunk.chunk_id,
@@ -247,7 +305,7 @@ class PlanningAgent:
                 "section": chunk.section_title,
                 "text": chunk.text,
             }
-            for chunk in chunks
+            for chunk in evidence_chunks
         ]
         retrieved = [
             {
@@ -256,7 +314,7 @@ class PlanningAgent:
                 "section": chunk.section_title,
                 "text": chunk.text,
             }
-            for chunk in chunks
+            for chunk in evidence_chunks
             if chunk.chunk_id in set(retrieved_chunk_ids)
         ]
 
@@ -281,15 +339,51 @@ class PlanningAgent:
         else:
             scene_instruction = f"Use exactly {scene_count} scenes."
 
+        if document_analysis is not None:
+            source_block = (
+                "Comprehensive document analysis (all document sections and "
+                "batches were analyzed; the source IDs below are allowed):\n"
+                f"{json.dumps(document_analysis, ensure_ascii=False, indent=1)}"
+                "\n\n"
+                "Use this representation to plan comprehensive coverage of the "
+                "document. Every scene must cite one or more source chunk IDs "
+                "that appear in this analysis; do not cite IDs that are absent "
+                "from it.\n\n"
+            )
+        elif context_chunks is not None:
+            source_block = ""
+            if document_outline:
+                source_block += (
+                    "Document outline (ordered; every source section is listed):\n"
+                    f"{json.dumps(list(document_outline), ensure_ascii=False, indent=1)}"
+                    "\n\n"
+                )
+            source_block += (
+                "Complete source evidence (all extracted chunks; the only "
+                "allowed source IDs):\n"
+                f"{json.dumps(catalog, ensure_ascii=False, indent=1)}\n\n"
+                "Use the outline to preserve the document's full topic coverage. "
+                "Every scene must cite one or more evidence chunk IDs listed "
+                "above; do not cite any other chunk ID.\n\n"
+            )
+        else:
+            source_block = (
+                "Retrieved high-relevance context (use as a starting point):\n"
+                f"{json.dumps(retrieved, ensure_ascii=False, indent=1)}\n\n"
+                "Complete source chunk catalog (the only allowed source IDs):\n"
+                f"{json.dumps(catalog, ensure_ascii=False, indent=1)}\n\n"
+            )
+
         user_prompt = (
             f"Lesson ID: {lesson_id}\n"
             f"Document title: {document.title}\n"
             f"Audience: {preferences.audience_level.value}\n"
             f"Language: {preferences.language}\n"
-            f"Teaching style: {preferences.teaching_style}\n"
+            f"Analogy style: {preferences.teaching_style}\n"
             f"Style guidance: {preferences.style_guidance}\n"
             f"Content profile: {profile.word_count} words, "
-            f"{profile.section_count} sections, {profile.chunk_count} chunks.\n"
+            f"{profile.section_count} sections, {profile.chunk_count} source "
+            f"chunks ({len(evidence_chunks)} selected evidence chunks).\n"
             f"Recommended duration range for this content: "
             f"{profile.recommended_min_seconds}-{profile.recommended_max_seconds} "
             "seconds. Prefer a total inside this range; exceed it only when needed "
@@ -298,16 +392,16 @@ class PlanningAgent:
             f"Scene count: {scene_instruction}\n\n"
             "Create a lesson that teaches the source's own concepts in a logical "
             "progression. Start with an introduction and end with a conclusion. "
-            "Cover the major ideas actually present in the source chunks, not a "
-            "generic syllabus. Each scene must have exactly one main_concept and "
-            "one dominant visual_focus; put a genuinely different concept on a "
-            "new scene rather than combining it into the same page. Every scene "
-            "should have a clear visual explanation opportunity for progressive, "
-            "subject-specific whiteboard drawing.\n\n"
-            "Retrieved high-relevance context (use as a starting point):\n"
-            f"{json.dumps(retrieved, ensure_ascii=False, indent=1)}\n\n"
-            "Complete source chunk catalog (the only allowed source IDs):\n"
-            f"{json.dumps(catalog, ensure_ascii=False, indent=1)}\n\n"
+            "Cover the major ideas actually present in the supplied outline and "
+            "evidence, not a generic syllabus. Each scene must have exactly one "
+            "main_concept and one dominant visual_focus; put a genuinely different "
+            "concept on a new scene rather than combining it into the same page. "
+            "Every scene should have a clear visual explanation opportunity for "
+            "progressive, subject-specific whiteboard drawing.\n\n"
+            f"{source_block}"
+            "If you intentionally exclude a non-core section, list it in "
+            "coverage.excluded_sections with a short factual reason. Do not use "
+            "exclusions to omit core concepts or required curriculum content.\n\n"
             "Return JSON with lesson_title and the required scenes. Each scene "
             "must include title, objective, main_concept, visual_focus, topics, "
             "target_duration_seconds, and source_chunk_ids. main_concept is the "
@@ -327,8 +421,27 @@ class PlanningAgent:
                 "agent": self.agent_name,
                 "prompt_version": self.prompt_version,
                 "lesson_id": lesson_id,
+                "planner_context_chunks": str(len(evidence_chunks)),
+                "planner_outline_sections": str(len(document_outline)),
+                "planning_mode": (
+                    "hierarchical"
+                    if document_analysis is not None
+                    else "direct"
+                    if context_chunks is not None
+                    else "selected_legacy"
+                ),
             },
         )
+        budget = prompt_budget or PromptBudget()
+        if not budget.request_fits(
+            system_prompt=request.system_prompt,
+            user_prompt=request.user_prompt,
+            schema_text=json.dumps(PLANNING_OUTPUT_SCHEMA, ensure_ascii=False),
+        ):
+            raise AgentInputError(
+                "planner request exceeds the configured context budget; "
+                "refusing to truncate or send an oversized request"
+            )
         try:
             response = self._llm.generate(request)
         except ScenePlanningError:
@@ -352,7 +465,7 @@ class PlanningAgent:
                 lesson_id=lesson_id,
                 document=document,
                 payload=payload,
-                chunk_by_id=chunk_by_id,
+                chunk_by_id=evidence_by_id,
                 preferences=preferences,
                 target_duration_seconds=target_duration_seconds,
                 scene_count=scene_count,
@@ -385,6 +498,32 @@ class PlanningAgent:
             raise ValueError("lesson_title is required")
         if find_counter_patterns(lesson_title):
             raise ValueError("lesson_title contains a scene/slide counter")
+        coverage_payload = payload.get("coverage")
+        coverage: dict[str, Any] | None = None
+        if coverage_payload is not None:
+            if not isinstance(coverage_payload, dict):
+                raise ValueError("planning coverage must be an object")
+            excluded = coverage_payload.get("excluded_sections", [])
+            if not isinstance(excluded, list):
+                raise ValueError("coverage.excluded_sections must be a list")
+            normalized_excluded: list[dict[str, str]] = []
+            for item in excluded:
+                if not isinstance(item, dict):
+                    raise ValueError("coverage exclusion must be an object")
+                section_title = _clean_planning_text(
+                    str(item.get("section") or "").strip()
+                )
+                reason = _clean_planning_text(
+                    str(item.get("reason") or "").strip()
+                )
+                if not section_title or not reason:
+                    raise ValueError(
+                        "coverage exclusion requires section and reason"
+                    )
+                normalized_excluded.append(
+                    {"section": section_title, "reason": reason}
+                )
+            coverage = {"excluded_sections": normalized_excluded}
         scenes_data = payload.get("scenes")
         if not isinstance(scenes_data, list):
             raise ValueError("planning scenes must be a list")
@@ -522,6 +661,7 @@ class PlanningAgent:
             selected_pages=selected_pages,
             preferences=preferences,
             scenes=tuple(scenes),
+            coverage=coverage,
         )
 
 

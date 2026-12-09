@@ -25,7 +25,6 @@ from ...prompts import (
     MIN_SHAPE_ACTION_RATIO,
 )
 from ...rag.embeddings import EmbeddingService
-from ...rag.retriever import KnowledgeRetriever
 from ...rag.vector_store import ChromaKnowledgeStore
 from ...tts.edge_tts_provider import EdgeTTSService, SceneAudio
 from ...video.render_payload import SceneArtifact, build_render_props
@@ -35,6 +34,9 @@ from ...video.scene_timing import DurationLimits
 from ...video.validation import validate_mp4
 from ...video.visual_qa import VisualQAError, run_visual_qa
 from ..personalization.personalization_agent import PersonalizationAgent
+from ..planning.adaptive_context import build_adaptive_planner_context
+from ..planning.budget import PromptBudget
+from ..planning.coverage import write_planner_coverage
 from ..planning.planning_agent import PlanningAgent
 from ..scene_packaging.scene_packager_agent import ScenePackager
 from ..scene_packaging.scene_prompt_builder import ScenePromptBuilder
@@ -57,6 +59,7 @@ class PipelineState(TypedDict, total=False):
     audience_level: str
     language: str
     teaching_style: str
+    custom_guidance: str
     scene_count: int | None
     document: ParsedDocument
     chunks: list[Chunk]
@@ -64,6 +67,7 @@ class PipelineState(TypedDict, total=False):
     embeddings: EmbeddingService
     preferences: PersonalizationBrief
     lesson_plan: LessonPlan
+    planner_coverage: dict[str, Any]
     scene_index: int
     scene_artifacts: list[SceneArtifact]
     previous_whiteboard: Any
@@ -134,6 +138,7 @@ class WorkflowOrchestrator:
         language: str,
         teaching_style: str,
         scene_count: int | None,
+        custom_guidance: str = "",
     ) -> PipelineState:
         usage = self._llm.check_usage_limits()
         print(
@@ -153,6 +158,7 @@ class WorkflowOrchestrator:
             "audience_level": audience_level,
             "language": language,
             "teaching_style": teaching_style,
+            "custom_guidance": custom_guidance,
             "scene_count": scene_count,
         }
         final = self.graph.invoke(initial, config={"recursion_limit": 100})
@@ -169,6 +175,7 @@ class WorkflowOrchestrator:
         audience_level: str,
         language: str,
         teaching_style: str,
+        custom_guidance: str = "",
     ) -> PipelineState:
         """Generate one representative concept with the real renderer."""
         usage = self._llm.check_usage_limits()
@@ -188,6 +195,7 @@ class WorkflowOrchestrator:
             audience_level=audience_level,
             language=language,
             teaching_style=teaching_style,
+            custom_guidance=custom_guidance,
         )
         cached_plan, source_plan = self._load_cached_plan(pdf_path, language)
         reused_cached_plan = cached_plan is not None
@@ -202,6 +210,7 @@ class WorkflowOrchestrator:
                 "audience_level": audience_level,
                 "language": language,
                 "teaching_style": teaching_style,
+                "custom_guidance": custom_guidance,
                 "scene_count": None,
             }
             fallback.update(self._ingest(fallback))
@@ -270,6 +279,7 @@ class WorkflowOrchestrator:
             "audience_level": audience_level,
             "language": language,
             "teaching_style": teaching_style,
+            "custom_guidance": custom_guidance,
             "scene_count": 1,
             "document": document,
             "chunks": chunks,
@@ -478,23 +488,34 @@ class WorkflowOrchestrator:
             audience_level=state["audience_level"],
             language=state["language"],
             teaching_style=state["teaching_style"],
+            custom_guidance=state.get("custom_guidance", ""),
         )
         return {"preferences": preferences}
 
     def _plan(self, state: PipelineState) -> dict[str, Any]:
-        print("[3/6] Planning lesson from RAG context", flush=True)
+        print("[3/6] Planning lesson from full document context", flush=True)
         document = state["document"]
         chunks = state["chunks"]
-        embeddings = state["embeddings"]
-        store = state["store"]
-        retriever = KnowledgeRetriever(store, embeddings)
-        retrieved = retriever.retrieve(
-            "deep learning concepts neural networks training architectures "
-            "regularization evaluation applications challenges",
-            top_k=12,
+        budget = PromptBudget.from_settings(self._settings)
+        lesson_dir = Path(state["lesson_dir"])
+        planner_context = build_adaptive_planner_context(
+            document,
+            chunks,
+            self._llm,
+            budget=budget,
+            lesson_dir=lesson_dir,
         )
-        retrieved_ids = [item.chunk_id for item in retrieved]
-        print(f"      retrieved={len(retrieved_ids)} chunks", flush=True)
+        print(
+            "      planner_context="
+            f"mode={planner_context.mode}, "
+            f"{planner_context.stats.get('processed_chunks', 0)}/"
+            f"{planner_context.stats.get('candidate_chunks', 0)} chunks, "
+            f"{planner_context.stats.get('selected_chars', 0)} chars, "
+            f"sections={planner_context.stats.get('section_count', 0)}, "
+            f"analysis_batches={planner_context.stats.get('analysis_batches', 0)}, "
+            f"estimated_tokens={planner_context.stats.get('prompt_estimated_tokens', 0)}",
+            flush=True,
+        )
 
         def call_planning() -> LessonPlan:
             candidate = self._planning.generate(
@@ -504,17 +525,53 @@ class WorkflowOrchestrator:
                 preferences=state["preferences"],
                 target_duration_seconds=state.get("target_duration_seconds"),
                 scene_count=state.get("scene_count"),
-                retrieved_chunk_ids=retrieved_ids,
+                retrieved_chunk_ids=planner_context.selected_ids,
+                context_chunks=(
+                    None
+                    if planner_context.mode == "hierarchical"
+                    else planner_context.chunks
+                ),
+                document_outline=planner_context.outline,
+                document_analysis=planner_context.analysis,
+                prompt_budget=budget,
             )
             self._validate_plan_quality(candidate)
             return candidate
 
         lesson_plan = self._with_retries("PlanningAgent", call_planning)
-        lesson_dir = Path(state["lesson_dir"])
+        coverage = write_planner_coverage(lesson_plan, planner_context, lesson_dir)
         (lesson_dir / "lesson_plan.json").write_text(
             json.dumps(lesson_plan.to_dict(), indent=2, ensure_ascii=False),
             encoding="utf-8",
         )
+        if coverage["status"] == "processing_failed":
+            raise PipelineError(
+                "Planner coverage check found unprocessed source chunks: "
+                + ", ".join(coverage["unprocessed_chunk_ids"][:20])
+            )
+        if coverage["uncovered_sections"]:
+            print(
+                "      planner_coverage=partial; uncovered sections: "
+                + ", ".join(
+                    item["section"]
+                    for item in coverage["uncovered_sections"][:12]
+                ),
+                flush=True,
+            )
+        elif coverage.get("intentionally_excluded_sections"):
+            print(
+                "      planner_coverage=complete_with_exclusions; excluded: "
+                + ", ".join(
+                    item["section"]
+                    for item in coverage["intentionally_excluded_sections"][:12]
+                ),
+                flush=True,
+            )
+        else:
+            print(
+                "      planner_coverage=complete; all analyzed sections represented",
+                flush=True,
+            )
         print(
             f"      lesson='{lesson_plan.title}' scenes={len(lesson_plan.scenes)} "
             f"target={lesson_plan.total_target_duration_seconds:.0f}s",
@@ -522,6 +579,7 @@ class WorkflowOrchestrator:
         )
         return {
             "lesson_plan": lesson_plan,
+            "planner_coverage": coverage,
             "scene_index": 0,
             "scene_artifacts": [],
             "previous_whiteboard": None,

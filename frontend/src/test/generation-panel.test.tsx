@@ -44,6 +44,9 @@ const job = (overrides: Partial<GenerationJob> = {}): GenerationJob => ({
   job_id: "gen-1",
   document_id: DOCUMENT.document_id,
   language: "en" as GenerationLanguage,
+  audience_level: "intermediate",
+  teaching_style: "none",
+  custom_guidance: "",
   status: "queued",
   stage: "queued",
   stage_message: "Waiting to start",
@@ -122,6 +125,34 @@ describe("GenerationPanel", () => {
     expect(screen.getAllByText("العربية").length).toBeGreaterThan(0);
   });
 
+  it("defaults to intermediate audience and no analogies", () => {
+    renderPanel();
+    expect(screen.getByText("Analogy Style")).toBeInTheDocument();
+    expect(screen.queryByText("Teaching style")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("radio", { name: /Intermediate/i }),
+    ).toBeChecked();
+    expect(
+      screen.getByRole("radio", { name: /No Analogies/i }),
+    ).toBeChecked();
+    expect(
+      screen.getByText(
+        "The video always uses Whiteboard visuals. This setting only changes how concepts are explained.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("treats a legacy whiteboard selection as no analogies", () => {
+    window.localStorage.setItem(
+      `lumina.generation.style.${DOCUMENT.document_id}`,
+      "whiteboard",
+    );
+    renderPanel();
+    expect(
+      screen.getByRole("radio", { name: /No Analogies/i }),
+    ).toBeChecked();
+  });
+
   it("sends only en when English is selected", async () => {
     renderPanel();
     await userEvent.click(
@@ -131,6 +162,11 @@ describe("GenerationPanel", () => {
     expect(apiMock.startGeneration).toHaveBeenCalledWith(
       DOCUMENT.document_id,
       "en",
+      {
+        audienceLevel: "intermediate",
+        teachingStyle: "none",
+        customGuidance: "",
+      },
     );
   });
 
@@ -144,7 +180,66 @@ describe("GenerationPanel", () => {
     expect(apiMock.startGeneration).toHaveBeenCalledWith(
       DOCUMENT.document_id,
       "ar",
+      {
+        audienceLevel: "intermediate",
+        teachingStyle: "none",
+        customGuidance: "",
+      },
     );
+  });
+
+  it("sends none when No Analogies is selected", async () => {
+    renderPanel();
+    await userEvent.click(
+      screen.getByRole("radio", { name: /Football Analogies/i }),
+    );
+    await userEvent.click(
+      screen.getByRole("radio", { name: /No Analogies/i }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Generate Lesson" }),
+    );
+    expect(apiMock.startGeneration).toHaveBeenCalledWith(
+      DOCUMENT.document_id,
+      "en",
+      {
+        audienceLevel: "intermediate",
+        teachingStyle: "none",
+        customGuidance: "",
+      },
+    );
+  });
+
+  it("sends audience, style, and custom guidance selections", async () => {
+    renderPanel();
+    await userEvent.click(screen.getByRole("radio", { name: /Advanced/i }));
+    await userEvent.click(
+      screen.getByRole("radio", { name: /Cooking analogies/i }),
+    );
+    await userEvent.type(
+      screen.getByRole("textbox", { name: /Additional instructions/i }),
+      "Use a short kitchen example.",
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Generate Lesson" }),
+    );
+    expect(apiMock.startGeneration).toHaveBeenCalledWith(
+      DOCUMENT.document_id,
+      "en",
+      {
+        audienceLevel: "advanced",
+        teachingStyle: "cooking",
+        customGuidance: "Use a short kitchen example.",
+      },
+    );
+  });
+
+  it("limits custom guidance to the backend maximum", () => {
+    renderPanel();
+    const field = screen.getByRole("textbox", {
+      name: /Additional instructions/i,
+    });
+    expect(field).toHaveAttribute("maxlength", "2000");
   });
 
   it("does not start generation on mount", () => {

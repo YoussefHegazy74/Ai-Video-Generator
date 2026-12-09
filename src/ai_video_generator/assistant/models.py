@@ -88,6 +88,12 @@ class VideoRecord:
 
 @dataclass(frozen=True, slots=True)
 class GenerationJobRecord:
+    """Persisted generation job.
+
+    ``teaching_style`` keeps its historical field name but stores the selected
+    analogy style ("none", "football", "cooking", or "gaming").
+    """
+
     job_id: str
     document_id: str
     language: str
@@ -105,12 +111,18 @@ class GenerationJobRecord:
     started_at: str | None = None
     completed_at: str | None = None
     heartbeat_at: str | None = None
+    audience_level: str = "intermediate"
+    teaching_style: str = "none"
+    custom_guidance: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "job_id": self.job_id,
             "document_id": self.document_id,
             "language": self.language,
+            "audience_level": self.audience_level,
+            "teaching_style": self.teaching_style,
+            "custom_guidance": self.custom_guidance,
             "status": self.status,
             "stage": self.stage,
             "stage_message": self.stage_message,

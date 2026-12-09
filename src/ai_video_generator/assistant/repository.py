@@ -147,6 +147,9 @@ class AssistantRepository:
                     document_id TEXT NOT NULL REFERENCES documents(document_id)
                         ON DELETE CASCADE,
                     language TEXT NOT NULL CHECK(language IN ('en', 'ar')),
+                    audience_level TEXT NOT NULL DEFAULT 'intermediate',
+                    teaching_style TEXT NOT NULL DEFAULT 'none',
+                    custom_guidance TEXT NOT NULL DEFAULT '',
                     status TEXT NOT NULL CHECK(status IN (
                         'queued', 'processing', 'completed', 'failed'
                     )),
@@ -174,6 +177,31 @@ class AssistantRepository:
                     WHERE status IN ('queued', 'processing');
                 """
             )
+            self._ensure_generation_job_columns(connection)
+
+    @staticmethod
+    def _ensure_generation_job_columns(connection: sqlite3.Connection) -> None:
+        """Add personalization columns to databases created by older versions."""
+        existing = {
+            str(row["name"])
+            for row in connection.execute("PRAGMA table_info(generation_jobs)")
+        }
+        additions = {
+            "audience_level": "TEXT NOT NULL DEFAULT 'intermediate'",
+            "teaching_style": "TEXT NOT NULL DEFAULT 'none'",
+            "custom_guidance": "TEXT NOT NULL DEFAULT ''",
+        }
+        for column, definition in additions.items():
+            if column in existing:
+                continue
+            try:
+                connection.execute(
+                    f"ALTER TABLE generation_jobs ADD COLUMN {column} {definition}"
+                )
+            except sqlite3.OperationalError as exc:
+                # A concurrent API/worker startup may have added it first.
+                if "duplicate column name" not in str(exc).lower():
+                    raise
 
     # ------------------------------------------------------------------
     # Documents
@@ -550,6 +578,9 @@ class AssistantRepository:
         output_filename: str,
         log_path: str,
         job_id: str | None = None,
+        audience_level: str = "intermediate",
+        teaching_style: str = "none",
+        custom_guidance: str = "",
     ) -> GenerationJobRecord:
         job_id = job_id or f"gen-{uuid.uuid4().hex}"
         now = utc_now()
@@ -557,19 +588,24 @@ class AssistantRepository:
             connection.execute(
                 """
                 INSERT INTO generation_jobs (
-                    job_id, document_id, language, status, stage, stage_message,
-                    error_message, video_id, lesson_id, output_filename,
-                    log_path, worker_pid, created_at, updated_at, started_at,
-                    completed_at, heartbeat_at
+                    job_id, document_id, language, audience_level,
+                    teaching_style, custom_guidance, status, stage,
+                    stage_message, error_message, video_id, lesson_id,
+                    output_filename, log_path, worker_pid, created_at,
+                    updated_at, started_at, completed_at, heartbeat_at
                 ) VALUES (
-                    ?, ?, ?, 'queued', 'queued', 'Waiting to start',
-                    NULL, NULL, ?, ?, ?, NULL, ?, ?, NULL, NULL, NULL
+                    ?, ?, ?, ?, ?, ?, 'queued', 'queued',
+                    'Waiting to start', NULL, NULL, ?, ?, ?, NULL, ?, ?,
+                    NULL, NULL, NULL
                 )
                 """,
                 (
                     job_id,
                     document_id,
                     language,
+                    audience_level,
+                    teaching_style,
+                    custom_guidance,
                     lesson_id,
                     output_filename,
                     log_path,
@@ -748,10 +784,26 @@ class AssistantRepository:
 
     @staticmethod
     def _generation_job_from_row(row: sqlite3.Row) -> GenerationJobRecord:
+        columns = set(row.keys())
         return GenerationJobRecord(
             job_id=str(row["job_id"]),
             document_id=str(row["document_id"]),
             language=str(row["language"]),
+            audience_level=(
+                str(row["audience_level"])
+                if "audience_level" in columns
+                else "intermediate"
+            ),
+            teaching_style=(
+                str(row["teaching_style"])
+                if "teaching_style" in columns
+                else "none"
+            ),
+            custom_guidance=(
+                str(row["custom_guidance"])
+                if "custom_guidance" in columns
+                else ""
+            ),
             status=str(row["status"]),
             stage=str(row["stage"]),
             stage_message=str(row["stage_message"]),

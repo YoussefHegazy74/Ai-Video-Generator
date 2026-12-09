@@ -2,26 +2,47 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, StringConstraints
 
+from ...models.lesson_plan import MAX_CUSTOM_GUIDANCE_CHARS
 from .assistant import StrictModel, VideoMetadata
 
 GenerationLanguage = Literal["en", "ar"]
+GenerationAudienceLevel = Literal["beginner", "intermediate", "advanced"]
 GenerationStatus = Literal["queued", "processing", "completed", "failed"]
 
 
+TeachingStyle = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)
+]
+CustomGuidance = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, max_length=MAX_CUSTOM_GUIDANCE_CHARS),
+]
+
+
 class GenerationRequest(StrictModel):
-    """Exactly one supported language; extra fields are rejected."""
+    """One language and optional audience/analogy configuration.
+
+    ``teaching_style`` is retained as the transport/database field name for
+    backward compatibility; it now carries the analogy style.
+    """
 
     language: GenerationLanguage
+    audience_level: GenerationAudienceLevel = "intermediate"
+    teaching_style: TeachingStyle = "none"
+    custom_guidance: CustomGuidance = ""
 
 
 class GenerationJob(BaseModel):
     job_id: str
     document_id: str
     language: GenerationLanguage
+    audience_level: GenerationAudienceLevel = "intermediate"
+    teaching_style: str = "none"
+    custom_guidance: str = ""
     status: GenerationStatus
     stage: str
     stage_message: str
@@ -35,6 +56,7 @@ class GenerationJob(BaseModel):
 
 
 __all__ = [
+    "GenerationAudienceLevel",
     "GenerationJob",
     "GenerationLanguage",
     "GenerationRequest",

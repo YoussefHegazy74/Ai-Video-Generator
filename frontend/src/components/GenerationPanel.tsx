@@ -2,8 +2,10 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api } from "../api/client";
 import type {
   DocumentSummary,
+  GenerationAudience,
   GenerationJob,
   GenerationLanguage,
+  GenerationTeachingStyle,
 } from "../api/types";
 import { useLanguage, type CopyKey } from "../i18n";
 import {
@@ -17,6 +19,34 @@ import {
 const JOB_KEY = (documentId: string) => `lumina.generation.job.${documentId}`;
 const LANGUAGE_KEY = (documentId: string) =>
   `lumina.generation.language.${documentId}`;
+const AUDIENCE_KEY = (documentId: string) =>
+  `lumina.generation.audience.${documentId}`;
+const STYLE_KEY = (documentId: string) =>
+  `lumina.generation.style.${documentId}`;
+const CUSTOM_GUIDANCE_MAX = 2000;
+
+const AUDIENCES: GenerationAudience[] = [
+  "beginner",
+  "intermediate",
+  "advanced",
+];
+const TEACHING_STYLES: GenerationTeachingStyle[] = [
+  "none",
+  "football",
+  "cooking",
+  "gaming",
+];
+
+const isAudience = (value: string | null): value is GenerationAudience =>
+  value === "beginner" || value === "intermediate" || value === "advanced";
+
+const isTeachingStyle = (
+  value: string | null,
+): value is GenerationTeachingStyle =>
+  value === "none" ||
+  value === "football" ||
+  value === "cooking" ||
+  value === "gaming";
 
 const STAGE_KEYS: Record<string, CopyKey> = {
   queued: "generationStageQueued",
@@ -54,6 +84,25 @@ const languageName = (
   t: (key: CopyKey) => string,
 ): string => (code === "ar" ? t("generationOptionArabic") : t("generationOptionEnglish"));
 
+const audienceName = (
+  value: GenerationAudience,
+  t: (key: CopyKey) => string,
+): string => {
+  if (value === "beginner") return t("generationAudienceBeginner");
+  if (value === "advanced") return t("generationAudienceAdvanced");
+  return t("generationAudienceIntermediate");
+};
+
+const teachingStyleName = (
+  value: GenerationTeachingStyle,
+  t: (key: CopyKey) => string,
+): string => {
+  if (value === "football") return t("generationStyleFootball");
+  if (value === "cooking") return t("generationStyleCooking");
+  if (value === "gaming") return t("generationStyleGaming");
+  return t("generationStyleNone");
+};
+
 export const GenerationPanel: React.FC<{
   document: DocumentSummary;
   onCompleted?: (job: GenerationJob) => void;
@@ -71,6 +120,8 @@ export const GenerationPanel: React.FC<{
   const documentId = document.document_id;
   const jobKey = JOB_KEY(documentId);
   const languageKey = LANGUAGE_KEY(documentId);
+  const audienceKey = AUDIENCE_KEY(documentId);
+  const styleKey = STYLE_KEY(documentId);
   const [jobId, setJobId] = useState<string | null>(() =>
     window.localStorage.getItem(jobKey),
   );
@@ -78,6 +129,18 @@ export const GenerationPanel: React.FC<{
   const [selectedLanguage, setSelectedLanguage] = useState<GenerationLanguage>(
     () => (window.localStorage.getItem(languageKey) === "ar" ? "ar" : "en"),
   );
+  const [selectedAudience, setSelectedAudience] =
+    useState<GenerationAudience>(() => {
+      const stored = window.localStorage.getItem(audienceKey);
+      return isAudience(stored) ? stored : "intermediate";
+    });
+  const [selectedStyle, setSelectedStyle] =
+    useState<GenerationTeachingStyle>(() => {
+      const stored = window.localStorage.getItem(styleKey);
+      if (stored === "whiteboard") return "none";
+      return isTeachingStyle(stored) ? stored : "none";
+    });
+  const [customGuidance, setCustomGuidance] = useState("");
   const [loadingJob, setLoadingJob] = useState(Boolean(jobId));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -170,7 +233,11 @@ export const GenerationPanel: React.FC<{
     setPollWarning(null);
     window.localStorage.setItem(languageKey, selectedLanguage);
     try {
-      const created = await api.startGeneration(documentId, selectedLanguage);
+      const created = await api.startGeneration(documentId, selectedLanguage, {
+        audienceLevel: selectedAudience,
+        teachingStyle: selectedStyle,
+        customGuidance: customGuidance.trim(),
+      });
       window.localStorage.setItem(jobKey, created.job_id);
       setJob(created);
       setJobId(created.job_id);
@@ -351,50 +418,149 @@ export const GenerationPanel: React.FC<{
 
       {!job && !loadingJob && !jobId ? (
         <div className="generation-form">
-          <fieldset className="generation-language-choice">
-            <legend>{t("generationLanguage")}</legend>
-            {(["en", "ar"] as const).map((code) => {
-              const selected = selectedLanguage === code;
-              return (
-                <label
-                  key={code}
-                  className={`generation-language-option ${
-                    selected ? "is-selected" : ""
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name={`generation-language-${documentId}`}
-                    value={code}
-                    checked={selected}
-                    onChange={() => {
-                      setSelectedLanguage(code);
-                      window.localStorage.setItem(languageKey, code);
-                    }}
-                    disabled={submitting}
-                  />
-                  <span className="generation-language-code" aria-hidden="true">
-                    {code.toUpperCase()}
-                  </span>
-                  <span className="generation-language-name">
-                    <strong>
-                      {code === "ar"
-                        ? t("generationOptionArabic")
-                        : t("generationOptionEnglish")}
-                    </strong>
-                    <small>
-                      {code === "ar"
-                        ? t("languageArabic")
-                        : t("languageEnglish")}
-                    </small>
-                  </span>
-                  {selected ? <CheckIcon size={17} /> : null}
-                </label>
-              );
-            })}
-          </fieldset>
+          <div className="generation-config">
+            <fieldset className="generation-language-choice">
+              <legend>{t("generationLanguage")}</legend>
+              {(["en", "ar"] as const).map((code) => {
+                const selected = selectedLanguage === code;
+                return (
+                  <label
+                    key={code}
+                    className={`generation-language-option ${
+                      selected ? "is-selected" : ""
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name={`generation-language-${documentId}`}
+                      value={code}
+                      checked={selected}
+                      onChange={() => {
+                        setSelectedLanguage(code);
+                        window.localStorage.setItem(languageKey, code);
+                      }}
+                      disabled={submitting}
+                    />
+                    <span className="generation-language-code" aria-hidden="true">
+                      {code.toUpperCase()}
+                    </span>
+                    <span className="generation-language-name">
+                      <strong>
+                        {code === "ar"
+                          ? t("generationOptionArabic")
+                          : t("generationOptionEnglish")}
+                      </strong>
+                      <small>
+                        {code === "ar"
+                          ? t("languageArabic")
+                          : t("languageEnglish")}
+                      </small>
+                    </span>
+                    {selected ? <CheckIcon size={17} /> : null}
+                  </label>
+                );
+              })}
+            </fieldset>
+
+            <fieldset className="generation-language-choice generation-choice-three">
+              <legend>{t("generationAudience")}</legend>
+              {AUDIENCES.map((audience) => {
+                const selected = selectedAudience === audience;
+                const code =
+                  audience === "beginner"
+                    ? "B"
+                    : audience === "advanced"
+                      ? "A"
+                      : "I";
+                return (
+                  <label
+                    key={audience}
+                    className={`generation-language-option generation-option-compact ${
+                      selected ? "is-selected" : ""
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name={`generation-audience-${documentId}`}
+                      value={audience}
+                      checked={selected}
+                      onChange={() => {
+                        setSelectedAudience(audience);
+                        window.localStorage.setItem(audienceKey, audience);
+                      }}
+                      disabled={submitting}
+                    />
+                    <span className="generation-language-code" aria-hidden="true">
+                      {code}
+                    </span>
+                    <span className="generation-language-name">
+                      <strong>{audienceName(audience, t)}</strong>
+                    </span>
+                    {selected ? <CheckIcon size={15} /> : null}
+                  </label>
+                );
+              })}
+            </fieldset>
+
+            <fieldset className="generation-language-choice">
+              <legend>{t("generationStyle")}</legend>
+              {TEACHING_STYLES.map((style) => {
+                const selected = selectedStyle === style;
+                const code =
+                  style === "football"
+                    ? "FB"
+                    : style === "cooking"
+                      ? "CK"
+                      : style === "gaming"
+                        ? "GM"
+                        : "N";
+                return (
+                  <label
+                    key={style}
+                    className={`generation-language-option generation-option-compact ${
+                      selected ? "is-selected" : ""
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name={`generation-style-${documentId}`}
+                      value={style}
+                      checked={selected}
+                      onChange={() => {
+                        setSelectedStyle(style);
+                        window.localStorage.setItem(styleKey, style);
+                      }}
+                      disabled={submitting}
+                    />
+                    <span className="generation-language-code" aria-hidden="true">
+                      {code}
+                    </span>
+                    <span className="generation-language-name">
+                      <strong>{teachingStyleName(style, t)}</strong>
+                    </span>
+                    {selected ? <CheckIcon size={15} /> : null}
+                  </label>
+                );
+              })}
+            </fieldset>
+            <p className="generation-style-help">
+              {t("generationAnalogyHelp")}
+            </p>
+          </div>
 
           <div className="generation-action">
+            <label className="generation-custom">
+              <span>{t("generationCustomGuidance")}</span>
+              <textarea
+                value={customGuidance}
+                onChange={(event) => setCustomGuidance(event.target.value)}
+                maxLength={CUSTOM_GUIDANCE_MAX}
+                rows={3}
+                placeholder={t("generationCustomPlaceholder")}
+                disabled={submitting}
+              />
+              <small>{t("generationCustomHint")}</small>
+            </label>
             <div className="generation-selected">
               <span>{t("generationSelected")}</span>
               <strong>{languageName(selectedLanguage, t)}</strong>

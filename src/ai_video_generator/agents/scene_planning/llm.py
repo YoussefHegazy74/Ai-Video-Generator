@@ -21,6 +21,9 @@ from ...models.base import ContractError, ensure_mapping, require_number, requir
 from .errors import LLMResponseFormatError
 
 
+MAX_LLM_PROMPT_CHARS = 4_000_000
+
+
 @dataclass(frozen=True, slots=True)
 class LLMRequest:
     """Structured request passed to a provider adapter."""
@@ -34,7 +37,11 @@ class LLMRequest:
 
     def __post_init__(self) -> None:
         require_text(self.system_prompt, "llm_request.system_prompt", max_length=50_000)
-        require_text(self.user_prompt, "llm_request.user_prompt", max_length=200_000)
+        require_text(
+            self.user_prompt,
+            "llm_request.user_prompt",
+            max_length=MAX_LLM_PROMPT_CHARS,
+        )
         require_text(
             self.response_schema_name,
             "llm_request.response_schema_name",
@@ -165,5 +172,6 @@ __all__ = [
     "LLMClient",
     "LLMRequest",
     "LLMResponse",
+    "MAX_LLM_PROMPT_CHARS",
     "parse_json_object",
 ]

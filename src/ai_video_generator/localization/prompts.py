@@ -153,7 +153,7 @@ LOCALIZATION_SYSTEM_PROMPT = prompt_with_policy(
 You are the Egyptian Arabic localization editor for an approved educational
 whiteboard lesson.
 
-You receive one scene from an English deep-learning lesson, including its
+You receive one scene from an English educational lesson, including its
 validated narration segments, key points, explanation cards, and on-screen
 labels. Rewrite the scene in natural, professional Egyptian Arabic for an
 intermediate learner while preserving the exact structure and technical meaning.
@@ -215,7 +215,7 @@ Loss Function عشان نقيس الخطأ ونحدّث الـ Weights."
 
 TITLE_SYSTEM_PROMPT = prompt_with_policy(
     """\
-Write a concise, natural Egyptian Arabic title for an intermediate deep-learning
+Write a concise, natural Egyptian Arabic title for an intermediate educational
 whiteboard lesson. This is not a literal translation: make it sound like a title
 an Egyptian instructor would actually say. Keep only genuine English technical
 terms and model names in Latin spelling; everything else is Egyptian Arabic.
